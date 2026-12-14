@@ -14,6 +14,7 @@ yet.
   correct it or leave it out.
 * Transposes the chords, and replaces the handwritten names with the new ones.
 * Finds the key of the song and the role of each chord in it. You can choose another key.
+* Finds a capo position that makes the chords easier to play.
 * Suggests chords that could come next, or that could replace one, and writes them into the note.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
@@ -38,6 +39,18 @@ change, and they do not say which tuning they are for.
 
 Chord names are the notes that sound. With all strings a half step down, the usual G shape sounds as Gb, so
 Maestro draws it for `Gb`. If you still call it `G`, keep the standard tuning.
+
+### Capo
+
+Tap **Find a capo** to see where a capo makes the song easier. For `Bb F Gm Eb`, Maestro suggests fret 3, where you play
+`G D Em C` and need no barre. It looks at frets 1 to 7, and counts barres, fingers and stretches for the shapes it would
+draw, including your default shapes. You can also choose any of these frets yourself, or no capo.
+
+Chord names are the notes that sound, so **your names stay as they are**. New diagrams show what to play, counted from
+the capo: under `Bb` goes the shape for G. The diagrams do not say where the capo is, so write that down yourself.
+
+Maestro remembers the capo for the note, in the same way as the tuning. Default shapes belong to the chord that you
+play, so your shape for G is also used for `Bb` with a capo on fret 3. Diagrams that are already in the note do not change.
 
 ### The key
 
@@ -111,7 +124,7 @@ Maestro has no internet permission. It passes the selected writing to the handwr
 the Supernote. It needs permission to read files for your selection, and to write files for the
 diagrams and for replacing names.
 
-The tuning, the key you choose and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The tuning, the capo, the key you choose and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

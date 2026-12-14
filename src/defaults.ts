@@ -1,11 +1,16 @@
 import type {Chord} from './chord';
 import type {Key} from './key';
 import {saveSetting, type Settings} from './settings';
-import {chordKey, shapeOf, type Shape} from './shapes';
+import {chordKey, shapeOf, shapesOf, type Shape} from './shapes';
+import {transposeChords} from './transpose';
 import {isSameTuning, isValidTuning, STANDARD, type Tuning} from './tuning';
 
 const TUNING = 'tuning';
 const KEY = 'key';
+const CAPO = 'capo';
+
+/** The highest fret for a capo. Further up, a guitar sounds thin and has little room. */
+export const MAX_CAPO = 7;
 
 /** The tuning of the guitar in this note. */
 export function tuningOf(settings: Settings): Tuning {
@@ -39,11 +44,38 @@ export const saveKey = (notePath: string, key: Key | null): Promise<void> =>
 const keyValue = (key: Key | null) =>
   key && `${key.tonic}${key.minor ? 'm' : ''}`;
 
-// Each tuning has its own shapes. Those for standard tuning have the name from before
-// there were others.
+/** The fret of the capo in this note, or 0 without one. */
+export function capoOf(settings: Settings): number {
+  const value = settings.get(CAPO) ?? '';
+  return /^\d$/.test(value) && Number(value) <= MAX_CAPO ? Number(value) : 0;
+}
+
+/** The settings with another capo, which are not saved yet. */
+export const withCapo = (settings: Settings, fret: number): Settings =>
+  withSetting(settings, CAPO, capoValue(fret));
+
+export const saveCapo = (notePath: string, fret: number): Promise<void> =>
+  saveSetting(notePath, CAPO, capoValue(fret));
+
+const capoValue = (fret: number) => (fret === 0 ? null : String(fret));
+
+/** The chords whose shapes the hand plays behind the capo, so that these ones sound. */
+export const playedChords = (
+  chords: (Chord | null)[],
+  settings: Settings,
+): (Chord | null)[] => transposeChords(chords, -capoOf(settings));
+
+const playedChord = (chord: Chord, settings: Settings): Chord =>
+  playedChords([chord], settings)[0]!;
+
+// Each tuning has its own shapes. They are saved for the chord that is played, so that a
+// shape for G also counts for the Bb that sounds with a capo on fret 3. Those for standard
+// tuning have the name from before there were others.
 function nameOf(chord: Chord, settings: Settings): string {
   const tuning = tuningValue(tuningOf(settings));
-  return `shape:${chordKey(chord)}${tuning === null ? '' : `@${tuning}`}`;
+  return `shape:${chordKey(playedChord(chord, settings))}${
+    tuning === null ? '' : `@${tuning}`
+  }`;
 }
 
 /** The shape that the user prefers for this chord in this note and tuning, if any. */
@@ -57,7 +89,12 @@ export function defaultShape(chord: Chord, settings: Settings): Shape | null {
 
 /** The shape to start with: the user's, or else the usual one. */
 export const startShape = (chord: Chord, settings: Settings): Shape | null =>
-  defaultShape(chord, settings) ?? shapeOf(chord, tuningOf(settings));
+  defaultShape(chord, settings) ??
+  shapeOf(playedChord(chord, settings), tuningOf(settings));
+
+/** All shapes to choose from. */
+export const shapeChoices = (chord: Chord, settings: Settings): Shape[] =>
+  shapesOf(playedChord(chord, settings), tuningOf(settings));
 
 /** Saves the preferred shape, or removes it. Returns the changed settings. */
 export async function saveDefaultShape(

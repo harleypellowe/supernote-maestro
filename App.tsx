@@ -8,15 +8,22 @@ import {
   View,
 } from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
+import {capoOption, suggestCapos, type CapoOption} from './src/capo';
 import {parseChord, type Chord} from './src/chord';
 import {
+  capoOf,
   chosenKey,
   defaultShape,
+  MAX_CAPO,
+  playedChords,
+  saveCapo,
   saveDefaultShape,
   saveKey,
   saveTuning,
+  shapeChoices,
   startShape,
   tuningOf,
+  withCapo,
   withKey,
   withTuning,
 } from './src/defaults';
@@ -36,7 +43,7 @@ import {
 import {readSelection, type Selection, type Word} from './src/lasso';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {readSettings, type Settings} from './src/settings';
-import {chordKey, isSame, shapesOf, type Shape} from './src/shapes';
+import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
 import {
   isSameTuning,
@@ -85,6 +92,7 @@ type Screen =
   | {name: 'tuning'; selected: Tuning}
   | {name: 'transpose'; selected: number}
   | {name: 'key'; selected: Key}
+  | {name: 'capo'; suggestions: CapoOption[]; selected: CapoOption}
   | IdeasScreen
   | {
       name: 'idea';
@@ -132,7 +140,7 @@ function App(): React.JSX.Element {
       } catch (e) {
         console.warn('Reading the settings failed', e);
         problem =
-          'The tuning, key and default shapes for this note could not be read, so these are the usual shapes for standard tuning.';
+          'The tuning, capo, key and default shapes for this note could not be read, so these are the usual shapes for standard tuning without a capo.';
       }
       const next = read.words.map(word => ({
         word,
@@ -178,6 +186,9 @@ function App(): React.JSX.Element {
     },
   );
   const hasDiagrams = newChords.some(chord => chord.shape);
+  const capo = capoOf(settings.current);
+  // The chords to play behind the capo, so that the others sound.
+  const played = playedChords(chords, settings.current);
   // The key is the one after transposing, too.
   const song = chords.flatMap((chord, i) =>
     chord && !cards[i].leftOut ? chord : [],
@@ -246,7 +257,7 @@ function App(): React.JSX.Element {
     await afterRedraw();
     if (id === task.current) {
       const preferred = defaultShape(chord, settings.current);
-      const shapes = shapesOf(chord, tuningOf(settings.current));
+      const shapes = shapeChoices(chord, settings.current);
       for (const other of [preferred, shape]) {
         // A shape that an earlier version offered.
         if (other && !shapes.some(s => isSame(s, other))) {
@@ -285,7 +296,9 @@ function App(): React.JSX.Element {
         );
       } catch (e) {
         console.warn('Saving the default shape failed', e);
-        problem = `The default for ${chord.name} could not be changed. The shape you chose is used for this diagram only.`;
+        problem = `The default for ${
+          played[index]!.name
+        } could not be changed. The shape you chose is used for this diagram only.`;
       }
     }
     if (id !== task.current) {
@@ -313,23 +326,63 @@ function App(): React.JSX.Element {
       setScreen({name: 'chords'});
       return;
     }
+    await changeGuitar(
+      'tuning',
+      () => saveTuning(selection.current!.target.notePath, tuning),
+      withTuning(settings.current, tuning),
+    );
+  };
+
+  const openCapo = async () => {
     const id = ++task.current;
-    setScreen({name: 'working', text: 'Changing the tuning…'});
+    setScreen({name: 'working', text: 'Looking for easier shapes…'});
+    await afterRedraw();
+    if (id === task.current) {
+      const suggestions = suggestCapos(song, settings.current);
+      setScreen({
+        name: 'capo',
+        suggestions,
+        // Without a choice so far, start with the best one.
+        selected:
+          (capo === 0 && suggestions[0]) ||
+          capoOption(song, capo, settings.current),
+      });
+    }
+  };
+
+  const chooseCapo = async (fret: number) => {
+    if (fret === capo) {
+      setScreen({name: 'chords'});
+      return;
+    }
+    await changeGuitar(
+      'capo',
+      () => saveCapo(selection.current!.target.notePath, fret),
+      withCapo(settings.current, fret),
+    );
+  };
+
+  /** Changes something that all shapes depend on. */
+  const changeGuitar = async (
+    what: 'tuning' | 'capo',
+    save: () => Promise<void>,
+    next: Settings,
+  ) => {
+    const id = ++task.current;
+    setScreen({name: 'working', text: `Changing the ${what}…`});
     await afterRedraw();
     let problem: string | undefined;
     try {
-      await saveTuning(selection.current!.target.notePath, tuning);
+      await save();
     } catch (e) {
-      console.warn('Saving the tuning failed', e);
-      problem =
-        'The tuning could not be saved for this note. It is used for these diagrams only.';
+      console.warn(`Saving the ${what} failed`, e);
+      problem = `The ${what} could not be saved for this note. It is used for these diagrams only.`;
     }
     if (id !== task.current) {
       return;
     }
-    const next = withTuning(settings.current, tuning);
     settings.current = next;
-    // Shapes that were picked for the old tuning would be wrong now.
+    // Shapes that were picked before would be wrong now.
     setCards(
       cards.map(card => ({...card, ...withChord(card.chord, semitones, next)})),
     );
@@ -468,11 +521,14 @@ function App(): React.JSX.Element {
       case 'shapes': {
         const {index, shapes, selected, isDefault} = screen;
         const chord = chords[index]!;
-        const {name} = chord;
+        const {name} = played[index]!;
         const preferred = defaultShape(chord, settings.current);
         return (
           <>
             <Text style={styles.text}>
+              {capo > 0
+                ? `With the capo on fret ${capo}, play ${name} for ${chord.name}. `
+                : ''}
               {shapes.length > 1
                 ? `Tap the shape to use for ${name}. The one with the thick frame is selected.`
                 : `Maestro knows only this shape for ${name}.`}
@@ -752,6 +808,98 @@ function App(): React.JSX.Element {
           </>
         );
       }
+      case 'capo': {
+        const {suggestions, selected} = screen;
+        const {fret, chords: list, barres, missing} = selected;
+        const select = (option: CapoOption) =>
+          setScreen({name: 'capo', suggestions, selected: option});
+        const move = (by: number) => {
+          const next = fret + by;
+          if (next >= 0 && next <= MAX_CAPO) {
+            select(capoOption(song, next, settings.current));
+          }
+        };
+        return (
+          <>
+            <Text style={styles.text}>
+              {suggestions.length > 0
+                ? 'With a capo, the song sounds the same, but these shapes are easier. The best one is first.'
+                : 'No capo makes these chords much easier. You can still choose one below.'}
+            </Text>
+            <View style={styles.cards}>
+              {suggestions.map(option => {
+                const isSelected = option.fret === fret;
+                return (
+                  <Pressable
+                    key={option.fret}
+                    accessibilityRole="button"
+                    accessibilityState={{selected: isSelected}}
+                    style={[styles.card, isSelected && styles.selected]}
+                    onPress={() => select(option)}>
+                    <Text style={styles.chord}>{capoName(option.fret)}</Text>
+                    <Text style={styles.text}>
+                      {option.chords.map(chord => chord.played).join(' ')}
+                    </Text>
+                    <Text style={styles.text}>{barreCount(option.barres)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={styles.row}>
+              <Button
+                label="−"
+                narrow
+                name="One fret down"
+                onPress={() => move(-1)}
+              />
+              <Text style={[styles.chord, styles.distance]}>
+                {capoName(fret)}
+              </Text>
+              <Button
+                label="+"
+                narrow
+                name="One fret up"
+                onPress={() => move(1)}
+              />
+            </View>
+            <Text style={styles.text}>
+              {`${barreCount(barres)}${
+                missing > 0 ? `, and ${missing} without a shape` : ''
+              }. ${fret > 0 ? 'The chord to play is on the right:' : ''}`}
+            </Text>
+            <View style={styles.cards}>
+              {list.map(chord => (
+                <View key={chord.name} style={styles.card}>
+                  <Text style={styles.chord}>
+                    {arrow(chord.name, chord.played)}
+                  </Text>
+                  {chord.shape ? (
+                    <DiagramView shape={chord.shape} />
+                  ) : (
+                    <Text style={styles.text}>No shape found</Text>
+                  )}
+                </View>
+              ))}
+            </View>
+            <Text style={styles.text}>
+              The names in your note stay as they are, because they are the
+              chords that sound. New diagrams show what to play, counted from
+              the capo. They do not say where the capo is, so write that down
+              yourself.
+            </Text>
+            <View style={styles.buttons}>
+              <Button
+                label={fret > 0 ? 'Use this capo' : 'Use no capo'}
+                onPress={() => chooseCapo(fret)}
+              />
+              <Button
+                label="Back"
+                onPress={() => setScreen({name: 'chords'})}
+              />
+            </View>
+          </>
+        );
+      }
       case 'ideas': {
         const {kind, index, groups} = screen;
         const {name} = chords[index]!;
@@ -821,6 +969,16 @@ function App(): React.JSX.Element {
               <View style={styles.card}>
                 <Text style={styles.chord}>{name}</Text>
                 <Text style={styles.text}>{idea.role}</Text>
+                {capo > 0 && (
+                  <Text style={styles.text}>
+                    {`Play ${
+                      playedChords(
+                        [...song, idea.chord],
+                        settings.current,
+                      ).pop()!.name
+                    }`}
+                  </Text>
+                )}
                 {shape ? (
                   <DiagramView shape={shape} />
                 ) : (
@@ -904,7 +1062,7 @@ function App(): React.JSX.Element {
                   accessibilityRole="button"
                   style={styles.card}
                   onPress={() => openCard(index)}>
-                  {renderCard(card, chords[index])}
+                  {renderCard(card, chords[index], capo ? played[index] : null)}
                 </Pressable>
               ))}
             </View>
@@ -984,6 +1142,12 @@ function App(): React.JSX.Element {
                   }
                 />
               )}
+              {song.length > 0 && (
+                <Button
+                  label={capo > 0 ? capoName(capo) : 'Find a capo'}
+                  onPress={openCapo}
+                />
+              )}
               <Button
                 label={`Tuning: ${tuningName(tuningOf(settings.current))}`}
                 onPress={() =>
@@ -1004,6 +1168,8 @@ function App(): React.JSX.Element {
 function renderCard(
   {word, chord, shape, unsure, leftOut}: Card,
   transposed: Chord | null,
+  /** The chord to play behind the capo, if there is one. */
+  played: Chord | null,
 ) {
   const name = chord?.name ?? word.raw?.trim() ?? '';
   if (leftOut) {
@@ -1019,6 +1185,7 @@ function renderCard(
       <Text style={styles.chord}>
         {transposed ? arrow(name, transposed.name) : '?'}
       </Text>
+      {played && <Text style={styles.text}>{`Play ${played.name}`}</Text>}
       {shape ? (
         <DiagramView shape={shape} />
       ) : (
@@ -1037,6 +1204,14 @@ function renderCard(
 
 const arrow = (from: string, to: string) =>
   from === to ? from : `${from} → ${to}`;
+
+const capoName = (fret: number) =>
+  fret > 0 ? `Capo: fret ${fret}` : 'No capo';
+
+const barreCount = (count: number) =>
+  count === 0
+    ? 'No barre chords'
+    : `${count} barre ${count === 1 ? 'chord' : 'chords'}`;
 
 const distance = (steps: number) => {
   const count = Math.abs(steps);

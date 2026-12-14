@@ -613,6 +613,111 @@ test('has no ideas while the chords are transposed, or without chords', async ()
   expect(textOf(app.root)).not.toContain('What comes next?');
 });
 
+const fret = (name: string) =>
+  act(async () =>
+    app.root
+      .findAllByType(Pressable)
+      .find(button => button.props.accessibilityLabel === name)!
+      .props.onPress(),
+  );
+
+/** The best one for these chords is on fret 1. */
+const useFret3 = async () => {
+  await press('Find a capo');
+  expect(textOf(app.root)).toContain('Capo: fret 1');
+  await fret('One fret up');
+  await fret('One fret up');
+  await press('Use this capo');
+};
+
+test('finds a capo, and draws the shapes to play with it', async () => {
+  await open('Bb', 'F', 'Gm', 'Eb');
+  await press('Find a capo');
+  expect(textOf(app.root)).toContain('Capo: fret 3 G D Em C No barre chords');
+  expect(textOf(app.root)).toContain('Bb → G');
+  await press('Use this capo');
+  expect(textOf(app.root)).toContain('Bb Play G');
+  expect(textOf(app.root)).toContain('Key: probably Bb major');
+  expect(shapes()[0]).toBe(USUAL);
+
+  // It is remembered, and the names stay.
+  await reopen('Bb');
+  expect(shapes()).toEqual([USUAL]);
+  await press('Insert');
+  expect(written()).toMatchObject([
+    {name: 'Bb', shape: [3, 2, 0, 0, 0, 3], old: null},
+  ]);
+
+  mockPath = '/Note/Other.note';
+  await reopen('Bb');
+  expect(textOf(app.root)).not.toContain('Play G');
+});
+
+test('lets the user choose any fret up to 7, or no capo', async () => {
+  await open('G', 'C', 'D');
+  await press('Find a capo');
+  expect(textOf(app.root)).toContain('No capo makes these chords much easier');
+  await fret('One fret down');
+  expect(textOf(app.root)).toContain('Use no capo');
+  for (let i = 0; i < 9; i++) {
+    await fret('One fret up');
+  }
+  expect(textOf(app.root)).toContain('G → C');
+  await press('Use this capo');
+  expect(textOf(app.root)).toContain('Capo: fret 7');
+  await press('Capo: fret 7');
+  for (let i = 0; i < 7; i++) {
+    await fret('One fret down');
+  }
+  await press('Use no capo');
+  expect(shapes()[0]).toBe(USUAL);
+  expect(mockFolders.size).toBe(0);
+});
+
+test('shares default shapes between a chord and the one it is played as', async () => {
+  await open('G');
+  await press('G');
+  await pick(EASY);
+  await press('Default for G');
+  await press('Use this shape');
+  await reopen('Bb', 'Bb');
+  await useFret3();
+  expect(shapes()).toEqual([EASY, EASY]);
+  await press('Bb');
+  expect(textOf(app.root)).toContain('play G for Bb');
+  expect(isTicked()).toBe(true);
+  await pick(BARRE);
+  await press('Default for G');
+  await press('Use this shape');
+  expect(shapes()).toEqual([BARRE, BARRE]);
+  await reopen('G');
+  // The capo is still there, so a G is played as an E.
+  expect(textOf(app.root)).toContain('Play E');
+});
+
+test('keeps the capo for transposed chords and for ideas', async () => {
+  await open('Bb', 'F');
+  await useFret3();
+  await press('What comes next?');
+  await press('Eb');
+  expect(textOf(app.root)).toContain('Play C');
+  await press('Add it with a diagram');
+  expect(written()).toMatchObject([{name: 'Eb', shape: [-1, 3, 2, 0, 1, 0]}]);
+  await reopen('Bb', 'F');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  expect(textOf(app.root)).toContain('Bb → C Play A');
+});
+
+test('says so if the capo cannot be saved, and still uses it', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockFails = true;
+  await open('Bb');
+  await useFret3();
+  expect(textOf(app.root)).toContain('capo could not be saved');
+  expect(shapes()).toEqual([USUAL]);
+});
+
 test('corrects a name from the shapes', async () => {
   await open('C');
   await press('C');
