@@ -21,6 +21,7 @@ import {
   withTuning,
 } from './src/defaults';
 import {DiagramView} from './src/DiagramView';
+import {nextChords, substitutes, type Idea, type IdeaGroup} from './src/ideas';
 import {writeChords, type NewChord} from './src/insert';
 import {
   guessKeys,
@@ -59,6 +60,15 @@ interface Card {
   leftOut: boolean;
 }
 
+/** Ideas for the chord after the last one, or for another one in place of a card. */
+interface IdeasScreen {
+  name: 'ideas';
+  kind: 'next' | 'instead';
+  /** The card of the last chord, or of the one to replace. */
+  index: number;
+  groups: IdeaGroup[];
+}
+
 type Screen =
   | {name: 'working'; text: string}
   | {name: 'failed'; text: string}
@@ -75,6 +85,14 @@ type Screen =
   | {name: 'tuning'; selected: Tuning}
   | {name: 'transpose'; selected: number}
   | {name: 'key'; selected: Key}
+  | IdeasScreen
+  | {
+      name: 'idea';
+      idea: Idea;
+      shape: Shape | null;
+      from: IdeasScreen;
+      problem?: string;
+    }
   | {name: 'correct'; index: number; problem?: string};
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -164,14 +182,21 @@ function App(): React.JSX.Element {
   const song = chords.flatMap((chord, i) =>
     chord && !cards[i].leftOut ? chord : [],
   );
+  const lastIndex = cards.reduce(
+    (last, card, i) => (card.chord && !card.leftOut ? i : last),
+    -1,
+  );
   const guesses = guessKeys(song);
   const written = chosenKey(settings.current);
   const chosen = written && moveKey(written, semitones);
 
-  const write = async (list: NewChord[], text: string) => {
+  const write = async (
+    list: NewChord[],
+    text: string,
+    back: Extract<Screen, {problem?: string}> = {name: 'chords'},
+  ) => {
     const id = ++task.current;
     const {target} = selection.current!;
-    const isRenaming = list.some(chord => chord.old);
     setScreen({name: 'working', text});
     await afterRedraw();
     try {
@@ -182,11 +207,11 @@ function App(): React.JSX.Element {
       await writeChords(list, target);
     } catch (e) {
       if (id === task.current) {
-        setScreen({name: 'chords', problem: message(e)});
+        setScreen({...back, problem: message(e)});
       }
       return;
     }
-    if (isRenaming && chosen) {
+    if (semitones !== 0 && chosen) {
       try {
         await saveKey(target.notePath, chosen);
       } catch (e) {
@@ -351,6 +376,36 @@ function App(): React.JSX.Element {
     }
   };
 
+  const openIdeas = (kind: IdeasScreen['kind'], index: number) => {
+    const chord = chords[index]!;
+    const key = chosen ?? guesses[0] ?? guessKeys([chord])[0];
+    const find = kind === 'next' ? nextChords : substitutes;
+    setScreen({name: 'ideas', kind, index, groups: find(chord, key, song)});
+  };
+
+  const writeIdea = (
+    screenOfIdea: Extract<Screen, {name: 'idea'}>,
+    withDiagram: boolean,
+  ) => {
+    const {idea, shape, from} = screenOfIdea;
+    const {box, strokes} = cards[from.index].word;
+    const isNext = from.kind === 'next';
+    const lineStart = Math.min(...cards.map(card => card.word.box.left));
+    write(
+      [
+        {
+          name: idea.chord.name,
+          box,
+          shape: withDiagram ? shape : null,
+          old: isNext ? null : strokes,
+          ...(isNext && {after: {strokes, lineStart}}),
+        },
+      ],
+      `Writing ${idea.chord.name}…`,
+      screenOfIdea,
+    );
+  };
+
   const openCorrect = (index: number) => {
     const {chord, word} = cards[index];
     setInput(chord?.name ?? word.raw?.trim() ?? '');
@@ -475,6 +530,12 @@ function App(): React.JSX.Element {
                 label="Leave it out"
                 onPress={() => change(index, {leftOut: true})}
               />
+              {semitones === 0 && (
+                <Button
+                  label="Other chords instead"
+                  onPress={() => openIdeas('instead', index)}
+                />
+              )}
               <Button
                 label="Back"
                 onPress={() => setScreen({name: 'chords'})}
@@ -691,6 +752,108 @@ function App(): React.JSX.Element {
           </>
         );
       }
+      case 'ideas': {
+        const {kind, index, groups} = screen;
+        const {name} = chords[index]!;
+        const key = chosen ?? guesses[0];
+        return (
+          <>
+            <Text style={styles.text}>
+              {kind === 'next'
+                ? `What could come after ${name}? `
+                : `What could you play instead of ${name}? `}
+              {key &&
+                (chosen
+                  ? `These ideas are for ${keyName(key, song)}. `
+                  : `These ideas are for ${keyName(
+                      key,
+                      song,
+                    )}, which is a guess. If it is wrong, go back and tap Key. `)}
+              Tap a chord to see how to play it.
+            </Text>
+            {groups.map(({title, ideas}) => (
+              <View key={title} style={styles.group}>
+                <Text style={styles.text}>{title}</Text>
+                <View style={styles.cards}>
+                  {ideas.map(idea => (
+                    <Pressable
+                      key={idea.chord.name}
+                      accessibilityRole="button"
+                      style={styles.card}
+                      onPress={() =>
+                        setScreen({
+                          name: 'idea',
+                          idea,
+                          shape: startShape(idea.chord, settings.current),
+                          from: screen,
+                        })
+                      }>
+                      <Text style={styles.chord}>{idea.chord.name}</Text>
+                      <Text style={styles.text}>{idea.role}</Text>
+                      {idea.why !== '' && (
+                        <Text style={styles.text}>{idea.why}</Text>
+                      )}
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ))}
+            <View style={styles.buttons}>
+              <Button
+                label="Back"
+                onPress={() => setScreen({name: 'chords'})}
+              />
+            </View>
+          </>
+        );
+      }
+      case 'idea': {
+        const {idea, shape, from, problem} = screen;
+        const {name} = idea.chord;
+        const old = chords[from.index]!.name;
+        const isNext = from.kind === 'next';
+        return (
+          <>
+            <Text style={styles.text}>
+              {isNext ? `${name} after ${old}` : `${name} instead of ${old}`}
+            </Text>
+            <View style={styles.cards}>
+              <View style={styles.card}>
+                <Text style={styles.chord}>{name}</Text>
+                <Text style={styles.text}>{idea.role}</Text>
+                {shape ? (
+                  <DiagramView shape={shape} />
+                ) : (
+                  <Text style={styles.text}>No shape found</Text>
+                )}
+              </View>
+            </View>
+            <Text style={styles.text}>
+              {isNext
+                ? `Maestro writes it after ${old}, or on the next line if there is no room. Undo does not remove it, but it stays selected where possible, so that you can delete it.`
+                : `The new name replaces your handwriting, and undo does not bring it back. A diagram for ${old} that is already in the note does not change.`}
+            </Text>
+            {problem && <Text style={styles.text}>{problem}</Text>}
+            <View style={styles.buttons}>
+              <Button
+                label={isNext ? `Add ${name}` : `Replace ${old}`}
+                onPress={() => writeIdea(screen, false)}
+              />
+              {shape && (
+                <Button
+                  label={
+                    isNext
+                      ? 'Add it with a diagram'
+                      : 'Replace it and add a diagram'
+                  }
+                  onPress={() => writeIdea(screen, true)}
+                />
+              )}
+              <Button label="Back" onPress={() => setScreen(from)} />
+            </View>
+          </>
+        );
+      }
       case 'correct': {
         const {index, problem} = screen;
         const {word} = cards[index];
@@ -801,6 +964,12 @@ function App(): React.JSX.Element {
                   onPress={() =>
                     setScreen({name: 'transpose', selected: semitones})
                   }
+                />
+              )}
+              {semitones === 0 && lastIndex >= 0 && (
+                <Button
+                  label="What comes next?"
+                  onPress={() => openIdeas('next', lastIndex)}
                 />
               )}
               {song.length > 0 && (
@@ -927,6 +1096,7 @@ const styles = StyleSheet.create({
   // The same size as a card, with the extra border taken from the padding.
   selected: {borderWidth: 6, padding: 8},
   narrow: {minWidth: 72},
+  group: {gap: 8},
   keys: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8},
   mode: {width: 72},
   string: {alignItems: 'center', gap: 8},

@@ -202,6 +202,83 @@ test('adds nothing if one chord has no room', async () => {
   expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
 });
 
+describe('adding a chord after the last one', () => {
+  const add = async (shape: NewChord['shape'] = null) => {
+    const {words, target} = await read('C', 'Am');
+    const {box, strokes} = words[words.length - 1];
+    const after = {strokes, lineStart: words[0].box.left};
+    const before = mockNote.elements;
+    await writeChords([{name: 'F', box, shape, old: null, after}], target);
+    return mockNote.elements.filter(e => !before.includes(e));
+  };
+  const isLeftOf = (x: number) => (e: any) =>
+    e.data.every((p: Point) => p.x < x);
+
+  test('writes it on the same line, like the handwriting', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    const old = mockNote.elements;
+    const added = await add();
+    const points = added.flatMap(e => e.data as Point[]);
+    expect(Math.min(...points.map(p => p.y))).toBe(500);
+    expect(Math.max(...points.map(p => p.y))).toBe(570);
+    expect(Math.min(...points.map(p => p.x))).toBeGreaterThan(700);
+    expect(added[0]).toMatchObject({
+      layerNum: 1,
+      thickness: 400,
+      stroke: {penType: 16, penColor: 0x9d},
+    });
+    expect(old.every(e => mockNote.elements.includes(e))).toBe(true);
+    expect(PluginFileAPI.deleteElements).not.toHaveBeenCalled();
+    expect(mockNote.selected).toEqual(added);
+    // So that the next ideas can follow it.
+    mockNote.selected = mockNote.elements;
+    // A new selection is in the cache again.
+    mockNote.elements.forEach(e => mockNote.cache.add(e.uuid));
+    const {words} = await read('C', 'Am', 'F');
+    expect(words.map(word => word.chord?.name)).toEqual(['C', 'Am', 'F']);
+  });
+
+  test('adds a diagram under the new name', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    const added = await add(shapeOf(parseChord('F')!, STANDARD));
+    const diagram = added.filter(e => e.stroke.penType === 10);
+    expect(diagram.length).toBeGreaterThan(5);
+    expect(diagram.some(isLeftOf(700))).toBe(false);
+    expect(diagram.every(e => e.data.every((p: Point) => p.y > 570))).toBe(
+      true,
+    );
+  });
+
+  test('goes to the start of the next line if this one is full', async () => {
+    writeNote(['C', 200, 500], ['Am', 1780, 500]);
+    const added = await add();
+    const points = added.flatMap(e => e.data as Point[]);
+    expect(Math.abs(Math.min(...points.map(p => p.x)) - 200)).toBeLessThan(2);
+    expect(Math.min(...points.map(p => p.y))).toBeGreaterThan(590);
+  });
+
+  test('adds nothing if there is no room', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    for (let y = 400; y < 1200; y += 40) {
+      mockNote.elements = [
+        ...mockNote.elements,
+        mockElement([
+          {x: y === 520 || y === 560 ? 730 : 100, y},
+          {x: 1800, y},
+        ]),
+      ];
+    }
+    mockNote.selected = mockNote.elements.slice(0, 4);
+    const {words, target} = await read('C', 'Am');
+    const {box, strokes} = words[words.length - 1];
+    const after = {strokes, lineStart: 200};
+    await expect(
+      writeChords([{name: 'F', box, shape: null, old: null, after}], target),
+    ).rejects.toThrow('no room to write F');
+    expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+  });
+});
+
 describe('replacing names', () => {
   const renamed = (
     words: Awaited<ReturnType<typeof read>>['words'],

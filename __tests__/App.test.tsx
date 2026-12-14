@@ -536,6 +536,83 @@ test('finds the key only from the chords that are used', async () => {
   expect(keyButton()).toBeUndefined();
 });
 
+test('suggests what comes next, and writes it after the last chord', async () => {
+  await open('G', 'D', 'C', 'hello');
+  await press('What comes next?');
+  expect(textOf(app.root)).toContain('What could come after C?');
+  expect(textOf(app.root)).toContain('G major, which is a guess');
+  await press('B7');
+  expect(textOf(app.root)).toContain('B7 after C');
+  expect(shapes()).toEqual(['-1,2,1,2,0,2']);
+  expect(writeChords).not.toHaveBeenCalled();
+  await press('Add B7');
+  expect(written()).toMatchObject([
+    {name: 'B7', shape: null, old: null, after: {strokes: ['strokes of C']}},
+  ]);
+  expect(mockClose).toHaveBeenCalled();
+});
+
+test('uses the chosen key and the default shape for ideas', async () => {
+  await open('C', 'G');
+  await press('G');
+  await pick(EASY);
+  await press('Default for G');
+  await press('Use this shape');
+  await press('Key');
+  await pickKey('F major');
+  await press('Use this key');
+  await press('What comes next?');
+  expect(textOf(app.root)).toContain('These ideas are for F major.');
+  await press('Back');
+  await press('G');
+  await press('Leave it out');
+  await press('What comes next?');
+  expect(textOf(app.root)).toContain('after C?');
+  await press('G7');
+  await press('Back');
+  await press('Gm');
+  await press('Add it with a diagram');
+  expect(written()).toMatchObject([
+    {name: 'Gm', shape: [3, 5, 5, 3, 3, 3], old: null},
+  ]);
+});
+
+test('replaces a chord with another one', async () => {
+  await open('G', 'C');
+  await press('C');
+  await press('Other chords instead');
+  await press('Cadd9');
+  expect(textOf(app.root)).toContain('undo does not bring it back');
+  await press('Replace C');
+  expect(written()).toEqual([
+    {name: 'Cadd9', box: {}, shape: null, old: ['strokes of C']},
+  ]);
+});
+
+test('keeps the idea if there is no room for it', async () => {
+  jest.mocked(writeChords).mockRejectedValueOnce(new Error('No room.'));
+  await open('C');
+  await press('What comes next?');
+  await press('F');
+  await press('Add it with a diagram');
+  expect(textOf(app.root)).toContain('No room.');
+  expect(mockClose).not.toHaveBeenCalled();
+  await press('Add F');
+  expect(inserted()).toEqual(['F']);
+  expect(mockClose).toHaveBeenCalled();
+});
+
+test('has no ideas while the chords are transposed, or without chords', async () => {
+  await open('G', 'C');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  expect(textOf(app.root)).not.toContain('What comes next?');
+  await press('G → A');
+  expect(textOf(app.root)).not.toContain('Other chords instead');
+  await reopen('hello');
+  expect(textOf(app.root)).not.toContain('What comes next?');
+});
+
 test('corrects a name from the shapes', async () => {
   await open('C');
   await press('C');

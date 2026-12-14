@@ -10,7 +10,7 @@ import {boundsOf} from './bounds';
 import {unwrap, type Pen, type Target} from './lasso';
 import {mapPage} from './pageMap';
 import {placeDiagrams, type Item} from './place';
-import {placeNames} from './rename';
+import {placeNames, placeNext} from './rename';
 import type {Shape} from './shapes';
 
 const PRESSURE = 2000; // Of 4096.
@@ -29,12 +29,14 @@ const ROUNDING = 1;
 /** A chord to write into the note. */
 export interface NewChord {
   name: string;
-  /** Where the handwritten name is on the page. */
+  /** Where the handwritten name is on the page, or the one that a new chord follows. */
   box: Rect;
   /** The shape for the diagram, or null for none. */
   shape: Shape | null;
   /** The handwriting that the name replaces, or null to leave the name as it is. */
   old: Point[][] | null;
+  /** For a new chord: the handwriting it follows, and where the lines of the song start. */
+  after?: {strokes: Point[][]; lineStart: number};
 }
 
 interface NewStroke {
@@ -110,7 +112,7 @@ export async function writeChords(
     throw new Error(
       old.length > 0
         ? 'The new chords may be incomplete, so the old names were not removed. Please look at the note before trying again.'
-        : 'The diagrams may be incomplete. Please look at the note before trying again.',
+        : 'What was added may be incomplete. Please look at the note before trying again.',
     );
   }
   if (old.length > 0) {
@@ -142,14 +144,25 @@ async function layOut(
   if (tooLong.length > 0) {
     throw new Error(
       `There is no room to write ${tooLong.join(', ')}. Nothing was changed. ` +
-        'Make space after the old name, or tap that chord and leave it out.',
+        'Make space after the old name, or leave that chord as it is.',
     );
   }
   names.flat().forEach(stroke => map.addLine(stroke));
 
   let next = 0;
-  const items = chords.flatMap(({name, box, shape, old}): Item[] => {
-    const current = old ? boundsOf(names[next++]) : box;
+  const items = chords.flatMap(({name, box, shape, old, after}): Item[] => {
+    let current = old ? boundsOf(names[next++]) : box;
+    if (after) {
+      const added = placeNext(name, after.strokes, after.lineStart, map);
+      if (!added) {
+        throw new Error(
+          `There is no room to write ${name} after the last chord or on the next line. Nothing was added.`,
+        );
+      }
+      added.forEach(stroke => map.addLine(stroke));
+      names.push(added);
+      current = boundsOf(added);
+    }
     return shape ? [{name, shape, box: current}] : [];
   });
   const {strokes, noRoom} = placeDiagrams(items, writingHeight, pageSize, map);
@@ -157,7 +170,7 @@ async function layOut(
     throw new Error(
       `There is no room under or over ${noRoom.join(', ')}. ` +
         `Nothing was ${renames.length > 0 ? 'changed' : 'added'}. ` +
-        'Leave about 1 cm free there, or tap those chords and leave them out.',
+        'Leave about 1 cm free there, or leave those diagrams out.',
     );
   }
 

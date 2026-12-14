@@ -7,13 +7,13 @@ const G_FLAT = -6;
 const A_SHARP = 10;
 
 /** Where a note is in the row of fifths. C is 0, G is 1, F is -1, F# is 6, Bb is -2. */
-const positionOf = (note: string) =>
+export const positionOf = (note: string) =>
   FIFTHS.indexOf(note[0]) -
   1 +
   (note[1] === '#' ? 7 : note[1] === 'b' ? -7 : 0);
 
 /** Writes rare notes in the usual way, such as E# as F and Cb as B. */
-function noteAt(position: number): string {
+export function noteAt(position: number): string {
   let p = position;
   while (p > A_SHARP) {
     p -= 12;

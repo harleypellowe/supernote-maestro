@@ -14,6 +14,7 @@ yet.
   correct it or leave it out.
 * Transposes the chords, and replaces the handwritten names with the new ones.
 * Finds the key of the song and the role of each chord in it. You can choose another key.
+* Suggests chords that could come next, or that could replace one, and writes them into the note.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
@@ -50,6 +51,24 @@ Maestro remembers it for the note, in the same way as the tuning. **Let Maestro 
 
 There is one chosen key for each note. If a note has several songs in different keys, the guess works
 better. The key does not change your chords or diagrams, and Maestro does not write it into the note.
+
+### Ideas for chords
+
+Lasso the chords up to where you are stuck, and tap **What comes next?** Maestro suggests chords to follow the last one:
+
+* those in the key, with the most usual first
+* seventh chords that lead to another chord, such as `B7` to `Em`
+* a few from outside the key, for a surprise
+
+For ideas to replace a chord, tap the chord and then **Other chords instead**. You get the same chord with another color,
+such as `Cadd9` for `C`, and other chords that can take its place.
+
+Tap an idea to see its role in the key and a diagram, and then add it with or without the diagram. A new chord goes after
+the last one, or on the next line if there is no room. A replacement goes where the old name was, and **undo does not bring
+your handwriting back**.
+
+The ideas follow common habits of songs, and are not rules. They depend on the key, so check that first. Maestro adds one
+chord at a time. While the chords are transposed on the screen, there are no ideas: replace the names first.
 
 ### Transposing
 

@@ -74,6 +74,42 @@ export function placeNames(
   return result;
 }
 
+// Where to write the next name on the same line, as the distance from the last one, and
+// where to start a line below. Both are relative to the height of the writing.
+const NEXT_GAPS = [1.5, 1, 0.8, 2, 2.5, 3, 3.5, 4];
+const NEXT_LINES = [2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6];
+
+/**
+ * Writes a name after another one, as high as its first letter. If the line is full, it
+ * goes to the start of the next one. Returns null if there is no room there, either.
+ */
+export function placeNext(
+  name: string,
+  last: Point[][],
+  lineStart: number,
+  page: PageMap,
+): Point[][] | null {
+  const {top, bottom} = firstLetter(last);
+  const {right} = boundsOf(last);
+  const height = bottom - top;
+  const drawn = drawName(name, height);
+  const places = [
+    ...NEXT_GAPS.map(gap => ({x: right + gap * height, y: bottom})),
+    ...NEXT_LINES.map(down => ({x: lineStart, y: bottom + down * height})),
+  ];
+  for (const {x, y} of places) {
+    const strokes = drawn.map(stroke =>
+      stroke.map(p => ({x: p.x + x, y: p.y + y})),
+    );
+    const box = grow(boundsOf(strokes), height * NAME_GAP, height * LINE_GAP);
+    // Writing can start right at the left edge of the page.
+    if (page.isFree({...box, left: Math.max(0, box.left)}, CLEARANCE)) {
+      return strokes;
+    }
+  }
+  return null;
+}
+
 /** The box of the first letter, which is a capital in every chord name. */
 function firstLetter(strokes: Point[][]): Rect {
   const all = boundsOf(strokes);

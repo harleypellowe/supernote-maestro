@@ -9,7 +9,7 @@ export interface Key {
 type Family = 'major' | 'minor' | 'dim' | 'open';
 
 /** The triad of a chord. "Open" chords have no third, so they fit major and minor. */
-function familyOf({quality}: Chord): Family {
+export function familyOf({quality}: Chord): Family {
   if (quality.startsWith('dim') || quality === 'm7b5') {
     return 'dim';
   }
@@ -19,7 +19,9 @@ function familyOf({quality}: Chord): Family {
   return quality === '5' || quality.includes('sus') ? 'open' : 'major';
 }
 
-const DOMINANT = /^(7|9|11|13)(?!sus)/;
+/** True for chords such as G7, which want to move on. */
+export const isDominant = ({quality}: Chord) =>
+  /^(7|9|11|13)(?!sus)/.test(quality);
 
 // How well a chord fits a key, by its distance from the tonic in semitones. Chords of the
 // key get about 1, and those that songs often borrow get something in between.
@@ -44,7 +46,7 @@ function fit(chord: Chord, key: Key): number {
     return Math.max(table.major[steps], table.minor[steps]);
   }
   const value = table[family][steps];
-  if (DOMINANT.test(chord.quality)) {
+  if (isDominant(chord)) {
     // It leads to the tonic from the fifth. Elsewhere it is bluesy, or leads to another chord.
     return steps === 7 ? value + 0.2 : value * 0.85;
   }
@@ -55,7 +57,9 @@ function fit(chord: Chord, key: Key): number {
   return isOutside ? value * 0.6 : value;
 }
 
-const stepsFrom = (key: Key, {root}: Chord) => (root - key.tonic + 12) % 12;
+/** Semitones from the tonic up to the root of the chord. */
+export const stepsFrom = (key: Key, {root}: Chord) =>
+  (root - key.tonic + 12) % 12;
 
 const isHome = (chord: Chord, key: Key) => {
   const family = familyOf(chord);
