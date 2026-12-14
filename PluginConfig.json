@@ -1,0 +1,14 @@
+{
+  "name": "Maestro",
+  "pluginKey": "Maestro",
+  "pluginID": "d4rs7s19tuw5qcpl",
+  "iconPath": "assets/icon.png",
+  "desc": "Songwriting tools: chord diagrams for handwritten chord names",
+  "versionCode": "1",
+  "versionName": "0.1.0",
+  "uses-permissions": [
+    "plugin.permission.FILE:READ",
+    "plugin.permission.FILE:WRITE"
+  ],
+  "jsMainPath": "index"
+}
