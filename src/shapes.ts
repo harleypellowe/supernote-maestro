@@ -13,7 +13,7 @@ const REACH = 4;
 const FINGERS = 4;
 
 // How these are usually played. Other shapes come from MOVABLE, which includes open E and
-// A chords, or from a search. The key is the name after `openKey`.
+// A chords, or from a search. The key is the name from `chordKey`.
 const OPEN: Record<string, string> = {
   C: 'x32010',
   D: 'xx0232',
@@ -195,41 +195,143 @@ const MOVABLE: Partial<Record<Quality, (number | null)[][]>> = {
   ],
 };
 
+// Only offered as a choice.
+const MORE_OPEN: Record<string, string> = {
+  G: '320033',
+  E7: '022130',
+  A7: 'x02223',
+  Em7: '022030',
+  Cadd9: 'x32033',
+  Fmaj7: '1x2210',
+};
+
+// Only offered as a choice. Frets relative to the root, which is on the lowest string.
+const MORE_MOVABLE: typeof MOVABLE = {
+  '': [
+    [x, x, 0, -1, -2, -2],
+    [x, x, 0, 2, 3, 2],
+    [x, 0, -1, -3, -2, -3],
+  ],
+  m: [
+    [x, x, 0, -2, -2, -2],
+    [x, x, 0, 2, 3, 1],
+  ],
+  '7': [
+    [x, x, 0, 2, 1, 2],
+    [x, 0, -1, 0, -2, x],
+  ],
+  m7: [
+    [x, x, 0, 2, 1, 1],
+    [0, x, 0, 0, 0, x],
+  ],
+  maj7: [[x, x, 0, 2, 2, 2]],
+  sus2: [[x, x, 0, 2, 3, 0]],
+  sus4: [[x, x, 0, 2, 3, 3]],
+};
+
+const MAX_CHOICES = 8;
+// Enough choices. Below this, a search finds more.
+const ENOUGH_CHOICES = 6;
+const LAST_WITH_OPEN = 5;
+
 const SHARPS = 'C C# D D# E F F# G G# A A# B'.split(' ');
 
 /** How to play a chord, or null if there is no playable shape. */
 export function shapeOf(chord: Chord): Shape | null {
-  const bass = chord.bass === null ? '' : `/${SHARPS[chord.bass]}`;
-  const open = OPEN[SHARPS[chord.root] + chord.quality + bass];
-  if (open) {
-    return Array.from(open, c => (c === 'x' ? MUTED : Number(c)));
-  }
-  const movable = chord.bass === null ? lowestMovable(chord) : null;
-  return movable ?? search(chord);
+  const open = OPEN[chordKey(chord)];
+  return open
+    ? parseShape(open)
+    : lowest(movable(chord, MOVABLE)) ?? search(chord).easiest;
 }
 
-function lowestMovable({root, quality}: Chord): Shape | null {
-  let best: Shape | null = null;
-  for (const form of MOVABLE[quality] ?? []) {
+/** Ways to play a chord: first the usual one, and then from the nut up the neck. */
+export function shapesOf(chord: Chord): Shape[] {
+  const usual = shapeOf(chord);
+  if (!usual) {
+    return [];
+  }
+  const more = MORE_OPEN[chordKey(chord)];
+  const choices = [
+    usual,
+    ...(more ? [parseShape(more)] : []),
+    ...movable(chord, MOVABLE),
+    ...movable(chord, MORE_MOVABLE),
+  ].filter(
+    (shape, i, all) =>
+      all.findIndex(other => isSame(shape, other)) === i &&
+      // Fewer strings only help if they save a barre.
+      !all.some(other => !barreOf(other) && isPartOf(shape, other)),
+  );
+  if (choices.length < ENOUGH_CHOICES) {
+    // Only in places on the neck that have no shape yet, so that the choices differ.
+    const taken = new Set(choices.map(positionOf));
+    for (const [position, shape] of search(chord).byPosition) {
+      if (
+        choices.length < ENOUGH_CHOICES &&
+        !taken.has(position) &&
+        !choices.some(other => isPartOf(shape, other))
+      ) {
+        choices.push(shape);
+      }
+    }
+  }
+  const others = choices
+    .slice(1, MAX_CHOICES)
+    .sort((a, b) => positionOf(a) - positionOf(b));
+  return [usual, ...others];
+}
+
+export const isSame = (a: Shape, b: Shape) => a.every((f, s) => f === b[s]);
+
+/** Whether `a` is `b` with fewer strings. */
+const isPartOf = (a: Shape, b: Shape) =>
+  !isSame(a, b) && a.every((fret, s) => fret === MUTED || fret === b[s]);
+
+/** The lowest fret that is pressed, or 0 if all strings are open. */
+const positionOf = (shape: Shape) => {
+  const pressed = shape.filter(fret => fret > 0);
+  return pressed.length ? Math.min(...pressed) : 0;
+};
+
+/** The same for all ways to write a chord, such as Db and C#. */
+export const chordKey = ({root, quality, bass}: Chord) =>
+  SHARPS[root] + quality + (bass === null ? '' : `/${SHARPS[bass]}`);
+
+const parseShape = (text: string): Shape =>
+  Array.from(text, c => (c === 'x' ? MUTED : Number(c)));
+
+function movable({root, quality, bass}: Chord, forms: typeof MOVABLE): Shape[] {
+  if (bass !== null) {
+    return [];
+  }
+  return (forms[quality] ?? []).flatMap(form => {
     const string = form.findIndex(fret => fret !== null);
     let fret = (root - (TUNING[string] % 12) + 12) % 12;
     if (form.some(offset => offset !== null && fret + offset < 0)) {
       fret += 12;
     }
     const shape = form.map(offset => (offset === null ? MUTED : fret + offset));
-    if (
-      Math.max(...shape) <= LAST_FRET &&
-      fingers(shape) <= FINGERS &&
-      (!best || Math.max(...shape) < Math.max(...best))
-    ) {
-      best = shape;
-    }
-  }
-  return best;
+    return Math.max(...shape) <= LAST_FRET && fingers(shape) <= FINGERS
+      ? [shape]
+      : [];
+  });
 }
 
-/** Tries every way to play the chord with one hand and returns the easiest. */
-function search(chord: Chord): Shape | null {
+const lowest = (shapes: Shape[]): Shape | null =>
+  shapes.reduce<Shape | null>(
+    (best, shape) =>
+      !best || Math.max(...shape) < Math.max(...best) ? shape : best,
+    null,
+  );
+
+interface Found {
+  easiest: Shape | null;
+  /** The easiest for each position on the neck, from the nut up. */
+  byPosition: [number, Shape][];
+}
+
+/** Tries every way to play the chord with one hand. */
+function search(chord: Chord): Found {
   const {notes, optional = []} = QUALITIES[chord.quality] as {
     notes: number[];
     optional?: number[];
@@ -244,6 +346,7 @@ function search(chord: Chord): Shape | null {
 
   let best: Shape | null = null;
   let bestCost = Infinity;
+  const byPosition = new Map<number, {shape: Shape; cost: number}>();
   const consider = (shape: Shape) => {
     const played = TUNING.map((open, s) =>
       shape[s] === MUTED ? null : (open + shape[s]) % 12,
@@ -266,6 +369,16 @@ function search(chord: Chord): Shape | null {
     if (cost < bestCost) {
       best = shape;
       bestCost = cost;
+    }
+    const position = positionOf(shape);
+    if (
+      played.length > 3 &&
+      gaps < 2 &&
+      // Open strings sound odd next to notes far up the neck.
+      (!shape.includes(0) || Math.max(...shape) <= LAST_WITH_OPEN) &&
+      cost < (byPosition.get(position)?.cost ?? Infinity)
+    ) {
+      byPosition.set(position, {shape, cost});
     }
   };
   for (let low = 1; low + REACH - 1 <= LAST_FRET; low++) {
@@ -295,7 +408,12 @@ function search(chord: Chord): Shape | null {
     };
     extend([]);
   }
-  return best;
+  return {
+    easiest: best,
+    byPosition: [...byPosition]
+      .sort(([a], [b]) => a - b)
+      .map(([position, {shape}]) => [position, shape]),
+  };
 }
 
 export interface Barre {

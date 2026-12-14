@@ -1,5 +1,5 @@
-import {parseChord, QUALITIES, readHandwritten} from '../src/chord';
-import {fingers, shapeOf, TUNING} from '../src/shapes';
+import {parseChord, QUALITIES, readHandwritten, type Chord} from '../src/chord';
+import {fingers, shapeOf, shapesOf, TUNING, type Shape} from '../src/shapes';
 
 const name = (text: string) => parseChord(text)?.name ?? null;
 const shape = (text: string) =>
@@ -90,10 +90,17 @@ const ROOTS = 'C C# Db D Eb E F F# Gb G Ab A Bb B'.split(' ');
 
 function check(text: string) {
   const chord = parseChord(text)!;
-  const frets = shapeOf(chord);
-  if (!frets) {
+  const shapes = shapesOf(chord);
+  if (!shapes.length) {
     throw new Error(`${text} has no shape`);
   }
+  expect(shapes[0]).toEqual(shapeOf(chord));
+  expect(shapes.length).toBeLessThanOrEqual(8);
+  expect(new Set(shapes.map(String)).size).toBe(shapes.length);
+  shapes.forEach(frets => checkShape(text, chord, frets));
+}
+
+function checkShape(text: string, chord: Chord, frets: Shape) {
   const {notes, optional = []} = QUALITIES[chord.quality] as any;
   const pitches = notes.map((n: number) => (chord.root + n) % 12);
   const bass = chord.bass ?? chord.root;
@@ -120,6 +127,11 @@ test('every shape has the right notes and can be played', () => {
     }
   }
 });
+
+test.each(['C', 'F', 'G', 'Am', 'Bm', 'F#m7', 'G/B'])(
+  'offers several ways to play %s',
+  text => expect(shapesOf(parseChord(text)!).length).toBeGreaterThan(3),
+);
 
 test('finds shapes for slash chords', () => {
   for (const root of ROOTS) {
