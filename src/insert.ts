@@ -4,14 +4,18 @@ import {
   PluginFileAPI,
   PluginNoteAPI,
   type Point,
+  type Rect,
 } from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
-import {unwrap, type Target} from './lasso';
+import {unwrap, type Pen, type Target} from './lasso';
 import {mapPage} from './pageMap';
 import {placeDiagrams, type Item} from './place';
+import {placeNames} from './rename';
+import type {Shape} from './shapes';
 
 const PRESSURE = 2000; // Of 4096.
 const TECHNICAL_PEN = 10;
+const MARKER = 11;
 // A thicker pen would fill the spaces of a diagram.
 const MAX_THICKNESS = 300;
 const CHECKS = 4;
@@ -19,14 +23,34 @@ const CHECK_INTERVAL_MS = 300;
 // Less than the gap between a chord name and its diagram.
 const SELECTION_MARGIN = 6;
 const REMOVE_LASSO = 2;
+// How far a point may be from where it was when it was selected, in pixels.
+const ROUNDING = 1;
+
+/** A chord to write into the note. */
+export interface NewChord {
+  name: string;
+  /** Where the handwritten name is on the page. */
+  box: Rect;
+  /** The shape for the diagram, or null for none. */
+  shape: Shape | null;
+  /** The handwriting that the name replaces, or null to leave the name as it is. */
+  old: Point[][] | null;
+}
+
+interface NewStroke {
+  points: Point[];
+  pen: Pen;
+}
 
 /**
- * Adds a diagram for each chord to the note, on the layer of the chord names, and selects
- * them. Supernote cannot undo strokes added by a plugin, but selected ones can be deleted
- * right away. Adds nothing if any of the chords has no room.
+ * Replaces the old names and adds the diagrams, on the layer of the chord names, and
+ * selects what is new. Supernote cannot undo strokes added by a plugin, but selected ones
+ * can be deleted right away. Changes nothing if any of the chords has no room.
+ *
+ * The old names are only deleted once the new ones are known to be in the note.
  */
-export async function insertDiagrams(
-  items: Item[],
+export async function writeChords(
+  chords: NewChord[],
   target: Target,
 ): Promise<void> {
   const path = unwrap(
@@ -45,34 +69,21 @@ export async function insertDiagrams(
 
   // The file functions below work on the saved note.
   unwrap(await PluginNoteAPI.saveCurrentNote(), 'Saving the note');
+  const old = chords.flatMap(chord => chord.old ?? []);
   const existing = await readPage(target);
   const before = countStrokes(existing);
-  let placement;
+  let strokes: NewStroke[];
   try {
-    const names = boundsOf(
-      items.map(({box}) => [
-        {x: box.left, y: box.top},
-        {x: box.right, y: box.bottom},
-      ]),
-    );
-    const map = await mapPage(existing, target.pageSize, names);
-    placement = placeDiagrams(
-      items,
-      target.writingHeight,
-      target.pageSize,
-      map,
-    );
+    const found = await findStrokes(existing, old);
+    if (found.length < old.length) {
+      throw new Error(
+        'Maestro could not find the chord names in the note again. Nothing was changed. Please select them again.',
+      );
+    }
+    const others = existing.filter(element => !found.includes(element));
+    strokes = await layOut(chords, others, target);
   } finally {
     recycle(existing);
-  }
-  const {strokes, noRoom} = placement;
-  if (noRoom.length > 0) {
-    throw new Error(
-      `There is no room under or over ${noRoom.join(
-        ', ',
-      )}. Nothing was added. ` +
-        'Leave about 1 cm free there, or tap those chords and leave them out.',
-    );
   }
 
   const elements: Element[] = [];
@@ -86,26 +97,195 @@ export async function insertDiagrams(
         target.page,
         elements,
       ),
-      'Writing the diagrams',
+      'Writing the chords',
     );
   } finally {
     recycle(elements);
   }
-  unwrap(await PluginCommAPI.reloadFile(), 'Showing the diagrams');
+  unwrap(await PluginCommAPI.reloadFile(), 'Showing the chords');
 
   // Elements can be skipped without an error, and the page reads as before for a moment.
-  for (let check = 0; check < CHECKS; check++) {
+  const after = before + strokes.length;
+  if (!(await check(target, current => countStrokes(current) >= after))) {
+    throw new Error(
+      old.length > 0
+        ? 'The new chords may be incomplete, so the old names were not removed. Please look at the note before trying again.'
+        : 'The diagrams may be incomplete. Please look at the note before trying again.',
+    );
+  }
+  if (old.length > 0) {
+    await deleteStrokes(old, after, target);
+  }
+  await selectOnly(
+    strokes.map(stroke => stroke.points),
+    target,
+  );
+}
+
+/** Finds a place for everything. `others` is the page without the names to replace. */
+async function layOut(
+  chords: NewChord[],
+  others: Element[],
+  target: Target,
+): Promise<NewStroke[]> {
+  const {pageSize, writingHeight, pen} = target;
+  const area = boundsOf(
+    chords.map(({box}) => [
+      {x: box.left, y: box.top},
+      {x: box.right, y: box.bottom},
+    ]),
+  );
+  const map = await mapPage(others, pageSize, area);
+
+  const renames = chords.flatMap(({name, old}) => (old ? {name, old} : []));
+  const {names, noRoom: tooLong} = placeNames(renames, writingHeight, map);
+  if (tooLong.length > 0) {
+    throw new Error(
+      `There is no room to write ${tooLong.join(', ')}. Nothing was changed. ` +
+        'Make space after the old name, or tap that chord and leave it out.',
+    );
+  }
+  names.flat().forEach(stroke => map.addLine(stroke));
+
+  let next = 0;
+  const items = chords.flatMap(({name, box, shape, old}): Item[] => {
+    const current = old ? boundsOf(names[next++]) : box;
+    return shape ? [{name, shape, box: current}] : [];
+  });
+  const {strokes, noRoom} = placeDiagrams(items, writingHeight, pageSize, map);
+  if (noRoom.length > 0) {
+    throw new Error(
+      `There is no room under or over ${noRoom.join(', ')}. ` +
+        `Nothing was ${renames.length > 0 ? 'changed' : 'added'}. ` +
+        'Leave about 1 cm free there, or tap those chords and leave them out.',
+    );
+  }
+
+  const namePen = {
+    ...pen,
+    // A marker needs its direction at each point, which drawn letters do not have.
+    type: pen.type === MARKER ? TECHNICAL_PEN : pen.type,
+  };
+  const diagramPen = {
+    ...pen,
+    // Other pens draw lines of uneven width, or that show through.
+    type: TECHNICAL_PEN,
+    thickness: Math.min(pen.thickness, MAX_THICKNESS),
+  };
+  return [
+    ...names.flat().map(points => ({points, pen: namePen})),
+    ...strokes.map(points => ({points, pen: diagramPen})),
+  ];
+}
+
+/** Deletes exactly these strokes. `before` is how many strokes the page has now. */
+async function deleteStrokes(
+  strokes: Point[][],
+  before: number,
+  target: Target,
+): Promise<void> {
+  try {
+    // So that Supernote does not hold on to the old names as a selection.
+    await PluginCommAPI.setLassoBoxState(REMOVE_LASSO);
+  } catch (e) {
+    console.warn('Removing the selection failed', e);
+  }
+  // Other strokes with the same points, if the user wrote or pasted a name twice.
+  let copies: number;
+  try {
+    // Read again, because the new strokes may have changed the numbers.
     const current = await readPage(target);
-    recycle(current);
-    if (countStrokes(current) >= before + strokes.length) {
-      await selectOnly(strokes, target);
-      return;
+    let numbers: number[];
+    try {
+      const found = await findStrokes(current, strokes);
+      const others = current.filter(element => !found.includes(element));
+      copies = (await findStrokes(others, strokes)).length;
+      numbers = found.map(element => element.numInPage);
+    } finally {
+      recycle(current);
+    }
+    if (
+      new Set(numbers).size !== strokes.length ||
+      !numbers.every(n => Number.isInteger(n) && n > 0)
+    ) {
+      throw new Error('The old names were not found.');
+    }
+    unwrap(
+      await PluginFileAPI.deleteElements(target.notePath, target.page, numbers),
+      'Removing the old names',
+    );
+    unwrap(await PluginCommAPI.reloadFile(), 'Showing the new names');
+  } catch (e) {
+    console.warn('Removing the old names failed', e);
+    throw new Error(
+      'The new names are in the note, but the old ones could not be removed. Please close Maestro and look at the note before trying again.',
+    );
+  }
+  const isDone = await check(
+    target,
+    async current =>
+      countStrokes(current) === before - strokes.length &&
+      (await findStrokes(current, strokes)).length === copies,
+  );
+  if (!isDone) {
+    throw new Error(
+      'The new names are in the note, but the old ones may not have been removed correctly. Please close Maestro and look at the note before trying again.',
+    );
+  }
+}
+
+/** Finds the elements that have these points. The result is shorter if some are missing. */
+async function findStrokes(
+  elements: Element[],
+  strokes: Point[][],
+): Promise<Element[]> {
+  const lengths = new Set(strokes.map(stroke => stroke.length));
+  const candidates = new Map<Element, Point[]>();
+  for (const element of lengths.size > 0 ? elements : []) {
+    if (element.type === Element.TYPE_STROKE && element.stroke) {
+      const {points} = element.stroke;
+      const count = await points.size();
+      if (lengths.has(count)) {
+        candidates.set(element, await points.getRange(0, count));
+      }
+    }
+  }
+  return strokes.flatMap(stroke => {
+    for (const [element, points] of candidates) {
+      if (isSameStroke(points, stroke)) {
+        // Only once, in case there are two copies on top of each other.
+        candidates.delete(element);
+        return [element];
+      }
+    }
+    return [];
+  });
+}
+
+const isSameStroke = (a: Point[], b: Point[]) =>
+  a.length === b.length &&
+  a.every(
+    ({x, y}, i) =>
+      Math.abs(x - b[i].x) <= ROUNDING && Math.abs(y - b[i].y) <= ROUNDING,
+  );
+
+/** Reads the page until it is as expected. Returns false if it is not after a few times. */
+async function check(
+  target: Target,
+  isAsExpected: (elements: Element[]) => boolean | Promise<boolean>,
+): Promise<boolean> {
+  for (let i = 0; i < CHECKS; i++) {
+    const current = await readPage(target);
+    try {
+      if (await isAsExpected(current)) {
+        return true;
+      }
+    } finally {
+      recycle(current);
     }
     await new Promise(resolve => setTimeout(resolve, CHECK_INTERVAL_MS));
   }
-  throw new Error(
-    'The diagrams may be incomplete. Please look at the note before trying again.',
-  );
+  return false;
 }
 
 /** Selects the strokes, or nothing if that would also select something else. */
@@ -113,7 +293,7 @@ async function selectOnly(
   strokes: Point[][],
   {pageSize}: Target,
 ): Promise<void> {
-  // The diagrams are already in the note, so a failure here is not worth reporting.
+  // The chords are already in the note, so a failure here is not worth reporting.
   try {
     const {left, top, right, bottom} = boundsOf(strokes);
     const lassoed = await PluginCommAPI.lassoElements({
@@ -130,7 +310,7 @@ async function selectOnly(
     }
     await PluginCommAPI.setLassoBoxState(REMOVE_LASSO);
   } catch (e) {
-    console.warn('Selecting the diagrams failed', e);
+    console.warn('Selecting the chords failed', e);
   }
 }
 
@@ -148,19 +328,24 @@ async function countSelected(): Promise<number | null> {
   }
 }
 
-async function createStroke(stroke: Point[], target: Target): Promise<Element> {
-  const points = stroke.map(p => ({x: Math.round(p.x), y: Math.round(p.y)}));
+async function createStroke(
+  stroke: NewStroke,
+  target: Target,
+): Promise<Element> {
+  const points = stroke.points.map(p => ({
+    x: Math.round(p.x),
+    y: Math.round(p.y),
+  }));
   const element = unwrap<Element>(
     await PluginCommAPI.createElement(Element.TYPE_STROKE),
     'Creating a stroke',
   );
   element.pageNum = target.page;
   element.layerNum = target.layer;
-  element.thickness = Math.min(target.pen.thickness, MAX_THICKNESS);
+  element.thickness = stroke.pen.thickness;
   const data = element.stroke!;
-  // Other pens draw lines of uneven width, or that show through.
-  data.penType = TECHNICAL_PEN;
-  data.penColor = target.pen.color;
+  data.penType = stroke.pen.type;
+  data.penColor = stroke.pen.color;
   const last = points.length - 1;
   const accepted = await Promise.all([
     data.points.setRange(0, last, points),

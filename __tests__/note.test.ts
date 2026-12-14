@@ -1,8 +1,9 @@
 import {PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
-import {insertDiagrams} from '../src/insert';
+import {parseChord} from '../src/chord';
+import {writeChords, type NewChord} from '../src/insert';
 import {readSelection} from '../src/lasso';
-import type {Item} from '../src/place';
 import {shapeOf} from '../src/shapes';
+import {STANDARD} from '../src/tuning';
 import {write} from './writing';
 
 // A note that behaves like the one on the device, as far as we know.
@@ -14,7 +15,6 @@ const mockNote = {
   selected: [] as any[],
   texts: [] as (string | Error)[],
   cache: new Set<string>(),
-  calls: [] as string[],
 };
 const mockElement = (points: Point[] = []) => {
   const accessor = (data: unknown[]) => ({
@@ -42,6 +42,11 @@ const mockElement = (points: Point[] = []) => {
     },
   };
 };
+// Supernote numbers the elements of a page from 1.
+const mockNumber = () =>
+  mockNote.elements.forEach((e, i) => {
+    e.numInPage = i + 1;
+  });
 const mockOk = (result: unknown) => ({success: true, result});
 
 jest.mock('sn-plugin-lib', () => ({
@@ -51,6 +56,7 @@ jest.mock('sn-plugin-lib', () => ({
   PluginFileAPI: {
     getPageSize: async () => mockOk({width: 1920, height: 2560}),
     getElements: async () => {
+      mockNumber();
       mockNote.elements.forEach(e => mockNote.cache.add(e.uuid));
       return mockOk(mockNote.elements);
     },
@@ -59,6 +65,12 @@ jest.mock('sn-plugin-lib', () => ({
         mockNote.cache.has(e.uuid),
       );
       return mockOk([]);
+    }),
+    deleteElements: jest.fn(async (_path, _page, numbers) => {
+      mockNote.elements = mockNote.elements.filter(
+        e => !numbers.includes(e.numInPage),
+      );
+      return mockOk(true);
     }),
   },
   PluginCommAPI: {
@@ -78,7 +90,8 @@ jest.mock('sn-plugin-lib', () => ({
     recycleElement: (uuid: string) => mockNote.cache.delete(uuid),
     createElement: async () => mockOk(mockElement()),
     reloadFile: async () => {
-      mockNote.elements = [...mockNote.elements, ...mockNote.pending];
+      // At the start, so that the numbers of the others change.
+      mockNote.elements = [...mockNote.pending, ...mockNote.elements];
       mockNote.pending = [];
       return mockOk(true);
     },
@@ -112,8 +125,10 @@ const read = (...texts: (string | Error)[]) => {
   return readSelection();
 };
 const itemsOf = (words: Awaited<ReturnType<typeof read>>['words']) =>
-  words.flatMap(({chord, box}): Item[] =>
-    chord ? [{name: chord.name, shape: shapeOf(chord)!, box}] : [],
+  words.flatMap(({chord, box}): NewChord[] =>
+    chord
+      ? [{name: chord.name, shape: shapeOf(chord, STANDARD)!, box, old: null}]
+      : [],
   );
 
 beforeEach(() => jest.clearAllMocks());
@@ -135,10 +150,10 @@ test('still offers a chord that could not be read', async () => {
 
 test('adds the diagrams and leaves only them selected', async () => {
   writeNote(['C', 200, 500], ['Am', 600, 500], ['F', 1000, 500]);
-  const before = mockNote.elements.length;
+  const before = mockNote.elements;
   const {words, target} = await read('C', 'Am', 'F');
-  await insertDiagrams(itemsOf(words), target);
-  const added = mockNote.elements.slice(before);
+  await writeChords(itemsOf(words), target);
+  const added = mockNote.elements.filter(e => !before.includes(e));
   expect(added.length).toBeGreaterThan(20);
   expect(mockNote.selected).toEqual(added);
   expect(added[0]).toMatchObject({
@@ -155,7 +170,7 @@ test('adds the diagrams and leaves only them selected', async () => {
 test('removes the selection if it has the writing of the user in it', async () => {
   writeNote(['C', 200, 500], ['C', 200, 1000]);
   const {words, target} = await read('C', 'C');
-  await insertDiagrams(itemsOf(words), target);
+  await writeChords(itemsOf(words), target);
   expect(PluginCommAPI.setLassoBoxState).toHaveBeenCalledWith(2);
 });
 
@@ -163,7 +178,7 @@ test('adds nothing on another page', async () => {
   writeNote(['C', 200, 500]);
   const {words, target} = await read('C');
   mockNote.page = 3;
-  await expect(insertDiagrams(itemsOf(words), target)).rejects.toThrow(
+  await expect(writeChords(itemsOf(words), target)).rejects.toThrow(
     'Another page',
   );
   expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
@@ -181,8 +196,128 @@ test('adds nothing if one chord has no room', async () => {
   }
   mockNote.selected = mockNote.elements.slice(0, 2);
   const {words, target} = await read('C', 'G');
-  await expect(insertDiagrams(itemsOf(words), target)).rejects.toThrow(
+  await expect(writeChords(itemsOf(words), target)).rejects.toThrow(
     'no room under or over C.',
   );
   expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+});
+
+describe('replacing names', () => {
+  const renamed = (
+    words: Awaited<ReturnType<typeof read>>['words'],
+    names: string[],
+    withDiagrams = false,
+  ) =>
+    words.map(
+      ({box, strokes}, i): NewChord => ({
+        name: names[i],
+        box,
+        shape: withDiagrams ? shapeOf(parseChord(names[i])!, STANDARD) : null,
+        old: strokes,
+      }),
+    );
+  /** Lyrics under the names, which are not selected. */
+  function addLyrics() {
+    const lyrics = write('Co', 200, 900).map(points => mockElement(points));
+    mockNote.elements = [...lyrics, ...mockNote.elements];
+    return lyrics;
+  }
+
+  test.each([false, true])(
+    'removes the old names and nothing else (diagrams: %s)',
+    async withDiagrams => {
+      writeNote(['C', 200, 500], ['Am', 600, 500]);
+      const old = mockNote.elements;
+      const lyrics = addLyrics();
+      const {words, target} = await read('C', 'Am');
+      await writeChords(renamed(words, ['D', 'Bm'], withDiagrams), target);
+      const {elements} = mockNote;
+      expect(elements.filter(e => old.includes(e))).toEqual([]);
+      expect(elements.filter(e => lyrics.includes(e))).toEqual(lyrics);
+      const added = elements.filter(e => !lyrics.includes(e));
+      // Like the handwriting.
+      expect(added[0]).toMatchObject({
+        layerNum: 1,
+        thickness: 400,
+        stroke: {penType: 16, penColor: 0x9d},
+      });
+      expect(added.some(e => e.stroke.penType === 10)).toBe(withDiagrams);
+      expect(mockNote.selected).toEqual(added);
+      expect(mockNote.cache.size).toBe(0);
+    },
+  );
+
+  test('removes a name that is written twice in one place only once', async () => {
+    writeNote(['C', 200, 500]);
+    const copy = write('C', 200, 500).map(points => mockElement(points));
+    const selected = mockNote.elements;
+    mockNote.elements = [...selected, ...copy];
+    const {words, target} = await read('C');
+    await writeChords(renamed(words, ['D']), target);
+    expect(
+      jest.mocked(PluginFileAPI.deleteElements).mock.calls[0][2],
+    ).toHaveLength(1);
+  });
+
+  test('changes nothing if the names are not there any more', async () => {
+    writeNote(['C', 200, 500], ['G', 600, 500]);
+    const {words, target} = await read('C', 'G');
+    mockNote.elements = mockNote.elements.slice(1);
+    await expect(
+      writeChords(renamed(words, ['D', 'A']), target),
+    ).rejects.toThrow('Nothing was changed');
+    expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+    expect(PluginFileAPI.deleteElements).not.toHaveBeenCalled();
+  });
+
+  test('changes nothing if a new name has no room', async () => {
+    writeNote(['C', 200, 500]);
+    mockNote.elements = [
+      ...mockNote.elements,
+      mockElement([
+        {x: 250, y: 450},
+        {x: 250, y: 650},
+      ]),
+    ];
+    const {words, target} = await read('C');
+    await expect(writeChords(renamed(words, ['Ebm7']), target)).rejects.toThrow(
+      'no room to write Ebm7',
+    );
+    expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+  });
+
+  test('keeps the old names if the new ones did not arrive', async () => {
+    writeNote(['C', 200, 500]);
+    const {words, target} = await read('C');
+    jest
+      .mocked(PluginFileAPI.insertElements)
+      .mockImplementationOnce(async () => mockOk([]));
+    await expect(writeChords(renamed(words, ['D']), target)).rejects.toThrow(
+      'the old names were not removed',
+    );
+    expect(PluginFileAPI.deleteElements).not.toHaveBeenCalled();
+  });
+
+  test('says so if the old names cannot be removed', async () => {
+    jest.spyOn(console, 'warn').mockImplementationOnce(() => {});
+    writeNote(['C', 200, 500]);
+    const {words, target} = await read('C');
+    jest
+      .mocked(PluginFileAPI.deleteElements)
+      .mockImplementationOnce(async () => ({success: false}));
+    await expect(writeChords(renamed(words, ['D']), target)).rejects.toThrow(
+      'the old ones could not be removed',
+    );
+  });
+
+  test('says so if the old names are still there afterwards', async () => {
+    writeNote(['C', 200, 500]);
+    const {words, target} = await read('C');
+    jest
+      .mocked(PluginFileAPI.deleteElements)
+      .mockImplementationOnce(async () => mockOk(true));
+    await expect(writeChords(renamed(words, ['D']), target)).rejects.toThrow(
+      'may not have been removed correctly',
+    );
+  });
 });

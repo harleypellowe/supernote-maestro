@@ -12,11 +12,12 @@ yet.
   chords such as `G/B`. Chord names with `b` or `#` work, too.
 * Shows you every chord before it draws anything. Tap one to choose another shape,
   correct it or leave it out.
+* Transposes the chords, and replaces the handwritten names with the new ones.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
 
-Diagrams are for standard tuning. Maestro starts with one shape for each chord, usually the most common
+Maestro starts with one shape for each chord, usually the most common
 one. Tap the chord to pick from up to eight, such as an easier version or one further up the neck.
 Your choice applies to that one diagram, so the same chord can have different shapes in a song.
 
@@ -26,7 +27,37 @@ the usual shape, remove the tick from your default. Maestro finds the defaults b
 the note, so **renaming or moving a note loses them**, and a new note with the same name in the same folder
 picks up the old ones. Two names for the same chord, such as `Db` and `C#`, share one default.
 
-**Undo does not remove the diagrams.** They stay selected where possible, so that you can delete them
+### Other tunings
+
+Diagrams are for standard tuning at first. Tap **Tuning** to choose another one, such as Drop D, DADGAD or
+Open G, or to set each string yourself. The tuning applies to the whole note and is remembered for it, in the
+same way as default shapes. Each tuning has its own defaults. Diagrams that are already in the note do not
+change, and they do not say which tuning they are for.
+
+Chord names are the notes that sound. With all strings a half step down, the usual G shape sounds as Gb, so
+Maestro draws it for `Gb`. If you still call it `G`, keep the standard tuning.
+
+### Transposing
+
+Tap **Transpose** to move all chords up or down, one semitone at a time. Check the new chords, and then choose:
+
+* **Replace names** writes the new names where the old ones are, with your pen and at the size of your
+  writing. A longer name, such as `Db` instead of `C`, gets narrower or smaller if something is next to it.
+* **Replace names and add diagrams** also draws the diagrams for the new chords.
+
+Maestro removes your handwritten names only once the new ones are in the note, and it removes nothing else.
+Names that it could not read, or that you left out, stay as they are. So check that it read all of them, or
+the song ends up in two keys.
+
+**Your handwriting does not come back.** Undo does not restore it, and transposing back writes the old names in
+Maestro's letters. Copy the page first if you want to keep the original.
+
+Diagrams that are already in the note do not change. Delete them before you transpose, and lasso only the
+chord names.
+
+### Undo
+
+**Undo does not remove the diagrams or new names.** They stay selected where possible, so that you can delete them
 right away. Otherwise, lasso them or use the eraser.
 
 ## Install
@@ -41,9 +72,10 @@ To update, install the new version over the old one.
 ## Privacy
 
 Maestro has no internet permission. It passes the selected writing to the handwriting recognition of
-the Supernote. It needs permission to read files for your selection, and to write files for the diagrams.
+the Supernote. It needs permission to read files for your selection, and to write files for the
+diagrams and for replacing names.
 
-Your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The tuning and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

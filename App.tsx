@@ -9,19 +9,36 @@ import {
 } from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {parseChord, type Chord} from './src/chord';
-import {defaultShape, saveDefaultShape, startShape} from './src/defaults';
+import {
+  defaultShape,
+  saveDefaultShape,
+  saveTuning,
+  startShape,
+  tuningOf,
+  withTuning,
+} from './src/defaults';
 import {DiagramView} from './src/DiagramView';
-import {insertDiagrams} from './src/insert';
+import {writeChords, type NewChord} from './src/insert';
 import {readSelection, type Selection, type Word} from './src/lasso';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
-import type {Item} from './src/place';
 import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, shapesOf, type Shape} from './src/shapes';
+import {transposeChords} from './src/transpose';
+import {
+  isSameTuning,
+  isValidTuning,
+  noteName,
+  PRESETS,
+  tuningName,
+  type Tuning,
+} from './src/tuning';
 
 /** A chord name in the selection, and what to do with it. */
 interface Card {
   word: Word;
+  /** As it is in the note, so before transposing. */
   chord: Chord | null;
+  /** For the transposed chord. */
   shape: Shape | null;
   /** True if the shape was picked for this card only, so a new default does not change it. */
   picked: boolean;
@@ -42,14 +59,19 @@ type Screen =
       ticked: boolean;
       isDefault: boolean;
     }
+  | {name: 'tuning'; selected: Tuning}
+  | {name: 'transpose'; selected: number}
   | {name: 'correct'; index: number; problem?: string};
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const withChord = (chord: Chord | null, settings: Settings) => ({
-  chord,
-  shape: chord && startShape(chord, settings),
-  picked: false,
-});
+const withChord = (chord: Chord | null, steps: number, settings: Settings) => {
+  const [transposed] = transposeChords([chord], steps);
+  return {
+    chord,
+    shape: transposed && startShape(transposed, settings),
+    picked: false,
+  };
+};
 
 function App(): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
@@ -57,6 +79,7 @@ function App(): React.JSX.Element {
     text: 'Reading the chord names…',
   });
   const [cards, setCards] = useState<Card[]>([]);
+  const [semitones, setSemitones] = useState(0);
   const [input, setInput] = useState('');
   const selection = useRef<Selection | null>(null);
   // Of the open note.
@@ -77,11 +100,11 @@ function App(): React.JSX.Element {
       } catch (e) {
         console.warn('Reading the settings failed', e);
         problem =
-          'Your default shapes for this note could not be read, so these are the usual ones.';
+          'The tuning and default shapes for this note could not be read, so these are the usual shapes for standard tuning.';
       }
       const next = read.words.map(word => ({
         word,
-        ...withChord(word.chord, saved),
+        ...withChord(word.chord, 0, saved),
         unsure: word.unsure,
         leftOut: false,
       }));
@@ -89,6 +112,7 @@ function App(): React.JSX.Element {
         selection.current = read;
         settings.current = saved;
         setCards(next);
+        setSemitones(0);
         setScreen({name: 'chords', problem});
       }
     } catch (e) {
@@ -107,23 +131,33 @@ function App(): React.JSX.Element {
     return () => subscription.remove();
   }, [open]);
 
-  const items = cards.flatMap(({word, chord, shape, leftOut}): Item[] =>
-    chord && shape && !leftOut
-      ? [{name: chord.name, shape, box: word.box}]
-      : [],
+  // The chord of each card, as it will be in the note.
+  const chords = transposeChords(
+    cards.map(card => card.chord),
+    semitones,
   );
+  const newChords = cards.flatMap(
+    ({word, shape, leftOut}, index): NewChord[] => {
+      const chord = chords[index];
+      const old = semitones === 0 ? null : word.strokes;
+      return chord && !leftOut
+        ? [{name: chord.name, box: word.box, shape, old}]
+        : [];
+    },
+  );
+  const hasDiagrams = newChords.some(chord => chord.shape);
 
-  const insert = async () => {
+  const write = async (list: NewChord[], text: string) => {
     const id = ++task.current;
     const {target} = selection.current!;
-    setScreen({name: 'working', text: 'Drawing the diagrams…'});
+    setScreen({name: 'working', text});
     await afterRedraw();
     try {
       await ensurePermission(
         FILE_WRITE,
-        'Maestro needs this to draw the diagrams into your note.',
+        'Maestro needs this to write the chords into your note.',
       );
-      await insertDiagrams(items, target);
+      await writeChords(list, target);
     } catch (e) {
       if (id === task.current) {
         setScreen({name: 'chords', problem: message(e)});
@@ -143,7 +177,8 @@ function App(): React.JSX.Element {
   };
 
   const openCard = async (index: number) => {
-    const {chord, shape, unsure} = cards[index];
+    const {shape, unsure} = cards[index];
+    const chord = chords[index];
     if (!chord || !shape || unsure) {
       openCorrect(index);
       return;
@@ -156,7 +191,7 @@ function App(): React.JSX.Element {
     await afterRedraw();
     if (id === task.current) {
       const preferred = defaultShape(chord, settings.current);
-      const shapes = shapesOf(chord);
+      const shapes = shapesOf(chord, tuningOf(settings.current));
       for (const other of [preferred, shape]) {
         // A shape that an earlier version offered.
         if (other && !shapes.some(s => isSame(s, other))) {
@@ -180,7 +215,7 @@ function App(): React.JSX.Element {
     isDefault: boolean,
   ) => {
     const id = ++task.current;
-    const chord = cards[index].chord!;
+    const chord = chords[index]!;
     const before = defaultShape(chord, settings.current);
     const wasDefault = !!before && isSame(shape, before);
     let next = settings.current;
@@ -209,14 +244,63 @@ function App(): React.JSX.Element {
           const picked = !preferred || !isSame(shape, preferred);
           return {...card, shape, picked, leftOut: false};
         }
-        return card.chord &&
-          !card.picked &&
-          chordKey(card.chord) === chordKey(chord)
-          ? {...card, shape: startShape(card.chord, next)}
+        const other = chords[i];
+        return other && !card.picked && chordKey(other) === chordKey(chord)
+          ? {...card, shape: startShape(other, next)}
           : card;
       }),
     );
     setScreen({name: 'chords', problem});
+  };
+
+  const chooseTuning = async (tuning: Tuning) => {
+    if (isSameTuning(tuning, tuningOf(settings.current))) {
+      setScreen({name: 'chords'});
+      return;
+    }
+    const id = ++task.current;
+    setScreen({name: 'working', text: 'Changing the tuning…'});
+    await afterRedraw();
+    let problem: string | undefined;
+    try {
+      await saveTuning(selection.current!.target.notePath, tuning);
+    } catch (e) {
+      console.warn('Saving the tuning failed', e);
+      problem =
+        'The tuning could not be saved for this note. It is used for these diagrams only.';
+    }
+    if (id !== task.current) {
+      return;
+    }
+    const next = withTuning(settings.current, tuning);
+    settings.current = next;
+    // Shapes that were picked for the old tuning would be wrong now.
+    setCards(
+      cards.map(card => ({...card, ...withChord(card.chord, semitones, next)})),
+    );
+    setScreen({name: 'chords', problem});
+  };
+
+  const transpose = async (selected: number) => {
+    if (selected === semitones) {
+      setScreen({name: 'chords'});
+      return;
+    }
+    const id = ++task.current;
+    setScreen({name: 'working', text: 'Transposing the chords…'});
+    await afterRedraw();
+    if (id !== task.current) {
+      return;
+    }
+    // Shapes that were picked belong to the chords from before.
+    setCards(
+      cards.map(card => ({
+        ...card,
+        ...withChord(card.chord, selected, settings.current),
+      })),
+    );
+    setSemitones(selected);
+    setScreen({name: 'chords'});
   };
 
   const openCorrect = (index: number) => {
@@ -229,7 +313,7 @@ function App(): React.JSX.Element {
     const chord = parseChord(
       input.trim().charAt(0).toUpperCase() + input.trim().slice(1),
     );
-    const changes = withChord(chord, settings.current);
+    const changes = withChord(chord, semitones, settings.current);
     if (changes.shape) {
       change(index, {...changes, unsure: false, leftOut: false});
     } else {
@@ -237,7 +321,9 @@ function App(): React.JSX.Element {
         name: 'correct',
         index,
         problem: chord
-          ? `Maestro found no way to play ${chord.name}.`
+          ? `Maestro found no way to play ${
+              transposeChords([chord], semitones)[0]!.name
+            } in this tuning.`
           : 'Maestro does not know this chord. Write it like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.',
       });
     }
@@ -278,8 +364,9 @@ function App(): React.JSX.Element {
         );
       case 'shapes': {
         const {index, shapes, selected, isDefault} = screen;
-        const name = cards[index].chord!.name;
-        const preferred = defaultShape(cards[index].chord!, settings.current);
+        const chord = chords[index]!;
+        const {name} = chord;
+        const preferred = defaultShape(chord, settings.current);
         return (
           <>
             <Text style={styles.text}>
@@ -348,14 +435,143 @@ function App(): React.JSX.Element {
           </>
         );
       }
+      case 'tuning': {
+        const {selected} = screen;
+        const select = (tuning: Tuning) =>
+          setScreen({name: 'tuning', selected: tuning});
+        const tune = (string: number, by: number) => {
+          const tuning = selected.map((note, s) =>
+            s === string ? note + by : note,
+          );
+          if (isValidTuning(tuning)) {
+            select(tuning);
+          }
+        };
+        return (
+          <>
+            <Text style={styles.text}>
+              How is the guitar tuned in this note? Tap a tuning, or change
+              single strings below.
+            </Text>
+            <View style={styles.cards}>
+              {PRESETS.map(({name, tuning}) => {
+                const isSelected = isSameTuning(tuning, selected);
+                return (
+                  <Pressable
+                    key={name}
+                    accessibilityRole="button"
+                    accessibilityState={{selected: isSelected}}
+                    style={[styles.card, isSelected && styles.selected]}
+                    onPress={() => select(tuning)}>
+                    <Text style={styles.text}>{name}</Text>
+                    <Text style={styles.text}>
+                      {tuning.map(noteName).join(' ')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={styles.cards}>
+              {selected.map((note, string) => (
+                <View key={string} style={styles.string}>
+                  <Button
+                    label="+"
+                    narrow
+                    name={`String ${6 - string} up`}
+                    onPress={() => tune(string, 1)}
+                  />
+                  <Text style={styles.chord}>{noteName(note)}</Text>
+                  <Button
+                    label="−"
+                    narrow
+                    name={`String ${6 - string} down`}
+                    onPress={() => tune(string, -1)}
+                  />
+                </View>
+              ))}
+            </View>
+            <Text style={styles.text}>
+              The lowest string is on the left. Maestro takes chord names as the
+              notes that sound. If you tune all strings down, but still write G
+              for the usual G shape, keep the standard tuning.
+            </Text>
+            <View style={styles.buttons}>
+              <Button
+                label="Use this tuning"
+                onPress={() => chooseTuning(selected)}
+              />
+              <Button
+                label="Back"
+                onPress={() => setScreen({name: 'chords'})}
+              />
+            </View>
+          </>
+        );
+      }
+      case 'transpose': {
+        const {selected} = screen;
+        const move = (by: number) =>
+          // After a whole octave, the chords are the same again.
+          setScreen({name: 'transpose', selected: (selected + by) % 12 || 0});
+        const written = cards.map(card => card.chord);
+        const moved = transposeChords(written, selected);
+        const changes = new Set(
+          written.flatMap((chord, i) =>
+            chord ? arrow(chord.name, moved[i]!.name) : [],
+          ),
+        );
+        return (
+          <>
+            <Text style={styles.text}>
+              How far should the chords go up or down? A semitone is one fret.
+            </Text>
+            <View style={styles.row}>
+              <Button
+                label="−"
+                narrow
+                name="One semitone down"
+                onPress={() => move(-1)}
+              />
+              <Text style={[styles.chord, styles.distance]}>
+                {distance(selected)}
+              </Text>
+              <Button
+                label="+"
+                narrow
+                name="One semitone up"
+                onPress={() => move(1)}
+              />
+            </View>
+            <View style={styles.cards}>
+              {[...changes].map(text => (
+                <View key={text} style={styles.card}>
+                  <Text style={styles.chord}>{text}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={styles.buttons}>
+              <Button
+                label="Use these chords"
+                onPress={() => transpose(selected)}
+              />
+              <Button
+                label="Back"
+                onPress={() => setScreen({name: 'chords'})}
+              />
+            </View>
+          </>
+        );
+      }
       case 'correct': {
         const {index, problem} = screen;
         const {word} = cards[index];
         return (
           <>
             <Text style={styles.text}>
-              {word.raw ? `Read as “${word.raw.trim()}”. ` : ''}Which chord is
-              it?
+              {word.raw ? `Read as “${word.raw.trim()}”. ` : ''}
+              {semitones === 0
+                ? 'Which chord is it?'
+                : 'Which chord is it in the note, before transposing?'}
             </Text>
             <TextInput
               style={styles.input}
@@ -396,15 +612,77 @@ function App(): React.JSX.Element {
                   accessibilityRole="button"
                   style={styles.card}
                   onPress={() => openCard(index)}>
-                  {renderCard(card)}
+                  {renderCard(card, chords[index])}
                 </Pressable>
               ))}
             </View>
+            {semitones !== 0 && (
+              <Text style={styles.text}>
+                The new names replace your handwriting, and undo does not bring
+                it back. Diagrams that are already in the note do not change.
+                {newChords.length < cards.length
+                  ? ' Names that are left out or not read stay as they are.'
+                  : ''}
+              </Text>
+            )}
             {screen.problem && (
               <Text style={styles.text}>{screen.problem}</Text>
             )}
             <View style={styles.buttons}>
-              {items.length > 0 && <Button label="Insert" onPress={insert} />}
+              {semitones === 0 && hasDiagrams && (
+                <Button
+                  label="Insert"
+                  onPress={() =>
+                    write(
+                      newChords.filter(chord => chord.shape),
+                      'Drawing the diagrams…',
+                    )
+                  }
+                />
+              )}
+              {semitones !== 0 && newChords.length > 0 && (
+                <Button
+                  label="Replace names"
+                  onPress={() =>
+                    write(
+                      newChords.map(chord => ({...chord, shape: null})),
+                      'Replacing the names…',
+                    )
+                  }
+                />
+              )}
+              {semitones !== 0 && hasDiagrams && (
+                <Button
+                  label="Replace names and add diagrams"
+                  onPress={() =>
+                    write(
+                      newChords,
+                      'Replacing the names and drawing the diagrams…',
+                    )
+                  }
+                />
+              )}
+              {cards.some(card => card.chord) && (
+                <Button
+                  label={
+                    semitones === 0
+                      ? 'Transpose'
+                      : `Transpose: ${distance(semitones)}`
+                  }
+                  onPress={() =>
+                    setScreen({name: 'transpose', selected: semitones})
+                  }
+                />
+              )}
+              <Button
+                label={`Tuning: ${tuningName(tuningOf(settings.current))}`}
+                onPress={() =>
+                  setScreen({
+                    name: 'tuning',
+                    selected: tuningOf(settings.current),
+                  })
+                }
+              />
               <Button label="Close" onPress={close} />
             </View>
           </>
@@ -413,7 +691,10 @@ function App(): React.JSX.Element {
   }
 }
 
-function renderCard({word, chord, shape, unsure, leftOut}: Card) {
+function renderCard(
+  {word, chord, shape, unsure, leftOut}: Card,
+  transposed: Chord | null,
+) {
   const name = chord?.name ?? word.raw?.trim() ?? '';
   if (leftOut) {
     return (
@@ -425,7 +706,9 @@ function renderCard({word, chord, shape, unsure, leftOut}: Card) {
   }
   return (
     <>
-      <Text style={styles.chord}>{chord ? name : '?'}</Text>
+      <Text style={styles.chord}>
+        {transposed ? arrow(name, transposed.name) : '?'}
+      </Text>
       {shape ? (
         <DiagramView shape={shape} />
       ) : (
@@ -442,6 +725,18 @@ function renderCard({word, chord, shape, unsure, leftOut}: Card) {
   );
 }
 
+const arrow = (from: string, to: string) =>
+  from === to ? from : `${from} → ${to}`;
+
+const distance = (steps: number) => {
+  const count = Math.abs(steps);
+  return count === 0
+    ? 'Not transposed'
+    : `${count} ${count === 1 ? 'semitone' : 'semitones'} ${
+        steps > 0 ? 'up' : 'down'
+      }`;
+};
+
 const close = () => PluginManager.closePluginView();
 
 const afterRedraw = () =>
@@ -449,12 +744,16 @@ const afterRedraw = () =>
 
 function Button(props: {
   label: string;
+  /** For screen readers, if the label is not clear enough. */
+  name?: string;
+  narrow?: boolean;
   onPress: () => void;
 }): React.JSX.Element {
   return (
     <Pressable
       accessibilityRole="button"
-      style={styles.button}
+      accessibilityLabel={props.name}
+      style={[styles.button, props.narrow && styles.narrow]}
       onPress={props.onPress}>
       <Text style={styles.text}>{props.label}</Text>
     </Pressable>
@@ -486,6 +785,11 @@ const styles = StyleSheet.create({
   },
   // The same size as a card, with the extra border taken from the padding.
   selected: {borderWidth: 6, padding: 8},
+  narrow: {minWidth: 72},
+  string: {alignItems: 'center', gap: 8},
+  row: {flexDirection: 'row', alignItems: 'center', gap: 24},
+  // As wide as the longest text, so that the buttons stay where they are.
+  distance: {minWidth: 240, textAlign: 'center'},
   option: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -6,12 +6,13 @@ import {groupWords, rowsOf} from '../src/groups';
 import {PageMap} from '../src/pageMap';
 import {placeDiagrams, type Item} from '../src/place';
 import {shapeOf} from '../src/shapes';
+import {STANDARD} from '../src/tuning';
 import {overlaps, write} from './writing';
 
 jest.mock('sn-plugin-lib', () => ({}));
 
 const pageSize = {width: 1920, height: 2560};
-const shape = (name: string) => shapeOf(parseChord(name)!)!;
+const shape = (name: string) => shapeOf(parseChord(name)!, STANDARD)!;
 
 describe('finding the chord names', () => {
   test('splits a line into words, whatever the order of writing', () => {

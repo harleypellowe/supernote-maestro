@@ -27,6 +27,7 @@ export interface Target {
 
 export interface Word extends Reading {
   box: Group['box'];
+  strokes: Point[][];
   /** What the handwriting recognition returned, or null if it failed. */
   raw: string | null;
 }
@@ -112,7 +113,12 @@ export async function readSelection(): Promise<Selection> {
         SEPARATOR.test(raw.replace(/\s/g, '')) &&
         isThin(group.strokes.map(i => strokes[i]));
       if (!isSeparator) {
-        words.push({box: group.box, raw, ...readHandwritten(raw ?? '')});
+        words.push({
+          box: group.box,
+          strokes: group.strokes.map(i => strokes[i]),
+          raw,
+          ...readHandwritten(raw ?? ''),
+        });
       }
     }
     if (words.length === 0) {

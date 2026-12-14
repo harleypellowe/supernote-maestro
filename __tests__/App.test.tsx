@@ -4,7 +4,7 @@ import renderer, {act, type ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
-import {insertDiagrams} from '../src/insert';
+import {writeChords} from '../src/insert';
 
 let mockTexts: string[] = [];
 const mockRead = readHandwritten;
@@ -32,11 +32,16 @@ jest.mock('sn-plugin-lib', () => ({
   },
 }));
 jest.mock('../src/permissions', () => ({ensurePermission: async () => {}}));
-jest.mock('../src/insert', () => ({insertDiagrams: jest.fn(async () => {})}));
+jest.mock('../src/insert', () => ({writeChords: jest.fn(async () => {})}));
 jest.mock('../src/lasso', () => ({
   readSelection: async () => ({
     target: {notePath: mockPath},
-    words: mockTexts.map(raw => ({raw, box: {}, ...mockRead(raw)})),
+    words: mockTexts.map(raw => ({
+      raw,
+      box: {},
+      strokes: [`strokes of ${raw}`],
+      ...mockRead(raw),
+    })),
   }),
 }));
 
@@ -65,7 +70,7 @@ const press = (label: string) =>
 const type = (text: string) =>
   act(async () => app.root.findByType(TextInput).props.onChangeText(text));
 const inserted = () =>
-  jest.mocked(insertDiagrams).mock.calls[0][0].map(item => item.name);
+  jest.mocked(writeChords).mock.calls[0][0].map(item => item.name);
 
 const pick = (shape: string) =>
   act(async () =>
@@ -130,7 +135,7 @@ test('lets the user choose another shape for one chord', async () => {
   expect(mockFolders.size).toBe(0);
   await press('Insert');
   expect(
-    jest.mocked(insertDiagrams).mock.calls[0][0].map(item => item.shape),
+    jest.mocked(writeChords).mock.calls[0][0].map(item => item.shape),
   ).toEqual([
     [3, 2, 0, 0, 3, 3],
     [3, 2, 0, 0, 0, 3],
@@ -217,6 +222,207 @@ test('says so if the default cannot be saved, and still uses the shape', async (
   expect(shapes()).toEqual([EASY, USUAL]);
 });
 
+const tuningButton = () =>
+  app.root
+    .findAllByType(Pressable)
+    .map(textOf)
+    .find(label => label.startsWith('Tuning: '));
+
+test('remembers the tuning of the note', async () => {
+  await open('D', 'hello');
+  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(shapes()).toEqual(['-1,-1,0,2,3,2']);
+  await press('Tuning');
+  await press('Drop D');
+  await press('Use this tuning');
+  expect(tuningButton()).toBe('Tuning: Drop D');
+  expect(shapes()).toEqual(['0,0,0,2,3,2']);
+
+  await reopen('D');
+  expect(tuningButton()).toBe('Tuning: Drop D');
+  expect(shapes()).toEqual(['0,0,0,2,3,2']);
+  await press('Insert');
+  expect(
+    jest.mocked(writeChords).mock.calls[0][0].map(item => item.shape),
+  ).toEqual([[0, 0, 0, 2, 3, 2]]);
+
+  mockPath = '/Note/Other.note';
+  await reopen('D');
+  expect(tuningButton()).toBe('Tuning: Standard');
+
+  mockPath = '/Note/Song.note';
+  await reopen('D');
+  await press('Tuning');
+  await press('Standard');
+  await press('Use this tuning');
+  expect(shapes()).toEqual(['-1,-1,0,2,3,2']);
+  expect(mockFolders.size).toBe(0);
+});
+
+test('lets the user tune single strings, within limits', async () => {
+  const tune = (name: string) =>
+    act(async () =>
+      app.root
+        .findAllByType(Pressable)
+        .find(button => button.props.accessibilityLabel === name)!
+        .props.onPress(),
+    );
+  await open('C');
+  await press('Tuning');
+  for (let i = 0; i < 4; i++) {
+    await tune('String 6 down');
+  }
+  await tune('String 1 up');
+  await press('Use this tuning');
+  expect(tuningButton()).toBe('Tuning: C A D G B F');
+  await press('Tuning');
+  for (let i = 0; i < 9; i++) {
+    await tune('String 6 down');
+  }
+  await press('Use this tuning');
+  expect(tuningButton()).toBe('Tuning: A A D G B F');
+});
+
+test('does not change the tuning without a confirmation', async () => {
+  await open('D');
+  await press('Tuning');
+  await press('Drop D');
+  await press('Back');
+  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(mockFolders.size).toBe(0);
+});
+
+test('keeps the default shapes of each tuning apart', async () => {
+  await open('G');
+  await press('G');
+  await pick(EASY);
+  await press('Default for G');
+  await press('Use this shape');
+  await press('Tuning');
+  await press('Open G');
+  await press('Use this tuning');
+  expect(shapes()).toEqual(['-1,0,0,0,0,0']);
+  await press('G');
+  expect(isTicked()).toBe(false);
+  await pick('5,0,0,0,0,0');
+  await press('Default for G');
+  await press('Use this shape');
+
+  await reopen('G');
+  expect(shapes()).toEqual(['5,0,0,0,0,0']);
+  await press('Tuning');
+  await press('Standard');
+  await press('Use this tuning');
+  expect(shapes()).toEqual([EASY]);
+});
+
+test('says so if the tuning cannot be saved, and still uses it', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockFails = true;
+  await open('D');
+  await press('Tuning');
+  await press('Drop D');
+  await press('Use this tuning');
+  expect(textOf(app.root)).toContain('could not be saved');
+  expect(shapes()).toEqual(['0,0,0,2,3,2']);
+});
+
+const transpose = async (name: string, times: number) => {
+  await press('Transpose');
+  for (let i = 0; i < times; i++) {
+    await act(async () =>
+      app.root
+        .findAllByType(Pressable)
+        .find(button => button.props.accessibilityLabel === name)!
+        .props.onPress(),
+    );
+  }
+};
+const written = () => jest.mocked(writeChords).mock.calls[0][0];
+
+test('replaces the names with transposed ones', async () => {
+  await open('G', 'hello', 'C');
+  await transpose('One semitone up', 2);
+  expect(textOf(app.root)).toContain('2 semitones up');
+  expect(textOf(app.root)).toContain('G → A');
+  await press('Use these chords');
+  expect(textOf(app.root)).toContain('C → D');
+  expect(textOf(app.root)).toContain('undo does not bring');
+  expect(textOf(app.root)).toContain('not read stay as they are');
+  expect(shapes()).toEqual(['-1,0,2,2,2,0', '-1,-1,0,2,3,2']);
+  expect(writeChords).not.toHaveBeenCalled();
+  await press('Replace names');
+  expect(written()).toEqual([
+    {name: 'A', box: {}, shape: null, old: ['strokes of G']},
+    {name: 'D', box: {}, shape: null, old: ['strokes of C']},
+  ]);
+  expect(mockClose).toHaveBeenCalled();
+});
+
+test('adds diagrams for the transposed chords', async () => {
+  await open('G', 'C');
+  await transpose('One semitone down', 2);
+  await press('Use these chords');
+  await press('G → F');
+  await press('Leave it out');
+  await press('Replace names and add diagrams');
+  expect(written()).toEqual([
+    {
+      name: 'Bb',
+      box: {},
+      shape: [-1, 1, 3, 3, 3, 1],
+      old: ['strokes of C'],
+    },
+  ]);
+});
+
+test('does not replace names without transposing', async () => {
+  await open('G');
+  await transpose('One semitone up', 3);
+  await press('Back');
+  expect(textOf(app.root)).not.toContain('Replace');
+  // A whole octave.
+  await transpose('One semitone up', 12);
+  expect(textOf(app.root)).toContain('Not transposed');
+  await press('Use these chords');
+  await press('Insert');
+  expect(written()).toMatchObject([{name: 'G', old: null}]);
+});
+
+test('corrects the original name of a transposed chord', async () => {
+  await open('67');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  await press('G7 → A7');
+  expect(textOf(app.root)).toContain('before transposing');
+  expect(app.root.findByType(TextInput).props.value).toBe('G7');
+  await type('C7');
+  await press('Use this chord');
+  expect(textOf(app.root)).toContain('C7 → D7');
+  await press('Replace names');
+  expect(inserted()).toEqual(['D7']);
+});
+
+test('starts without transposing each time', async () => {
+  await open('G');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  await reopen('A');
+  expect(textOf(app.root)).not.toContain('→');
+});
+
+test('saves the default shape for the transposed chord', async () => {
+  await open('F');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  await press('F → G');
+  await pick(EASY);
+  await press('Default for G');
+  await press('Use this shape');
+  await reopen('F', 'G');
+  expect(shapes()).toEqual(['1,3,3,2,1,1', EASY]);
+});
+
 test('corrects a name from the shapes', async () => {
   await open('C');
   await press('C');
@@ -236,7 +442,7 @@ test('leaves chords out', async () => {
 });
 
 test('keeps the chords if inserting fails', async () => {
-  jest.mocked(insertDiagrams).mockRejectedValueOnce(new Error('No room.'));
+  jest.mocked(writeChords).mockRejectedValueOnce(new Error('No room.'));
   await open('C');
   await press('Insert');
   expect(textOf(app.root)).toContain('No room.');

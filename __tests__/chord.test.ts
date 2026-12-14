@@ -1,9 +1,10 @@
 import {parseChord, QUALITIES, readHandwritten, type Chord} from '../src/chord';
-import {fingers, shapeOf, shapesOf, TUNING, type Shape} from '../src/shapes';
+import {fingers, shapeOf, shapesOf, type Shape} from '../src/shapes';
+import {PRESETS, STANDARD, tuningName, type Tuning} from '../src/tuning';
 
 const name = (text: string) => parseChord(text)?.name ?? null;
-const shape = (text: string) =>
-  shapeOf(parseChord(text)!)!
+const shape = (text: string, tuning = STANDARD) =>
+  shapeOf(parseChord(text)!, tuning)!
     .map(fret => (fret < 0 ? 'x' : fret))
     .join(' ');
 
@@ -88,24 +89,24 @@ test.each([
 
 const ROOTS = 'C C# Db D Eb E F F# Gb G Ab A Bb B'.split(' ');
 
-function check(text: string) {
+function check(text: string, tuning = STANDARD) {
   const chord = parseChord(text)!;
-  const shapes = shapesOf(chord);
+  const shapes = shapesOf(chord, tuning);
   if (!shapes.length) {
     throw new Error(`${text} has no shape`);
   }
-  expect(shapes[0]).toEqual(shapeOf(chord));
+  expect(shapes[0]).toEqual(shapeOf(chord, tuning));
   expect(shapes.length).toBeLessThanOrEqual(8);
   expect(new Set(shapes.map(String)).size).toBe(shapes.length);
-  shapes.forEach(frets => checkShape(text, chord, frets));
+  shapes.forEach(frets => checkShape(text, chord, frets, tuning));
 }
 
-function checkShape(text: string, chord: Chord, frets: Shape) {
+function checkShape(text: string, chord: Chord, frets: Shape, tuning: Tuning) {
   const {notes, optional = []} = QUALITIES[chord.quality] as any;
   const pitches = notes.map((n: number) => (chord.root + n) % 12);
   const bass = chord.bass ?? chord.root;
-  const played = frets.flatMap((f, s) => (f < 0 ? [] : [(TUNING[s] + f) % 12]));
-  const label = `${text} ${frets}`;
+  const played = frets.flatMap((f, s) => (f < 0 ? [] : [(tuning[s] + f) % 12]));
+  const label = `${text} ${frets} in ${tuningName(tuning)}`;
   expect([label, played[0]]).toEqual([label, bass]);
   const wrong = played.filter(p => p !== bass && !pitches.includes(p));
   expect([label, wrong]).toEqual([label, []]);
@@ -130,7 +131,8 @@ test('every shape has the right notes and can be played', () => {
 
 test.each(['C', 'F', 'G', 'Am', 'Bm', 'F#m7', 'G/B'])(
   'offers several ways to play %s',
-  text => expect(shapesOf(parseChord(text)!).length).toBeGreaterThan(3),
+  text =>
+    expect(shapesOf(parseChord(text)!, STANDARD).length).toBeGreaterThan(3),
 );
 
 test('finds shapes for slash chords', () => {
@@ -141,4 +143,37 @@ test('finds shapes for slash chords', () => {
       }
     }
   }
+});
+
+const presetOf = (preset: string) =>
+  PRESETS.find(({name: other}) => other === preset)!.tuning;
+
+test.each(PRESETS)('finds every chord in $name', ({tuning}) => {
+  for (const root of ROOTS) {
+    for (const quality of Object.keys(QUALITIES)) {
+      check(root + quality, tuning);
+    }
+    check(`${root}/G`, tuning);
+  }
+});
+
+test.each([
+  ['D', 'Drop D', '0 0 0 2 3 2'],
+  ['A', 'Drop D', 'x 0 2 2 2 0'],
+  ['C', 'Drop D', 'x 3 2 0 1 0'],
+  ['Bm', 'DADGAD', 'x 2 0 4 2 4'],
+  ['D', 'Open D', '0 0 0 0 0 0'],
+  ['A', 'Open D', '7 7 7 7 7 7'],
+  ['G', 'Open G', 'x 0 0 0 0 0'],
+  ['C', 'Open G', 'x 5 5 5 5 5'],
+  // Like a G and an Am in standard tuning.
+  ['Gb', 'Half step down', '3 2 0 0 0 3'],
+  ['Gm', 'Whole step down', 'x 0 2 2 1 0'],
+])('plays %s in %s as %s', (text, preset, expected) =>
+  expect(shape(text, presetOf(preset))).toBe(expected),
+);
+
+test('names a tuning by its notes if it has no name', () => {
+  expect(tuningName([38, 45, 50, 55, 59, 64])).toBe('Drop D');
+  expect(tuningName([36, 45, 50, 55, 59, 64])).toBe('C A D G B E');
 });

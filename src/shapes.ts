@@ -1,18 +1,18 @@
+/* eslint-disable no-bitwise */
 import {QUALITIES, type Chord, type Quality} from './chord';
+import {isSameTuning, STANDARD, type Tuning} from './tuning';
 
 /** The fret for each string, from the low E to the high E. -1 is not played. */
 export type Shape = number[];
 
-/** Standard tuning, as MIDI notes. */
-export const TUNING = [40, 45, 50, 55, 59, 64];
-const STRINGS = TUNING.length;
+const STRINGS = STANDARD.length;
 const MUTED = -1;
 const LAST_FRET = 14;
 // In a row of frets, a hand reaches this many.
 const REACH = 4;
 const FINGERS = 4;
 
-// How these are usually played. Other shapes come from MOVABLE, which includes open E and
+// How these are usually played in standard tuning. Other shapes come from MOVABLE, which includes open E and
 // A chords, or from a search. The key is the name from `chordKey`.
 const OPEN: Record<string, string> = {
   C: 'x32010',
@@ -237,25 +237,38 @@ const LAST_WITH_OPEN = 5;
 const SHARPS = 'C C# D D# E F F# G G# A A# B'.split(' ');
 
 /** How to play a chord, or null if there is no playable shape. */
-export function shapeOf(chord: Chord): Shape | null {
+export const shapeOf = (chord: Chord, tuning: Tuning): Shape | null =>
+  usualShape(...simplest(chord, tuning));
+
+function usualShape(chord: Chord, tuning: Tuning): Shape | null {
+  if (!isSameTuning(tuning, STANDARD)) {
+    // The shapes below would miss what the tuning is for, such as a low open D.
+    return search(chord, tuning).easiest;
+  }
   const open = OPEN[chordKey(chord)];
   return open
     ? parseShape(open)
-    : lowest(movable(chord, MOVABLE)) ?? search(chord).easiest;
+    : lowest(movable(chord, MOVABLE)) ?? search(chord, tuning).easiest;
 }
 
 /** Ways to play a chord: first the usual one, and then from the nut up the neck. */
-export function shapesOf(chord: Chord): Shape[] {
-  const usual = shapeOf(chord);
+export function shapesOf(anyChord: Chord, anyTuning: Tuning): Shape[] {
+  const [chord, tuning] = simplest(anyChord, anyTuning);
+  const usual = usualShape(chord, tuning);
   if (!usual) {
     return [];
   }
-  const more = MORE_OPEN[chordKey(chord)];
-  const choices = [
-    usual,
-    ...(more ? [parseShape(more)] : []),
+  const open = [OPEN[chordKey(chord)], MORE_OPEN[chordKey(chord)]];
+  const known = [
+    ...open.filter(Boolean).map(parseShape),
     ...movable(chord, MOVABLE),
     ...movable(chord, MORE_MOVABLE),
+  ];
+  const choices = [
+    usual,
+    ...(isSameTuning(tuning, STANDARD)
+      ? known
+      : known.filter(shape => avoidsChanges(shape, tuning))),
   ].filter(
     (shape, i, all) =>
       all.findIndex(other => isSame(shape, other)) === i &&
@@ -265,7 +278,7 @@ export function shapesOf(chord: Chord): Shape[] {
   if (choices.length < ENOUGH_CHOICES) {
     // Only in places on the neck that have no shape yet, so that the choices differ.
     const taken = new Set(choices.map(positionOf));
-    for (const [position, shape] of search(chord).byPosition) {
+    for (const [position, shape] of search(chord, tuning).byPosition) {
       if (
         choices.length < ENOUGH_CHOICES &&
         !taken.has(position) &&
@@ -280,6 +293,30 @@ export function shapesOf(chord: Chord): Shape[] {
     .sort((a, b) => positionOf(a) - positionOf(b));
   return [usual, ...others];
 }
+
+/**
+ * If all strings are tuned up or down by the same amount, the shapes are those of another
+ * chord in standard tuning: a G on a guitar that is a half step down is played like a G#.
+ */
+function simplest(chord: Chord, tuning: Tuning): [Chord, Tuning] {
+  const change = tuning[0] - STANDARD[0];
+  if (!tuning.every((note, s) => note - STANDARD[s] === change)) {
+    return [chord, tuning];
+  }
+  const move = (note: number) => (note - change + 12) % 12;
+  return [
+    {
+      ...chord,
+      root: move(chord.root),
+      bass: chord.bass === null ? null : move(chord.bass),
+    },
+    STANDARD,
+  ];
+}
+
+/** Whether a shape for standard tuning only uses strings that are tuned that way. */
+const avoidsChanges = (shape: Shape, tuning: Tuning) =>
+  shape.every((fret, s) => fret === MUTED || tuning[s] === STANDARD[s]);
 
 export const isSame = (a: Shape, b: Shape) => a.every((f, s) => f === b[s]);
 
@@ -306,7 +343,7 @@ function movable({root, quality, bass}: Chord, forms: typeof MOVABLE): Shape[] {
   }
   return (forms[quality] ?? []).flatMap(form => {
     const string = form.findIndex(fret => fret !== null);
-    let fret = (root - (TUNING[string] % 12) + 12) % 12;
+    let fret = (root - (STANDARD[string] % 12) + 12) % 12;
     if (form.some(offset => offset !== null && fret + offset < 0)) {
       fret += 12;
     }
@@ -331,82 +368,87 @@ interface Found {
 }
 
 /** Tries every way to play the chord with one hand. */
-function search(chord: Chord): Found {
+function search(chord: Chord, tuning: Tuning): Found {
   const {notes, optional = []} = QUALITIES[chord.quality] as {
     notes: number[];
     optional?: number[];
   };
-  const pitch = (semitones: number) => (chord.root + semitones) % 12;
   const bass = chord.bass ?? chord.root;
-  const needed = new Set(
-    notes.filter(n => !optional.includes(n)).map(n => pitch(n)),
-  );
-  needed.add(bass);
-  const allowed = new Set([...notes.map(n => pitch(n)), bass]);
+  // Sets of notes as bits, because this runs many thousand times.
+  const bitsOf = (semitones: number[]) =>
+    semitones.reduce(
+      (bits, n) => bits | (1 << (chord.root + n) % 12),
+      1 << bass,
+    );
+  const needed = bitsOf(notes.filter(n => !optional.includes(n)));
+  const allowed = bitsOf(notes);
 
+  // In standard tuning, the search is only for rare chords, which often need few strings.
+  // In others, it finds all chords, and the common ones sound best with many.
+  const isStandard = isSameTuning(tuning, STANDARD);
   let best: Shape | null = null;
   let bestCost = Infinity;
   const byPosition = new Map<number, {shape: Shape; cost: number}>();
   const consider = (shape: Shape) => {
-    const played = TUNING.map((open, s) =>
-      shape[s] === MUTED ? null : (open + shape[s]) % 12,
-    ).filter((n): n is number => n !== null);
-    if (
-      played.length < 3 ||
-      ![...needed].every(n => played.includes(n)) ||
-      fingers(shape) > FINGERS
-    ) {
+    const played = shape.filter(fret => fret !== MUTED).length;
+    const used = fingers(shape);
+    if (played < 3 || used > FINGERS) {
       return;
     }
     const first = shape.findIndex(fret => fret !== MUTED);
     const gaps = shape.slice(first).filter(fret => fret === MUTED).length;
-    const pressed = shape.filter(fret => fret > 0);
+    const highest = Math.max(0, ...shape);
     const cost =
-      Math.max(0, ...pressed) * 2 +
-      fingers(shape) * 2 +
+      highest * 2 +
+      used * 2 +
       gaps * 3 +
-      (STRINGS - played.length);
+      (STRINGS - played) * (isStandard ? 1 : 4) +
+      // It is easier to let the barre cover all strings.
+      (!isStandard && shape.includes(0) && barreOf(shape) ? 1 : 0);
     if (cost < bestCost) {
-      best = shape;
+      best = [...shape];
       bestCost = cost;
     }
     const position = positionOf(shape);
     if (
-      played.length > 3 &&
+      played > 3 &&
       gaps < 2 &&
       // Open strings sound odd next to notes far up the neck.
-      (!shape.includes(0) || Math.max(...shape) <= LAST_WITH_OPEN) &&
+      (!shape.includes(0) || highest <= LAST_WITH_OPEN) &&
       cost < (byPosition.get(position)?.cost ?? Infinity)
     ) {
-      byPosition.set(position, {shape, cost});
+      byPosition.set(position, {shape: [...shape], cost});
     }
   };
   for (let low = 1; low + REACH - 1 <= LAST_FRET; low++) {
-    const choices = TUNING.map(open => [
-      MUTED,
-      ...[0, ...Array.from({length: REACH}, (_, i) => low + i)].filter(fret =>
-        allowed.has((open + fret) % 12),
-      ),
-    ]);
-    const extend = (shape: Shape) => {
-      if (shape.length === STRINGS) {
-        consider(shape);
-      } else {
-        const string = shape.length;
-        const isLowest = shape.every(fret => fret === MUTED);
-        for (const fret of choices[string]) {
-          // The lowest string that is played has to be the bass.
-          if (
-            fret === MUTED ||
-            !isLowest ||
-            (TUNING[string] + fret) % 12 === bass
-          ) {
-            extend([...shape, fret]);
-          }
+    const high = low + REACH - 1;
+    const choices = tuning.map(open =>
+      [0, ...Array.from({length: REACH}, (_, i) => low + i)]
+        .map(fret => ({fret, note: (open + fret) % 12}))
+        .filter(({note}) => allowed & (1 << note)),
+    );
+    const shape: Shape = [];
+    const extend = (found: number, hasHigh: boolean) => {
+      const string = shape.length;
+      if (string === STRINGS) {
+        // Without the highest fret, the round before found the same shape.
+        if ((found & needed) === needed && (hasHigh || low === 1)) {
+          consider(shape);
+        }
+        return;
+      }
+      shape.push(MUTED);
+      extend(found, hasHigh);
+      for (const {fret, note} of choices[string]) {
+        // The lowest string that is played has to be the bass.
+        if (found || note === bass) {
+          shape[string] = fret;
+          extend(found | (1 << note), hasHigh || fret === high);
         }
       }
+      shape.pop();
     };
-    extend([]);
+    extend(0, false);
   }
   return {
     easiest: best,

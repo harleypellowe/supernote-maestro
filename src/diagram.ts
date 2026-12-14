@@ -186,7 +186,7 @@ function label(fret: number, left: number, unit: number): Point[][] {
 }
 
 /** Adds points along straight lines, as a real pen also leaves many. */
-function densify(points: Point[]): Point[] {
+export function densify(points: Point[]): Point[] {
   const dense = [points[0]];
   points.slice(1).forEach((end, i) => {
     const start = points[i];
