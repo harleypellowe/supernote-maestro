@@ -34,8 +34,6 @@ export interface Word extends Reading {
 export interface Selection {
   target: Target;
   words: Word[];
-  /** Numbers for test builds. */
-  details: string;
 }
 
 /** Returns the result of an SDK call, or throws with the SDK's error message. */
@@ -97,24 +95,17 @@ export async function readSelection(): Promise<Selection> {
     }
 
     const words: Word[] = [];
-    const details: string[] = [];
     for (const group of groupWords(strokes)) {
-      const started = Date.now();
       let raw: string | null = null;
-      let problem = '';
       try {
         raw = await recognize(
           group.strokes.map(i => written[i]),
           pageSize,
         );
       } catch (e) {
-        problem = ` ${e instanceof Error ? e.message : e}`;
+        // The user can still type this one.
+        console.warn('Reading a word failed', e);
       }
-      details.push(
-        `${JSON.stringify(raw)} ${group.strokes.length} strokes ${
-          Date.now() - started
-        } ms${problem}`,
-      );
       const isSeparator =
         raw !== null &&
         group.strokes.length <= 2 &&
@@ -145,12 +136,6 @@ export async function readSelection(): Promise<Selection> {
         writingHeight,
       },
       words,
-      details: [
-        `Page ${pageSize.width} × ${pageSize.height}, writing ${Math.round(
-          writingHeight,
-        )} px, pen ${pen.type}, thickness ${pen.thickness}`,
-        ...details,
-      ].join('\n'),
     };
   } finally {
     // Not earlier, because recognition skips elements that are released.

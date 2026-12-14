@@ -3,8 +3,8 @@
 Lasso handwritten chord names, tap **Chords**, and Maestro draws a guitar chord diagram for each one
 into your note as pen strokes.
 
-**Version 0.1.0 is an early test build.** It has had a first successful try on a Supernote, but no
-thorough testing yet.
+**This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
+yet.
 
 ## What it does
 
@@ -22,8 +22,12 @@ right away. Otherwise, lasso them or use the eraser.
 
 ## Install
 
-1. Copy `Maestro.snplg` to the `MyStyle` folder on your Supernote.
-2. Open **Settings > Apps > Plugins > Add Plugin** and choose it.
+1. Download `Maestro.snplg` from the
+   [releases page](https://github.com/harleypellowe/supernote-maestro/releases).
+2. Copy it to the `MyStyle` folder on your Supernote.
+3. On the Supernote, open **Settings > Apps > Plugins > Add Plugin** and choose it.
+
+To update, install the new version over the old one.
 
 ## Privacy
 
@@ -39,4 +43,5 @@ npm run typecheck
 npm run build:plugin   # creates build/outputs/Maestro.snplg
 ```
 
-This is an independent project, not made or endorsed by Supernote. MIT license.
+This is an independent project, not made or endorsed by Supernote. MIT license. The packages inside the
+plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page.

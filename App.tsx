@@ -228,10 +228,6 @@ function App(): React.JSX.Element {
               {items.length > 0 && <Button label="Insert" onPress={insert} />}
               <Button label="Close" onPress={close} />
             </View>
-            <Text style={styles.details}>
-              Test details{'\n'}
-              {selection.current?.details}
-            </Text>
           </>
         );
     }
@@ -292,7 +288,6 @@ const styles = StyleSheet.create({
   content: {gap: 20},
   title: {fontSize: 28, fontWeight: '700', color: '#000000'},
   text: {fontSize: 20, lineHeight: 30, color: '#000000'},
-  details: {fontSize: 14, lineHeight: 20, color: '#000000', marginTop: 24},
   input: {
     borderWidth: 2,
     borderColor: '#000000',

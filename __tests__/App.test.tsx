@@ -19,7 +19,6 @@ jest.mock('../src/insert', () => ({insertDiagrams: jest.fn(async () => {})}));
 jest.mock('../src/lasso', () => ({
   readSelection: async () => ({
     target: {},
-    details: '',
     words: mockTexts.map(raw => ({raw, box: {}, ...mockRead(raw)})),
   }),
 }));
