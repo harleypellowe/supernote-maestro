@@ -10,15 +10,28 @@ import {
 import {PluginManager} from 'sn-plugin-lib';
 import {parseChord, type Chord} from './src/chord';
 import {
+  chosenKey,
   defaultShape,
   saveDefaultShape,
+  saveKey,
   saveTuning,
   startShape,
   tuningOf,
+  withKey,
   withTuning,
 } from './src/defaults';
 import {DiagramView} from './src/DiagramView';
 import {writeChords, type NewChord} from './src/insert';
+import {
+  guessKeys,
+  isRoughGuess,
+  isSameKey,
+  keyName,
+  moveKey,
+  numeral,
+  tonicName,
+  type Key,
+} from './src/key';
 import {readSelection, type Selection, type Word} from './src/lasso';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {readSettings, type Settings} from './src/settings';
@@ -61,6 +74,7 @@ type Screen =
     }
   | {name: 'tuning'; selected: Tuning}
   | {name: 'transpose'; selected: number}
+  | {name: 'key'; selected: Key}
   | {name: 'correct'; index: number; problem?: string};
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -100,7 +114,7 @@ function App(): React.JSX.Element {
       } catch (e) {
         console.warn('Reading the settings failed', e);
         problem =
-          'The tuning and default shapes for this note could not be read, so these are the usual shapes for standard tuning.';
+          'The tuning, key and default shapes for this note could not be read, so these are the usual shapes for standard tuning.';
       }
       const next = read.words.map(word => ({
         word,
@@ -146,10 +160,18 @@ function App(): React.JSX.Element {
     },
   );
   const hasDiagrams = newChords.some(chord => chord.shape);
+  // The key is the one after transposing, too.
+  const song = chords.flatMap((chord, i) =>
+    chord && !cards[i].leftOut ? chord : [],
+  );
+  const guesses = guessKeys(song);
+  const written = chosenKey(settings.current);
+  const chosen = written && moveKey(written, semitones);
 
   const write = async (list: NewChord[], text: string) => {
     const id = ++task.current;
     const {target} = selection.current!;
+    const isRenaming = list.some(chord => chord.old);
     setScreen({name: 'working', text});
     await afterRedraw();
     try {
@@ -163,6 +185,14 @@ function App(): React.JSX.Element {
         setScreen({name: 'chords', problem: message(e)});
       }
       return;
+    }
+    if (isRenaming && chosen) {
+      try {
+        await saveKey(target.notePath, chosen);
+      } catch (e) {
+        // The chords are in the note, so this is no reason to try again.
+        console.warn('Saving the transposed key failed', e);
+      }
     }
     if (id === task.current) {
       await close();
@@ -301,6 +331,24 @@ function App(): React.JSX.Element {
     );
     setSemitones(selected);
     setScreen({name: 'chords'});
+  };
+
+  /** Null goes back to the key that Maestro finds. */
+  const chooseKey = async (selected: Key | null) => {
+    const id = ++task.current;
+    const key = selected && moveKey(selected, -semitones);
+    let problem: string | undefined;
+    try {
+      await saveKey(selection.current!.target.notePath, key);
+    } catch (e) {
+      console.warn('Saving the key failed', e);
+      problem =
+        'The key could not be saved for this note. It is used only until you close Maestro.';
+    }
+    if (id === task.current) {
+      settings.current = withKey(settings.current, key);
+      setScreen({name: 'chords', problem});
+    }
   };
 
   const openCorrect = (index: number) => {
@@ -513,10 +561,10 @@ function App(): React.JSX.Element {
         const move = (by: number) =>
           // After a whole octave, the chords are the same again.
           setScreen({name: 'transpose', selected: (selected + by) % 12 || 0});
-        const written = cards.map(card => card.chord);
-        const moved = transposeChords(written, selected);
+        const before = cards.map(card => card.chord);
+        const moved = transposeChords(before, selected);
         const changes = new Set(
-          written.flatMap((chord, i) =>
+          before.flatMap((chord, i) =>
             chord ? arrow(chord.name, moved[i]!.name) : [],
           ),
         );
@@ -554,6 +602,87 @@ function App(): React.JSX.Element {
                 label="Use these chords"
                 onPress={() => transpose(selected)}
               />
+              <Button
+                label="Back"
+                onPress={() => setScreen({name: 'chords'})}
+              />
+            </View>
+          </>
+        );
+      }
+      case 'key': {
+        const {selected} = screen;
+        const names = guesses.map(key => keyName(key, song));
+        const others = names.slice(1).join(' or ');
+        const roles = new Map(
+          song.map(chord => [chord.name, numeral(chord, selected)]),
+        );
+        const renderKey = (key: Key, label: string, narrow = false) => {
+          const isSelected = isSameKey(key, selected);
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              accessibilityLabel={keyName(key, song)}
+              accessibilityState={{selected: isSelected}}
+              style={[
+                styles.card,
+                narrow && styles.narrow,
+                isSelected && styles.selected,
+              ]}
+              onPress={() => setScreen({name: 'key', selected: key})}>
+              <Text style={styles.chord}>{label}</Text>
+            </Pressable>
+          );
+        };
+        return (
+          <>
+            <Text style={styles.text}>
+              {chosen ? `You chose ${keyName(chosen, song)}. ` : ''}
+              {`The chords suggest ${names[0]}${
+                others && `, but it could also be ${others}`
+              }.`}
+              {isRoughGuess(song)
+                ? ' This is a rough guess, because there are only a few different chords.'
+                : ''}
+            </Text>
+            <View style={styles.cards}>
+              {guesses.map((key, i) => renderKey(key, names[i]))}
+            </View>
+            <Text style={styles.text}>Or choose another key:</Text>
+            {[false, true].map(minor => (
+              <View key={String(minor)} style={styles.keys}>
+                <Text style={[styles.text, styles.mode]}>
+                  {minor ? 'Minor' : 'Major'}
+                </Text>
+                {Array.from({length: 12}, (_, tonic) => {
+                  const key = {tonic, minor};
+                  return renderKey(key, tonicName(key, song), true);
+                })}
+              </View>
+            ))}
+            <Text style={styles.text}>
+              {`The chords in ${keyName(selected, song)}:`}
+            </Text>
+            <View style={styles.cards}>
+              {[...roles].map(([name, role]) => (
+                <View key={name} style={styles.card}>
+                  <Text style={styles.chord}>{name}</Text>
+                  <Text style={styles.text}>{role}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={styles.buttons}>
+              <Button
+                label="Use this key"
+                onPress={() => chooseKey(selected)}
+              />
+              {chosen && (
+                <Button
+                  label="Let Maestro find the key"
+                  onPress={() => chooseKey(null)}
+                />
+              )}
               <Button
                 label="Back"
                 onPress={() => setScreen({name: 'chords'})}
@@ -674,6 +803,18 @@ function App(): React.JSX.Element {
                   }
                 />
               )}
+              {song.length > 0 && (
+                <Button
+                  label={
+                    chosen
+                      ? `Key: ${keyName(chosen, song)}`
+                      : `Key: probably ${keyName(guesses[0], song)}`
+                  }
+                  onPress={() =>
+                    setScreen({name: 'key', selected: chosen ?? guesses[0]})
+                  }
+                />
+              )}
               <Button
                 label={`Tuning: ${tuningName(tuningOf(settings.current))}`}
                 onPress={() =>
@@ -786,6 +927,8 @@ const styles = StyleSheet.create({
   // The same size as a card, with the extra border taken from the padding.
   selected: {borderWidth: 6, padding: 8},
   narrow: {minWidth: 72},
+  keys: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8},
+  mode: {width: 72},
   string: {alignItems: 'center', gap: 8},
   row: {flexDirection: 'row', alignItems: 'center', gap: 24},
   // As wide as the longest text, so that the buttons stay where they are.

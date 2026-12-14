@@ -13,6 +13,7 @@ yet.
 * Shows you every chord before it draws anything. Tap one to choose another shape,
   correct it or leave it out.
 * Transposes the chords, and replaces the handwritten names with the new ones.
+* Finds the key of the song and the role of each chord in it. You can choose another key.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
@@ -37,6 +38,19 @@ change, and they do not say which tuning they are for.
 Chord names are the notes that sound. With all strings a half step down, the usual G shape sounds as Gb, so
 Maestro draws it for `Gb`. If you still call it `G`, keep the standard tuning.
 
+### The key
+
+The **Key** button shows the key that fits the chords best, such as `Key: probably G major`. Tap it to see other
+likely keys, and the role of each chord as a Roman numeral, such as `V7`. Small numerals are minor or diminished
+chords. In minor keys, the numerals count from the natural minor scale, so G in A minor is `VII`.
+
+This is a guess from the chords alone. Lasso the whole song for the best result: the first and last chord count more,
+and G major and E minor share most of their chords. If it is wrong, choose the right key and tap **Use this key**.
+Maestro remembers it for the note, in the same way as the tuning. **Let Maestro find the key** goes back to the guess.
+
+There is one chosen key for each note. If a note has several songs in different keys, the guess works
+better. The key does not change your chords or diagrams, and Maestro does not write it into the note.
+
 ### Transposing
 
 Tap **Transpose** to move all chords up or down, one semitone at a time. Check the new chords, and then choose:
@@ -51,6 +65,9 @@ the song ends up in two keys.
 
 **Your handwriting does not come back.** Undo does not restore it, and transposing back writes the old names in
 Maestro's letters. Copy the page first if you want to keep the original.
+
+If you chose a key, it moves with the names that you replace. If you transpose a song in several parts, check the key
+after the last one.
 
 Diagrams that are already in the note do not change. Delete them before you transpose, and lasso only the
 chord names.
@@ -75,7 +92,7 @@ Maestro has no internet permission. It passes the selected writing to the handwr
 the Supernote. It needs permission to read files for your selection, and to write files for the
 diagrams and for replacing names.
 
-The tuning and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The tuning, the key you choose and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

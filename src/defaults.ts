@@ -1,9 +1,11 @@
 import type {Chord} from './chord';
+import type {Key} from './key';
 import {saveSetting, type Settings} from './settings';
 import {chordKey, shapeOf, type Shape} from './shapes';
 import {isSameTuning, isValidTuning, STANDARD, type Tuning} from './tuning';
 
 const TUNING = 'tuning';
+const KEY = 'key';
 
 /** The tuning of the guitar in this note. */
 export function tuningOf(settings: Settings): Tuning {
@@ -20,6 +22,22 @@ export const saveTuning = (notePath: string, tuning: Tuning): Promise<void> =>
 
 const tuningValue = (tuning: Tuning) =>
   isSameTuning(tuning, STANDARD) ? null : tuning.join();
+
+/** The key that the user chose for this note, if any. It is for the chords as written. */
+export function chosenKey(settings: Settings): Key | null {
+  const match = /^(\d|1[01])(m?)$/.exec(settings.get(KEY) ?? '');
+  return match && {tonic: Number(match[1]), minor: match[2] === 'm'};
+}
+
+/** The settings with another key, or without one, which are not saved yet. */
+export const withKey = (settings: Settings, key: Key | null): Settings =>
+  withSetting(settings, KEY, keyValue(key));
+
+export const saveKey = (notePath: string, key: Key | null): Promise<void> =>
+  saveSetting(notePath, KEY, keyValue(key));
+
+const keyValue = (key: Key | null) =>
+  key && `${key.tonic}${key.minor ? 'm' : ''}`;
 
 // Each tuning has its own shapes. Those for standard tuning have the name from before
 // there were others.

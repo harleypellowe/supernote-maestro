@@ -423,6 +423,119 @@ test('saves the default shape for the transposed chord', async () => {
   expect(shapes()).toEqual(['1,3,3,2,1,1', EASY]);
 });
 
+const keyButton = () =>
+  app.root
+    .findAllByType(Pressable)
+    .map(textOf)
+    .find(label => label.startsWith('Key: '));
+const pickKey = (name: string) =>
+  act(async () =>
+    app.root
+      .findAllByType(Pressable)
+      .filter(button => button.props.accessibilityLabel === name)
+      .pop()!
+      .props.onPress(),
+  );
+
+test('finds the key, and shows what each chord does in it', async () => {
+  await open('G', 'D7', 'Em', 'C');
+  expect(keyButton()).toBe('Key: probably G major');
+  await press('Key');
+  expect(textOf(app.root)).toContain('The chords suggest G major');
+  expect(textOf(app.root)).toContain('D7 V7 Em vi C IV');
+  expect(textOf(app.root)).not.toContain('Let Maestro find');
+  await pickKey('E minor');
+  expect(textOf(app.root)).toContain('G III D7 VII7 Em i C VI');
+  await press('Back');
+  expect(keyButton()).toBe('Key: probably G major');
+  expect(mockFolders.size).toBe(0);
+});
+
+test('remembers the key that the user chose, until they remove it', async () => {
+  await open('G', 'D', 'Em', 'C');
+  await press('Key');
+  await pickKey('D major');
+  await press('Use this key');
+  expect(keyButton()).toBe('Key: D major');
+
+  mockPath = '/Note/Other.note';
+  await reopen('G', 'D', 'Em', 'C');
+  expect(keyButton()).toBe('Key: probably G major');
+
+  mockPath = '/Note/Song.note';
+  await reopen('G', 'D', 'Em', 'C');
+  expect(keyButton()).toBe('Key: D major');
+  await press('Key');
+  expect(textOf(app.root)).toContain(
+    'You chose D major. The chords suggest G major',
+  );
+  await press('Let Maestro find the key');
+  expect(keyButton()).toBe('Key: probably G major');
+  expect(mockFolders.size).toBe(0);
+});
+
+test('moves the key with the names, but only once they are replaced', async () => {
+  await open('G', 'D', 'Em', 'C');
+  await press('Key');
+  await pickKey('E minor');
+  await press('Use this key');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  expect(keyButton()).toBe('Key: F# minor');
+
+  await reopen('G', 'D', 'Em', 'C');
+  expect(keyButton()).toBe('Key: E minor');
+  // A key that is chosen after transposing is saved for the names in the note.
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  await press('Key');
+  await pickKey('A major');
+  await press('Use this key');
+  expect(keyButton()).toBe('Key: A major');
+  await reopen('G', 'D', 'Em', 'C');
+  expect(keyButton()).toBe('Key: G major');
+
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  await press('Replace names');
+  await reopen('A', 'E', 'F#m', 'D');
+  expect(keyButton()).toBe('Key: A major');
+});
+
+test('keeps the key if replacing the names fails', async () => {
+  await open('G', 'C', 'D');
+  await press('Key');
+  await press('Use this key');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  jest.mocked(writeChords).mockRejectedValueOnce(new Error('No room.'));
+  await press('Replace names');
+  expect(textOf(app.root)).toContain('No room.');
+  expect(keyButton()).toBe('Key: A major');
+  await reopen('G', 'C', 'D');
+  expect(keyButton()).toBe('Key: G major');
+});
+
+test('says so if the key cannot be saved, and still uses it', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockFails = true;
+  await open('G', 'C');
+  await press('Key');
+  expect(textOf(app.root)).toContain('rough guess');
+  await pickKey('C minor');
+  await press('Use this key');
+  expect(textOf(app.root)).toContain('could not be saved');
+  expect(keyButton()).toBe('Key: C minor');
+});
+
+test('finds the key only from the chords that are used', async () => {
+  await open('C', 'hello');
+  expect(keyButton()).toBe('Key: probably C major');
+  await press('C');
+  await press('Leave it out');
+  expect(keyButton()).toBeUndefined();
+});
+
 test('corrects a name from the shapes', async () => {
   await open('C');
   await press('C');
