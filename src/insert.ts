@@ -8,10 +8,11 @@ import {
 } from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
 import {unwrap, type Pen, type Target} from './lasso';
+import {canDraw} from './lettering';
 import {mapPage} from './pageMap';
 import {placeDiagrams, type Item} from './place';
 import {placeWords} from './placeWords';
-import {placeNames, placeNext} from './rename';
+import {placeNames, placeNext, placeWord} from './rename';
 import type {Shape} from './shapes';
 
 const PRESSURE = 2000; // Of 4096.
@@ -40,6 +41,36 @@ export interface NewChord {
   after?: {strokes: Point[][]; lineStart: number};
 }
 
+/** What to say when replacing fails. */
+interface Messages {
+  /** What to select again if another page is open. */
+  what: string;
+  notFound: string;
+  incomplete: string;
+  notRemoved: string;
+  unsure: string;
+}
+
+const LOOK = 'Please close Maestro and look at the note before trying again.';
+const NAMES: Messages = {
+  what: 'the chord names',
+  notFound:
+    'Maestro could not find the chord names in the note again. Nothing was changed. Please select them again.',
+  incomplete:
+    'The new chords may be incomplete, so the old names were not removed. Please look at the note before trying again.',
+  notRemoved: `The new names are in the note, but the old ones could not be removed. ${LOOK}`,
+  unsure: `The new names are in the note, but the old ones may not have been removed correctly. ${LOOK}`,
+};
+const WORD: Messages = {
+  what: 'the word',
+  notFound:
+    'Maestro could not find the word in the note again. Nothing was changed. Please select it again.',
+  incomplete:
+    'The new word may be incomplete, so the old one was not removed. Please look at the note before trying again.',
+  notRemoved: `The new word is in the note, but the old one could not be removed. ${LOOK}`,
+  unsure: `The new word is in the note, but the old one may not have been removed correctly. ${LOOK}`,
+};
+
 interface NewStroke {
   points: Point[];
   pen: Pen;
@@ -56,20 +87,61 @@ export async function writeChords(
   chords: NewChord[],
   target: Target,
 ): Promise<void> {
-  await prepare(target, 'the chord names');
   const old = chords.flatMap(chord => chord.old ?? []);
+  await replace(old, target, NAMES, others => layOut(chords, others, target));
+}
+
+/**
+ * Writes a word in the place of a handwritten one, in the pen and size of that word, and
+ * selects it. Changes nothing if there is no room. The old word is only deleted once the
+ * new one is known to be in the note.
+ */
+export async function replaceWord(
+  word: string,
+  old: {text: string; strokes: Point[][]},
+  target: Target,
+): Promise<void> {
+  const text = word.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+  if (!canDraw(text)) {
+    throw new Error(
+      `Maestro has no letters to write “${word}”. Nothing was changed.`,
+    );
+  }
+  await replace(old.strokes, target, WORD, async others => {
+    const map = await mapPage(others, target.pageSize, boundsOf(old.strokes));
+    const strokes = placeWord(text, old, map);
+    if (!strokes) {
+      throw new Error(
+        `There is no room to write “${word}” there. Nothing was changed. ` +
+          'Make space after the old word, or add the new one to the note instead.',
+      );
+    }
+    const pen = penForLetters(target.pen);
+    return strokes.map(points => ({points, pen}));
+  });
+}
+
+/**
+ * Adds strokes and then deletes the old ones, if any. `draw` gets the page without the old
+ * strokes.
+ */
+async function replace(
+  old: Point[][],
+  target: Target,
+  messages: Messages,
+  draw: (others: Element[]) => Promise<NewStroke[]>,
+): Promise<void> {
+  await prepare(target, messages.what);
   const existing = await readPage(target);
   const before = countStrokes(existing);
   let strokes: NewStroke[];
   try {
     const found = await findStrokes(existing, old);
     if (found.length < old.length) {
-      throw new Error(
-        'Maestro could not find the chord names in the note again. Nothing was changed. Please select them again.',
-      );
+      throw new Error(messages.notFound);
     }
     const others = existing.filter(element => !found.includes(element));
-    strokes = await layOut(chords, others, target);
+    strokes = await draw(others);
   } finally {
     recycle(existing);
   }
@@ -78,12 +150,12 @@ export async function writeChords(
   if (!(await insert(strokes, target, after))) {
     throw new Error(
       old.length > 0
-        ? 'The new chords may be incomplete, so the old names were not removed. Please look at the note before trying again.'
+        ? messages.incomplete
         : 'What was added may be incomplete. Please look at the note before trying again.',
     );
   }
   if (old.length > 0) {
-    await deleteStrokes(old, after, target);
+    await deleteStrokes(old, after, target, messages);
   }
   await selectOnly(
     strokes.map(stroke => stroke.points),
@@ -252,9 +324,10 @@ async function deleteStrokes(
   strokes: Point[][],
   before: number,
   target: Target,
+  messages: Messages,
 ): Promise<void> {
   try {
-    // So that Supernote does not hold on to the old names as a selection.
+    // So that Supernote does not hold on to the old strokes as a selection.
     await PluginCommAPI.setLassoBoxState(REMOVE_LASSO);
   } catch (e) {
     console.warn('Removing the selection failed', e);
@@ -277,18 +350,16 @@ async function deleteStrokes(
       new Set(numbers).size !== strokes.length ||
       !numbers.every(n => Number.isInteger(n) && n > 0)
     ) {
-      throw new Error('The old names were not found.');
+      throw new Error('The old strokes were not found.');
     }
     unwrap(
       await PluginFileAPI.deleteElements(target.notePath, target.page, numbers),
-      'Removing the old names',
+      'Removing the old strokes',
     );
-    unwrap(await PluginCommAPI.reloadFile(), 'Showing the new names');
+    unwrap(await PluginCommAPI.reloadFile(), 'Showing the changes');
   } catch (e) {
-    console.warn('Removing the old names failed', e);
-    throw new Error(
-      'The new names are in the note, but the old ones could not be removed. Please close Maestro and look at the note before trying again.',
-    );
+    console.warn('Removing the old strokes failed', e);
+    throw new Error(messages.notRemoved);
   }
   const isDone = await check(
     target,
@@ -297,9 +368,7 @@ async function deleteStrokes(
       (await findStrokes(current, strokes)).length === copies,
   );
   if (!isDone) {
-    throw new Error(
-      'The new names are in the note, but the old ones may not have been removed correctly. Please close Maestro and look at the note before trying again.',
-    );
+    throw new Error(messages.unsure);
   }
 }
 

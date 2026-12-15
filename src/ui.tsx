@@ -1,6 +1,7 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
+import {CREDITS} from './notices';
 
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : String(e);
@@ -29,9 +30,126 @@ export function Button(props: {
   );
 }
 
+// Covers the top corners of a tab, so that they look cut off at an angle. A view without a
+// size shows its borders as triangles: a black one, and a smaller white one on top of it.
+const CutCorners = () => (
+  <>
+    <View style={[styles.corner, styles.leftEdge]} />
+    <View style={[styles.corner, styles.leftCut]} />
+    <View style={[styles.corner, styles.rightEdge]} />
+    <View style={[styles.corner, styles.rightCut]} />
+  </>
+);
+
+/** Tabs, with the open one in black. */
+export function Tabs<T extends string>(props: {
+  names: readonly T[];
+  selected: T;
+  onPress: (name: T) => void;
+}): React.JSX.Element {
+  return (
+    <View accessibilityRole="tablist" style={styles.tabs}>
+      {props.names.map(name => {
+        const isSelected = name === props.selected;
+        return (
+          <Pressable
+            key={name}
+            accessibilityRole="tab"
+            accessibilityState={{selected: isSelected}}
+            style={[styles.tab, isSelected && styles.picked]}
+            onPress={() => props.onPress(name)}>
+            <Text style={[styles.chord, isSelected && styles.picked]}>
+              {name}
+            </Text>
+            <CutCorners />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Where the dictionary comes from, for all tools that use it. */
+export function Credits(props: {onBack: () => void}): React.JSX.Element {
+  return (
+    <>
+      {CREDITS.map(({title, paragraphs}) => (
+        <View key={title ?? ''} style={styles.group}>
+          {title && <Text style={styles.chord}>{title}</Text>}
+          {paragraphs.map(text => (
+            <Text key={text.slice(0, 40)} style={styles.text}>
+              {text}
+            </Text>
+          ))}
+        </View>
+      ))}
+      <View style={styles.buttons}>
+        <Button label="Back" onPress={props.onBack} />
+      </View>
+    </>
+  );
+}
+
+// How much of the top corners of a tab is cut off, along each side.
+const CUT = 18;
+
 export const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: '#ffffff', padding: 40, gap: 24},
   scroll: {flex: 1},
+  // What a tab shows. The hidden one keeps its state.
+  page: {flex: 1, gap: 24},
+  hidden: {display: 'none'},
+  tabs: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    borderBottomWidth: 2,
+    borderColor: '#000000',
+  },
+  tab: {
+    minHeight: 56,
+    minWidth: 180,
+    paddingHorizontal: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderBottomWidth: 0,
+    borderColor: '#000000',
+  },
+  // Over the border of the tab.
+  corner: {
+    position: 'absolute',
+    top: -2,
+    width: 0,
+    height: 0,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
+  // 3 more along the sides makes a line of about 2 across the corner.
+  leftEdge: {
+    left: -2,
+    borderTopWidth: CUT + 3,
+    borderRightWidth: CUT + 3,
+    borderTopColor: '#000000',
+  },
+  leftCut: {
+    left: -2,
+    borderTopWidth: CUT,
+    borderRightWidth: CUT,
+    borderTopColor: '#ffffff',
+  },
+  rightEdge: {
+    right: -2,
+    borderTopWidth: CUT + 3,
+    borderLeftWidth: CUT + 3,
+    borderTopColor: '#000000',
+  },
+  rightCut: {
+    right: -2,
+    borderTopWidth: CUT,
+    borderLeftWidth: CUT,
+    borderTopColor: '#ffffff',
+  },
   content: {gap: 20},
   title: {fontSize: 28, fontWeight: '700', color: '#000000'},
   text: {fontSize: 20, lineHeight: 30, color: '#000000'},

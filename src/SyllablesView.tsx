@@ -1,12 +1,10 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
-import {formIdOf, saveFormId} from './defaults';
+import {saveFormId} from './defaults';
 import {
   formGroups,
-  isChordLine,
   isOwn,
   makeForm,
-  ownForms,
   patternText,
   rhymesOf,
   targetsFor,
@@ -14,13 +12,10 @@ import {
   type Form,
   type LineRhyme,
 } from './forms';
-import {readLines} from './lasso';
-import {CREDITS} from './notices';
-import {isLoaded, loadDictionary} from './rhymes';
-import {RhymesView, type GivenWord} from './RhymesView';
-import {ALL_NOTES, readSettings, saveSetting} from './settings';
+import {correctLine, type LyricLine} from './lines';
+import {inTurn, type SavedForms} from './savedForms';
+import {ALL_NOTES, saveSetting} from './settings';
 import {
-  countLine,
   countText,
   offBy,
   stressOf,
@@ -29,111 +24,62 @@ import {
   type Target,
   type WordCount,
 } from './syllables';
-import {afterRedraw, Button, close, message, styles} from './ui';
-
-interface Line {
-  /** As it was read or typed, or null if it could not be read. */
-  text: string | null;
-  count: LineCount | null;
-  /** True for a line that is not lyrics, such as chord names or "Chorus". */
-  leftOut: boolean;
-}
+import {Button, close, Credits, message, styles} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
-  | {name: 'failed'; text: string}
   | {name: 'lines'; problem?: string}
   | {name: 'edit'; index: number}
   | {name: 'forms'; problem?: string}
   | {name: 'make'; problem?: string}
   | {name: 'delete'; form: Form}
   | {name: 'start'}
-  | {name: 'rhymes'; given: GivenWord}
   | {name: 'credits'};
-
-const lineOf = (text: string | null): Line => ({
-  text,
-  count: text === null ? null : countLine(text),
-  leftOut: text !== null && isChordLine(text),
-});
 
 const NOTHING_TYPED = {name: '', pattern: '', rhyme: ''};
 
-/** Syllables in each lassoed line. Starts again whenever `run` changes. */
-export function SyllablesView({run}: {run: number}): React.JSX.Element {
+/** The tab that counts the syllables in each line, and compares them with a form. */
+export function SyllablesView({
+  lines,
+  setLines,
+  notePath,
+  saved,
+  home,
+  timing,
+  onReadAgain,
+  onFindRhymes,
+}: {
+  lines: LyricLine[];
+  setLines: (lines: LyricLine[]) => void;
+  notePath: string;
+  saved: SavedForms;
+  /** Goes back to the main screen when this goes up. */
+  home: number;
+  /** How long reading took. */
+  timing: string;
+  onReadAgain: () => void;
+  /** Asks for rhymes for a word, to end this line with. */
+  onFindRhymes: (word: string, line: number) => void;
+}): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
-    name: 'working',
-    text: 'Reading the lines…',
+    name: 'lines',
+    problem: saved.problem,
   });
-  const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState('');
-  const [form, setForm] = useState<Form | null>(null);
+  const [form, setForm] = useState(saved.form);
   // The forms that the user made.
-  const [own, setOwn] = useState<Form[]>([]);
+  const [own, setOwn] = useState(saved.own);
   // The line of the form that the first line of the selection is compared with, from 0.
   const [start, setStart] = useState(0);
   const [typed, setTyped] = useState(NOTHING_TYPED);
-  const selection = useRef<GivenWord['selection'] | null>(null);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
-  const seconds = useRef(0);
-  // Settings are saved one after the other, so that the last choice wins.
-  const saving = useRef<Promise<unknown>>(Promise.resolve());
 
-  const open = useCallback(async () => {
-    const id = ++task.current;
-    setScreen({name: 'working', text: 'Reading the lines…'});
-    await afterRedraw();
-    try {
-      const began = Date.now();
-      const read = await readLines();
-      if (id !== task.current) {
-        return;
-      }
-      if (!isLoaded()) {
-        setScreen({
-          name: 'working',
-          text: 'Opening the dictionary. The first time takes a few seconds…',
-        });
-        await afterRedraw();
-        loadDictionary();
-      }
-      const took = (Date.now() - began) / 1000;
-      let made: Form[] = [];
-      let chosen: Form | null = null;
-      let problem: string | undefined;
-      try {
-        await saving.current;
-        made = ownForms(await readSettings(ALL_NOTES));
-        const formId = formIdOf(await readSettings(read.target.notePath));
-        chosen =
-          [...formGroups().flatMap(group => group.forms), ...made].find(
-            f => f.id === formId,
-          ) ?? null;
-      } catch (e) {
-        console.warn('Reading the forms failed', e);
-        problem = 'Your forms, and the form for this note, could not be read.';
-      }
-      if (id === task.current) {
-        seconds.current = took;
-        selection.current = read;
-        setOwn(made);
-        setForm(chosen);
-        setStart(0);
-        setLines(read.lines.map(line => lineOf(line.text)));
-        setScreen({name: 'lines', problem});
-      }
-    } catch (e) {
-      if (id === task.current) {
-        setScreen({name: 'failed', text: message(e)});
-      }
-    }
-  }, []);
-
-  // The view may stay mounted between uses, so start again on each press.
   useEffect(() => {
-    open();
-  }, [open, run]);
+    if (home > 0) {
+      setScreen(now => (now.name === 'working' ? now : {name: 'lines'}));
+    }
+  }, [home]);
 
   const back = () => setScreen({name: 'lines'});
 
@@ -142,35 +88,21 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
     setScreen({name: 'edit', index});
   };
 
-  const change = (index: number, next: (line: Line) => Line) =>
+  const change = (index: number, next: (line: LyricLine) => LyricLine) =>
     setLines(lines.map((line, i) => (i === index ? next(line) : line)));
 
   const save = (index: number) => {
-    change(index, line => {
-      const next = lineOf(input.trim());
-      const wasChords = line.text !== null && isChordLine(line.text);
-      // What the user chose stays, unless the line turned into chords or into lyrics.
-      return next.leftOut === wasChords
-        ? {...next, leftOut: line.leftOut}
-        : next;
-    });
+    change(index, line => correctLine(line, input.trim()));
     back();
-  };
-
-  const inTurn = (action: () => Promise<void>) => {
-    const result = saving.current.then(action);
-    saving.current = result.catch(() => {});
-    return result;
   };
 
   const choose = async (next: Form | null) => {
     const id = ++task.current;
-    const path = selection.current!.target.notePath;
     setForm(next);
     setStart(0);
     back();
     try {
-      await inTurn(() => saveFormId(path, next && next.id));
+      await inTurn(() => saveFormId(notePath, next && next.id));
     } catch (e) {
       console.warn('Saving the form failed', e);
       if (id === task.current) {
@@ -217,13 +149,12 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
 
   const remove = async (old: Form) => {
     const id = ++task.current;
-    const path = selection.current!.target.notePath;
     setScreen({name: 'working', text: 'Deleting the form…'});
     try {
       await inTurn(async () => {
         await saveSetting(ALL_NOTES, old.id, null);
         if (form?.id === old.id) {
-          await saveFormId(path, null);
+          await saveFormId(notePath, null);
         }
       });
     } catch (e) {
@@ -246,19 +177,13 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
     }
   };
 
-  if (screen.name === 'rhymes') {
-    return <RhymesView run={0} given={screen.given} onBack={back} />;
-  }
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Maestro</Text>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled">
-        {renderScreen()}
-      </ScrollView>
-    </View>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled">
+      {renderScreen()}
+    </ScrollView>
   );
 
   function renderScreen() {
@@ -268,16 +193,6 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
           <>
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
-              <Button label="Close" onPress={close} />
-            </View>
-          </>
-        );
-      case 'failed':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button label="Try again" onPress={open} />
               <Button label="Close" onPress={close} />
             </View>
           </>
@@ -351,23 +266,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
           </>
         );
       case 'credits':
-        return (
-          <>
-            {CREDITS.map(({title, paragraphs}) => (
-              <View key={title ?? ''} style={styles.group}>
-                {title && <Text style={styles.chord}>{title}</Text>}
-                {paragraphs.map(text => (
-                  <Text key={text.slice(0, 40)} style={styles.text}>
-                    {text}
-                  </Text>
-                ))}
-              </View>
-            ))}
-            <View style={styles.buttons}>
-              <Button label="Back" onPress={back} />
-            </View>
-          </>
-        );
+        return <Credits onBack={back} />;
       case 'lines':
         return renderLines(screen.problem);
     }
@@ -487,7 +386,6 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
     const guessed = counts.some(count => count.guessed);
     return (
       <>
-        <Text style={styles.chord}>Syllables</Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         <View style={styles.row}>
           <Button
@@ -563,25 +461,15 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
                 <Button
                   label="Find rhymes"
                   name={`Find rhymes for line ${i + 1}`}
-                  onPress={() =>
-                    setScreen({
-                      name: 'rhymes',
-                      given: {
-                        word: rhymes[i]!.match!.word,
-                        selection: selection.current!,
-                      },
-                    })
-                  }
+                  onPress={() => onFindRhymes(rhymes[i]!.match!.word, i)}
                 />
               )}
             </View>
           </View>
         ))}
-        <Text style={styles.text}>
-          {`Reading and counting took ${seconds.current.toFixed(1)} s.`}
-        </Text>
+        <Text style={styles.text}>{timing}</Text>
         <View style={styles.buttons}>
-          <Button label="Read again" onPress={open} />
+          <Button label="Read again" onPress={onReadAgain} />
           <Button
             label="Credits"
             onPress={() => setScreen({name: 'credits'})}
@@ -621,7 +509,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
   }
 }
 
-function lineText({text, count, leftOut}: Line): string {
+function lineText({text, count, leftOut}: LyricLine): string {
   if (count === null) {
     return 'Maestro could not read this line. Tap it to type it.';
   }

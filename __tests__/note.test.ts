@@ -1,7 +1,12 @@
 import {PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
 import {parseChord} from '../src/chord';
-import {writeChords, writeWords, type NewChord} from '../src/insert';
-import {readLines, readSelection, readText} from '../src/lasso';
+import {
+  replaceWord,
+  writeChords,
+  writeWords,
+  type NewChord,
+} from '../src/insert';
+import {findWord, readLines, readSelection} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
 import {STANDARD} from '../src/tuning';
 import {write} from './writing';
@@ -400,21 +405,11 @@ describe('replacing names', () => {
 });
 
 describe('rhymes', () => {
-  test('reads the whole selection at once', async () => {
-    writeNote(['Cof', 200, 500], ['fio', 600, 500]);
-    mockNote.texts = ['all night'];
-    const {text, target, strokes} = await readText();
-    expect(text).toBe('all night');
-    expect(strokes).toHaveLength(mockNote.elements.length);
-    expect(target).toMatchObject({page: 2, layer: 1, notePath: '/n.note'});
-    expect(mockNote.cache.size).toBe(0);
-  });
-
   test('writes the chosen words under the selection, and selects only them', async () => {
     writeNote(['Cof', 200, 500]);
     const before = mockNote.elements;
     mockNote.texts = ['night'];
-    const {target, strokes} = await readText();
+    const {target, strokes} = await readLines();
     await writeWords(['light', 'fight'], strokes, target);
     const added = mockNote.elements.filter(e => !before.includes(e));
     expect(added.length).toBeGreaterThan(5);
@@ -435,7 +430,7 @@ describe('rhymes', () => {
   test('adds nothing if there is no room', async () => {
     writeNote(['Cof', 200, 500]);
     mockNote.texts = ['night'];
-    const {target, strokes} = await readText();
+    const {target, strokes} = await readLines();
     // Lines across the whole page, close together.
     for (let y = 10; y < 2560; y += 40) {
       mockNote.elements.push(
@@ -452,7 +447,7 @@ describe('rhymes', () => {
   });
 });
 
-describe('syllables', () => {
+describe('lyrics', () => {
   test('reads the selection line by line, from top to bottom', async () => {
     writeNote(
       ['Cof', 200, 500],
@@ -475,5 +470,122 @@ describe('syllables', () => {
     mockNote.elements = [];
     mockNote.selected = [];
     await expect(readLines()).rejects.toThrow('There is no handwriting');
+  });
+});
+
+describe('replacing a word', () => {
+  // The words that the recognition returns: first the line, then single words.
+  const open = async (...texts: (string | Error)[]) => {
+    mockNote.texts = texts;
+    const result = await readLines();
+    mockNote.elements.forEach(e => mockNote.cache.add(e.uuid));
+    return result;
+  };
+  const parts = ['of', 'moom', 'om'];
+  const threeWords = () =>
+    writeNote(['of', 200, 500], ['moom', 500, 500], ['om', 900, 500]);
+
+  test('puts the new word where the old one was, and removes only that', async () => {
+    threeWords();
+    const before = mockNote.elements;
+    const {lines, target} = await open('of moom om', 'moom');
+    const strokes = await findWord(lines[0], {position: 1, parts});
+    expect(strokes).toEqual(lines[0].words[1]);
+    await replaceWord('moon', {text: 'moom', strokes}, target);
+
+    const removed = before.filter(e => !mockNote.elements.includes(e));
+    expect(removed.map(e => e.data)).toEqual(strokes);
+    const added = mockNote.elements.filter(e => !before.includes(e));
+    expect(mockNote.selected).toEqual(added);
+    expect(added[0]).toMatchObject({
+      layerNum: 1,
+      thickness: 400,
+      stroke: {penType: 16, penColor: 0x9d},
+    });
+    // The same left edge, line and height.
+    const [was, is] = [strokes.flat(), added.flatMap(e => e.data as Point[])];
+    for (const edge of [
+      (all: Point[]) => Math.min(...all.map(p => p.x)),
+      (all: Point[]) => Math.min(...all.map(p => p.y)),
+      (all: Point[]) => Math.max(...all.map(p => p.y)),
+    ]) {
+      expect(Math.abs(edge(is) - edge(was))).toBeLessThan(3);
+    }
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('stands on the same line if only the new word goes below it', async () => {
+    writeNote(['moom', 500, 500]);
+    const {lines, target} = await open('moom');
+    const strokes = await findWord(lines[0], {position: 0, parts: ['moom']});
+    await replaceWord('gloom', {text: 'moom', strokes}, target);
+    const ys = mockNote.elements.flatMap(e => e.data.map((p: Point) => p.y));
+    // Letters stand on 570: "l" starts at 500, and "g" ends 3 tenths below.
+    expect(Math.abs(Math.min(...ys) - 500)).toBeLessThan(3);
+    expect(Math.abs(Math.max(...ys) - 591)).toBeLessThan(6);
+  });
+
+  test('finds a word that was written in two pieces', async () => {
+    writeNote(
+      ['of', 200, 500],
+      ['mo', 500, 500],
+      ['om', 700, 500],
+      ['om', 1000, 500],
+    );
+    const {lines} = await open(
+      'of moom om',
+      ...['of', 'mo', 'om', 'om'],
+      ...['ofmo', 'moom', 'omom'],
+    );
+    expect(await findWord(lines[0], {position: 1, parts})).toEqual([
+      ...lines[0].words[1],
+      ...lines[0].words[2],
+    ]);
+  });
+
+  test('finds the right one of two copies', async () => {
+    writeNote(['moom', 200, 500], ['moom', 600, 500], ['of', 1000, 500]);
+    // One group more than words, so the place alone does not tell.
+    const {lines} = await open('moom moom', 'moom', 'moom', 'of');
+    expect(
+      await findWord(lines[0], {position: 1, parts: ['moom', 'moom']}),
+    ).toEqual(lines[0].words[1]);
+  });
+
+  test('finds nothing rather than the wrong word', async () => {
+    threeWords();
+    const {lines} = await open(
+      'of moom om',
+      ...['xx', 'of', 'xx', 'om'],
+      ...['a', 'b', 'c'],
+    );
+    await expect(findWord(lines[0], {position: 1, parts})).rejects.toThrow(
+      'could not tell which strokes are “moom”',
+    );
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('changes nothing if the new word has no room', async () => {
+    threeWords();
+    const {lines, target} = await open('of moom om', 'moom');
+    const strokes = await findWord(lines[0], {position: 1, parts});
+    await expect(
+      replaceWord('honeymoon-afternoons', {text: 'moom', strokes}, target),
+    ).rejects.toThrow('There is no room');
+    expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+    expect(PluginFileAPI.deleteElements).not.toHaveBeenCalled();
+  });
+
+  test('keeps the old word if the new one did not arrive', async () => {
+    threeWords();
+    const {lines, target} = await open('of moom om', 'moom');
+    const strokes = await findWord(lines[0], {position: 1, parts});
+    jest
+      .mocked(PluginFileAPI.insertElements)
+      .mockImplementationOnce(async () => mockOk([]));
+    await expect(
+      replaceWord('moon', {text: 'moom', strokes}, target),
+    ).rejects.toThrow('the old one was not removed');
+    expect(PluginFileAPI.deleteElements).not.toHaveBeenCalled();
   });
 });

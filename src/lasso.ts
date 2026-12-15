@@ -108,47 +108,23 @@ export async function readSelection(): Promise<Selection> {
   }
 }
 
-export interface Text {
-  /** As the handwriting recognition read it. */
-  text: string;
-  target: Target;
-  strokes: Point[][];
-}
-
-/** Reads all the lassoed handwriting at once, as text. */
-export async function readText(): Promise<Text> {
-  const {notePath, page, pageSize, elements} = await openLasso(
-    'Maestro needs this to read the words you select.',
-  );
-  try {
-    const {written, strokes} = await strokesIn(elements);
-    if (written.length === 0) {
-      throw new Error(
-        'There is no handwriting in the selection. Lasso a word and try again.',
-      );
-    }
-    return {
-      text: await recognize(written, pageSize),
-      target: targetOf({notePath, page, pageSize}, written[0], strokes),
-      strokes,
-    };
-  } finally {
-    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
-  }
-}
-
 export interface Line {
   /** As the handwriting recognition read it, or null if that failed. */
   text: string | null;
   box: Group['box'];
+  /** The strokes of each word, as far as the gaps show. */
+  words: Point[][][];
+}
+
+export interface ReadLines {
+  lines: Line[];
+  target: Target;
+  /** Of all lines together. */
+  strokes: Point[][];
 }
 
 /** Reads the lassoed handwriting line by line, from top to bottom. */
-export async function readLines(): Promise<{
-  lines: Line[];
-  target: Target;
-  strokes: Point[][];
-}> {
+export async function readLines(): Promise<ReadLines> {
   const {notePath, page, pageSize, elements} = await openLasso(
     'Maestro needs this to read the lines you select.',
   );
@@ -183,6 +159,7 @@ export async function readLines(): Promise<{
           }),
           row[0].box,
         ),
+        words: row.map(group => group.strokes.map(i => strokes[i])),
       });
     }
     return {
@@ -193,6 +170,131 @@ export async function readLines(): Promise<{
   } finally {
     elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
   }
+}
+
+// A word may be read in up to this many pieces, around where it should be.
+const MAX_PIECES = 3;
+const NEARBY = 2;
+
+/**
+ * Finds the strokes of one word of a line. The line was read as a whole, so this reads its
+ * words one by one, and throws unless one of them is clearly the word: its strokes will be
+ * deleted, and that cannot be undone.
+ */
+export async function findWord(
+  line: Line,
+  {position, parts}: {position: number; parts: string[]},
+): Promise<Point[][]> {
+  const {words} = line;
+  const asRead = line.text?.split(/\s+/).filter(Boolean) ?? [];
+  if (parts.length === 1 && asRead.length <= 1) {
+    return words.flat();
+  }
+  const wanted = lettersOf(parts[position]);
+  // The user may have corrected it.
+  const names = [wanted];
+  if (asRead.length === parts.length) {
+    names.push(lettersOf(asRead[position]));
+  }
+  // Which of the same words in the line it is.
+  const same = parts.flatMap((part, i) =>
+    lettersOf(part) === wanted ? [i] : [],
+  );
+  const choose = (starts: number[], count: number) => {
+    if (starts.length !== same.length) {
+      throw unclear(parts[position]);
+    }
+    const start = starts[same.indexOf(position)];
+    return words.slice(start, start + count).flat();
+  };
+
+  // Select again, because the elements were released after reading.
+  const {pageSize, elements} = await openLasso(
+    'Maestro needs this to find the word you want to replace.',
+  );
+  try {
+    const {written, strokes} = await strokesIn(elements);
+    const byPoints = new Map(strokes.map((s, i) => [JSON.stringify(s), i]));
+    /** True if these words, taken together, are the one to find. */
+    const isWord = async (from: number, count: number, matches = isSame) => {
+      const found = words
+        .slice(from, from + count)
+        .flat()
+        .map(stroke => byPoints.get(JSON.stringify(stroke)));
+      if (found.includes(undefined)) {
+        throw new Error(
+          'The selection is not the same any more. Nothing was changed. Please select the lines again.',
+        );
+      }
+      try {
+        const text = lettersOf(
+          await recognize(
+            found.map(i => written[i!]),
+            pageSize,
+          ),
+        );
+        return names.some(name => matches(name, text));
+      } catch (e) {
+        console.warn('Reading a word failed', e);
+        return false;
+      }
+    };
+
+    if (words.length === parts.length && (await isWord(position, 1, isAlike))) {
+      return words[position];
+    }
+    const expected = Math.round((position / parts.length) * words.length);
+    for (let count = 1; count <= MAX_PIECES; count++) {
+      // All single words, but only the pairs and threes nearby, because each takes time.
+      const first = count === 1 ? 0 : Math.max(0, expected - NEARBY);
+      const last = Math.min(
+        words.length - count,
+        count === 1 ? Infinity : expected + NEARBY,
+      );
+      const starts: number[] = [];
+      for (let i = first; i <= last; i++) {
+        if (await isWord(i, count)) {
+          starts.push(i);
+        }
+      }
+      if (starts.length > 0) {
+        return choose(starts, count);
+      }
+    }
+    throw unclear(parts[position]);
+  } finally {
+    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
+  }
+}
+
+const unclear = (word: string) =>
+  new Error(
+    `Maestro could not tell which strokes are “${word}”. Nothing was changed. ` +
+      'Lasso only that word, tap Lyrics again and choose the rhyme there.',
+  );
+
+const lettersOf = (text: string) =>
+  text.toLowerCase().replace(/[^a-z0-9ß-öø-ÿ]/g, '');
+
+const isSame = (a: string, b: string) => a !== '' && a === b;
+
+/** True if at most one letter in four differs, as when a word is read without its line. */
+function isAlike(a: string, b: string): boolean {
+  let row = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next.push(
+        Math.min(
+          row[j] + 1,
+          next[j - 1] + 1,
+          row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+        ),
+      );
+    }
+    row = next;
+  }
+  return a !== '' && row[b.length] <= Math.floor(a.length / 4);
 }
 
 /** Where to write, with the pen of the first selected stroke. */

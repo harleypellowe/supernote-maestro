@@ -19,14 +19,7 @@ PluginManager.registerButton(2, ['NOTE'], {
 });
 PluginManager.registerButton(2, ['NOTE'], {
   id: 301,
-  name: 'Rhymes',
-  icon,
-  editDataTypes: [0],
-  showType: 1,
-});
-PluginManager.registerButton(2, ['NOTE'], {
-  id: 302,
-  name: 'Syllables',
+  name: 'Lyrics',
   icon,
   editDataTypes: [0],
   showType: 1,

@@ -1,4 +1,5 @@
 import type {Point} from 'sn-plugin-lib';
+import {boundsOf} from './bounds';
 import {densify} from './diagram';
 
 // A single-line font for chord names and other words. A letter is a list of strokes of "x,y" points, where
@@ -50,6 +51,12 @@ const GLYPHS: Record<string, string> = {
   "'": '1,0 0.6,3',
   ',': '1,9.5 0.3,12',
   '-': '0,7 4,7',
+  '.': '1,9.4 1,10',
+  ':': '1,5 1,5.6|1,9.4 1,10',
+  ';': '1,5 1,5.6|1,9.5 0.3,12',
+  '!': '1,0 1,7|1,9.4 1,10',
+  '?': '~0,2 0,0 5,0 5,4 2.5,5 2.5,7|2.5,9.4 2.5,10',
+  '"': '0.5,0 0.5,3|2.5,0 2.5,3',
   '/': '4,0 0,11',
   '(': '~3,-1 0,2 0,8 3,11',
   ')': '~0,-1 3,2 3,8 0,11',
@@ -61,6 +68,18 @@ const SPACE = 3;
 /** True if `drawName` can write every character of the text. */
 export const canDraw = (text: string) =>
   [...text].every(character => character === ' ' || character in GLYPHS);
+
+/**
+ * Where a word reaches when its capitals are 1 high and it stands on y 0, so that the size
+ * of a handwritten word can be told from its letters: "on" is lower than "old".
+ */
+export function reachOf(word: string): {top: number; bottom: number} {
+  const known = [...word]
+    .map(c => (c in GLYPHS ? c : /[A-Z0-9]/.test(c) ? 'A' : 'o'))
+    .join('');
+  const {top, bottom} = boundsOf(drawName(known, 100));
+  return {top: top / 100, bottom: bottom / 100};
+}
 
 /**
  * Writes a chord name as pen strokes, with its left edge at x 0 and standing on y 0.

@@ -1,6 +1,6 @@
 import type {Point, Rect} from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
-import {drawName} from './lettering';
+import {drawName, reachOf} from './lettering';
 import type {PageMap} from './pageMap';
 
 // Height and width to try, relative to the old name and to normal letters. A longer name
@@ -18,6 +18,8 @@ const CLEARANCE = 6;
 // use of Maestro would read two names as one.
 const NAME_GAP = 0.6;
 const LINE_GAP = 0.2;
+// Kept free after a word that is longer than the one it replaces.
+const WORD_GAP = 0.35;
 // If the first letter seems lower than this, compared to the name, it was not found.
 const MIN_CAPITAL = 0.5;
 
@@ -72,6 +74,41 @@ export function placeNames(
     result.noRoom.push(name);
   });
   return result;
+}
+
+/**
+ * Writes a word where another one is: from the same left edge, on the same line and as high.
+ * `page` is the page without the old word. Returns null if there is no room.
+ */
+export function placeWord(
+  word: string,
+  old: {text: string; strokes: Point[][]},
+  page: PageMap,
+): Point[][] | null {
+  const own = boundsOf(old.strokes);
+  const reach = reachOf(old.text);
+  const height = (own.bottom - own.top) / (reach.bottom - reach.top);
+  const baseline = own.bottom - reach.bottom * height;
+  const isFree = (p: Point) =>
+    isInside(p, own) ||
+    page.isFree(
+      {
+        left: p.x,
+        top: p.y,
+        right: p.x > own.right ? p.x + WORD_GAP * height : p.x,
+        bottom: p.y,
+      },
+      CLEARANCE,
+    );
+  for (const [size, stretch] of SIZES) {
+    const strokes = drawName(word, height * size, stretch).map(stroke =>
+      stroke.map(p => ({x: p.x + own.left, y: p.y + baseline})),
+    );
+    if (strokes.flat().every(isFree)) {
+      return strokes;
+    }
+  }
+  return null;
 }
 
 // Where to write the next name on the same line, as the distance from the last one, and

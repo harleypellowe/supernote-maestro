@@ -4,7 +4,7 @@ import renderer, {act, type ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
-import {writeChords, writeWords} from '../src/insert';
+import {replaceWord, writeChords, writeWords} from '../src/insert';
 import {isLoaded} from '../src/rhymes';
 
 let mockTexts: string[] = [];
@@ -12,10 +12,8 @@ const mockRead = readHandwritten;
 const mockClose = jest.fn();
 let mockPath = '/Note/Song.note';
 let mockFails = false;
-// The lasso button that was pressed: 300 for chords, 301 for rhymes, 302 for syllables, null for
-// none.
+// The lasso button that was pressed: 300 for chords, 301 for lyrics, null for none.
 let mockButton: number | null = 300;
-let mockText = '';
 // The lines of a selection as they were read, null for one that could not be.
 let mockLines: (string | null)[] = [];
 // The folders that exist on the device.
@@ -50,6 +48,7 @@ jest.mock('../src/permissions', () => ({ensurePermission: async () => {}}));
 let mockWriteFails = false;
 jest.mock('../src/insert', () => ({
   writeChords: jest.fn(async () => {}),
+  replaceWord: jest.fn(async () => {}),
   writeWords: jest.fn(async () => {
     if (mockWriteFails) {
       throw new Error('There is no room for the words.');
@@ -66,15 +65,13 @@ jest.mock('../src/lasso', () => ({
       ...mockRead(raw),
     })),
   }),
+  findWord: async (line: {text: string}, {position}: {position: number}) => [
+    `word ${position} of ${line.text}`,
+  ],
   readLines: async () => ({
     target: {notePath: mockPath},
-    strokes: ['strokes of the lines'],
+    strokes: [`strokes of ${mockLines.join(' / ')}`],
     lines: mockLines.map(text => ({text, box: {}})),
-  }),
-  readText: async () => ({
-    text: mockText,
-    target: {notePath: mockPath},
-    strokes: [`strokes of ${mockText}`],
   }),
 }));
 
@@ -87,16 +84,22 @@ async function open(...texts: string[]) {
   });
   await act(wait);
 }
+// Not in a tab that is hidden.
+const isVisible = (node: renderer.ReactTestInstance | null): boolean =>
+  !node ||
+  ([node.props.style].flat().every(style => style?.display !== 'none') &&
+    isVisible(node.parent));
 const textOf = (node: renderer.ReactTestInstance) =>
   node
     .findAllByType(Text)
+    .filter(isVisible)
     .map(t => [t.props.children].flat().join(''))
     .join(' ');
 const press = (label: string) =>
   act(async () => {
     app.root
       .findAllByType(Pressable)
-      .find(button => textOf(button).startsWith(label))!
+      .find(button => isVisible(button) && textOf(button).startsWith(label))!
       .props.onPress();
     await wait();
   });
@@ -784,19 +787,32 @@ test('does not offer to insert nothing', async () => {
   expect(textOf(app.root)).not.toContain('Insert');
 });
 
+// Whether the tab is the open one.
+const isOpen = (tab: string) =>
+  app.root
+    .findAllByType(Pressable)
+    .find(b => b.props.accessibilityRole === 'tab' && textOf(b) === tab)!.props
+    .accessibilityState.selected;
+const hasTabs = () =>
+  app.root
+    .findAllByType(Pressable)
+    .some(b => b.props.accessibilityRole === 'tab');
+
 describe('rhymes', () => {
   const rhymesFor = async (text: string) => {
     mockButton = 301;
-    mockText = text;
+    mockLines = [text];
     await act(async () => {
       app = renderer.create(<App />);
     });
     // Loading the dictionary takes a moment.
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
+    // The lookup starts once the tab is there.
+    await act(wait);
   };
 
   test('shows rhymes for the last word', async () => {
-    await rhymesFor('I walk alone\ntonight');
+    await rhymesFor('I walk alone tonight');
     const text = textOf(app.root);
     expect(text).toContain('Rhymes for “tonight”');
     expect(text).toContain('Perfect rhymes');
@@ -870,12 +886,12 @@ describe('rhymes', () => {
 
   test('adds the chosen rhymes to the note', async () => {
     await rhymesFor('night');
-    expect(screenText()).not.toContain('To add');
+    expect(screenText()).not.toContain('Chosen');
     await tapWord('light');
     await tapWord('bright');
     await tapWord('fight');
     await tapWord('bright');
-    expect(screenText()).toContain('To add: light, fight');
+    expect(screenText()).toContain('Chosen: light, fight');
     await press('Add to the note');
     expect(jest.mocked(writeWords)).toHaveBeenCalledWith(
       ['light', 'fight'],
@@ -892,10 +908,66 @@ describe('rhymes', () => {
     await press('Add to the note');
     const text = screenText();
     expect(text).toContain('There is no room for the words.');
-    expect(text).toContain('To add: light');
+    expect(text).toContain('Chosen: light');
     expect(mockClose).not.toHaveBeenCalled();
     await press('Clear');
-    expect(screenText()).not.toContain('To add');
+    expect(screenText()).not.toContain('Chosen');
+  });
+
+  const buttons = () => app.root.findAllByType(Pressable).map(textOf);
+
+  test('replaces the word with a single rhyme, and keeps its comma', async () => {
+    await rhymesFor('call my mother, now');
+    await press('mother');
+    await act(wait);
+    await tapWord('brother');
+    expect(buttons()).toContain('Add to the note');
+    await press('Replace “mother”');
+    expect(jest.mocked(replaceWord)).toHaveBeenCalledWith(
+      'brother,',
+      {text: 'mother,', strokes: ['word 2 of call my mother, now']},
+      {notePath: mockPath},
+    );
+    expect(jest.mocked(writeWords)).not.toHaveBeenCalled();
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  test('replaces only with a single rhyme, and only a word of the selection', async () => {
+    await rhymesFor('all night');
+    const canReplace = () => buttons().some(b => b.startsWith('Replace'));
+    await tapWord('light');
+    expect(canReplace()).toBe(true);
+    await tapWord('bright');
+    expect(canReplace()).toBe(false);
+    await tapWord('bright');
+    expect(canReplace()).toBe(true);
+    await press('Type a word');
+    await type('kite');
+    await press('Find rhymes');
+    await act(wait);
+    expect(canReplace()).toBe(false);
+  });
+
+  test('says which one it replaces if a word is there twice', async () => {
+    await rhymesFor('night after night');
+    await tapWord('light');
+    expect(screenText()).toContain('2 times. Only the last one is replaced.');
+    await press('Replace');
+    expect(jest.mocked(replaceWord).mock.calls[0][1].strokes).toEqual([
+      'word 2 of night after night',
+    ]);
+  });
+
+  test('keeps the chosen rhyme if replacing fails', async () => {
+    jest
+      .mocked(replaceWord)
+      .mockRejectedValueOnce(new Error('There is no room there.'));
+    await rhymesFor('night');
+    await tapWord('light');
+    await press('Replace');
+    expect(screenText()).toContain('There is no room there.');
+    expect(screenText()).toContain('Chosen: light');
+    expect(mockClose).not.toHaveBeenCalled();
   });
 
   test('keeps long words for later', async () => {
@@ -920,7 +992,7 @@ describe('rhymes', () => {
 
 describe('syllables', () => {
   const countFor = async (...lines: (string | null)[]) => {
-    mockButton = 302;
+    mockButton = 301;
     mockLines = lines;
     await act(async () => {
       app = renderer.create(<App />);
@@ -928,6 +1000,10 @@ describe('syllables', () => {
     // Loading the dictionary takes a moment, but only the first time.
     const ms = isLoaded() ? 400 : 1500;
     await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
+    // A single line opens the rhymes.
+    if (!isOpen('Syllables')) {
+      await press('Syllables');
+    }
   };
   const lineButton = (n: number) =>
     app.root
@@ -1063,7 +1139,8 @@ describe('syllables', () => {
     await pressNamed('Find rhymes for line 3');
     await act(wait);
     expect(textOf(app.root)).toContain('Rhymes for “night”');
-    await press('Back to the lines');
+    expect(isOpen('Rhymes')).toBe(true);
+    await press('Syllables');
     expect(textOf(app.root)).toContain('Form: Common meter');
 
     await pressNamed('Find rhymes for line 3');
@@ -1078,10 +1155,14 @@ describe('syllables', () => {
         )[0]
         .props.onPress(),
     );
+    // The word at the end of line 3, not the one that it should rhyme with.
+    expect(app.root.findAllByType(Pressable).map(textOf)).toContain(
+      'Replace “today”',
+    );
     await press('Add to the note');
     expect(jest.mocked(writeWords)).toHaveBeenLastCalledWith(
       ['light'],
-      ['strokes of the lines'],
+      [expect.stringMatching(/^strokes of I walk alone at night/)],
       {notePath: '/Note/Song.note'},
     );
     mockFolders.clear();
@@ -1134,7 +1215,131 @@ describe('syllables', () => {
     await press('Credits');
     expect(textOf(app.root)).toContain('CMU Pronouncing Dictionary');
     await press('Back');
-    expect(textOf(app.root)).toContain('Syllables');
+    expect(textOf(app.root)).toContain('Form: none');
+  });
+});
+
+describe('lyrics', () => {
+  const openLyrics = async (...lines: (string | null)[]) => {
+    mockLines = lines;
+    await act(async () => {
+      app = renderer.create(<App />);
+    });
+    const ms = isLoaded() ? 400 : 1500;
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
+    await act(wait);
+  };
+  const named = (name: string) =>
+    app.root
+      .findAllByType(Pressable)
+      .find(b => b.props.accessibilityLabel === name)!;
+  const tap = (word: string) =>
+    act(async () =>
+      app.root
+        .findAll(
+          node =>
+            node.type === Text &&
+            node.props.onPress &&
+            node.props.children === word,
+        )[0]
+        .props.onPress(),
+    );
+  beforeEach(() => {
+    mockButton = 301;
+    mockWriteFails = false;
+  });
+
+  test.each([
+    ['Rhymes', ['the city sleeps']],
+    ['Rhymes', ['C G', 'the city sleeps']],
+    ['Rhymes', [null]],
+    ['Syllables', ['the city sleeps', 'tonight']],
+    ['Syllables', ['C G']],
+  ])('opens %s for %j', async (tab, lines) => {
+    await openLyrics(...lines);
+    expect(isOpen(tab)).toBe(true);
+    expect(isOpen(tab === 'Rhymes' ? 'Syllables' : 'Rhymes')).toBe(false);
+  });
+
+  test('opens for the button that syllables had before', async () => {
+    mockButton = 302;
+    await openLyrics('the city sleeps', 'tonight');
+    expect(isOpen('Syllables')).toBe(true);
+  });
+
+  test('keeps each tab as it was', async () => {
+    await openLyrics('I walk at night', 'C G', 'the day');
+    await press('Form');
+    await press('Rhymes');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Rhymes for “day”');
+    await press('night');
+    await act(wait);
+    await tap('light');
+    await press('Syllables');
+    expect(textOf(app.root)).toContain('Choose a form');
+    expect(textOf(app.root)).not.toContain('Rhymes for');
+    // The open tab goes back to its main screen.
+    await press('Syllables');
+    expect(textOf(app.root)).toContain('Form: none');
+    await press('Rhymes');
+    expect(textOf(app.root)).toContain('Rhymes for “night”');
+    expect(textOf(app.root)).toContain('light');
+  });
+
+  test('uses corrected lines for the rhymes', async () => {
+    await openLyrics('I walk at nite', 'Chorus');
+    await act(async () => named('Leave out line 2').props.onPress());
+    await act(async () => named('Correct line 1').props.onPress());
+    await type('I walk at dawn');
+    await press('Count');
+    await press('Rhymes');
+    await act(wait);
+    const text = textOf(app.root);
+    expect(text).toContain('Rhymes for “dawn”');
+    expect(text).not.toContain('nite');
+    expect(text).not.toContain('chorus');
+  });
+
+  test('hides the tabs while writing, and shows them if it fails', async () => {
+    await openLyrics('night');
+    await tap('light');
+    let fail = () => {};
+    jest.mocked(writeWords).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('There is no room.'));
+        }),
+    );
+    await press('Add to the note');
+    expect(hasTabs()).toBe(false);
+    await act(async () => fail());
+    expect(hasTabs()).toBe(true);
+    expect(textOf(app.root)).toContain('There is no room.');
+  });
+
+  test('a write that ends late does not close a new screen', async () => {
+    await openLyrics('night');
+    await tap('light');
+    let finish = () => {};
+    jest
+      .mocked(writeWords)
+      .mockImplementationOnce(
+        () => new Promise<void>(resolve => (finish = resolve)),
+      );
+    await press('Add to the note');
+    await act(() => app.unmount());
+    mockClose.mockClear();
+    await act(async () => finish());
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  test('stays on the tab when reading again', async () => {
+    await openLyrics('night');
+    await press('Syllables');
+    await press('Read again');
+    await act(wait);
+    expect(isOpen('Syllables')).toBe(true);
   });
 });
 

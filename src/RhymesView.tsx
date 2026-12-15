@@ -1,18 +1,30 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
-import {writeWords} from './insert';
-import {readText, type Text as Read} from './lasso';
-import {CREDITS} from './notices';
+import {replaceWord, writeWords} from './insert';
+import {findWord, type ReadLines} from './lasso';
+import {
+  wordsByLine,
+  writtenWords,
+  type LyricLine,
+  type WrittenWord,
+} from './lines';
 import {ensurePermission, FILE_WRITE} from './permissions';
-import {findRhymes, isLoaded, wordsIn, type Rhymes} from './rhymes';
-import {afterRedraw, Button, close, message, styles} from './ui';
+import {findRhymes, wordsIn, type Rhymes} from './rhymes';
+import {afterRedraw, Button, close, Credits, message, styles} from './ui';
 
 // Until the user asks for all: the words shown for each number of syllables, and the most
 // syllables shown.
 const SHORT_LIST = 24;
 const FEW_SYLLABLES = 3;
-// The words of the selection that can be tapped, from its end.
+// The words of the selection that can be tapped, from its end. The last word of each line is
+// always one of them.
 const MAX_WORDS = 12;
+
+/** A word to look up, for a rhyme to end this line with. */
+export interface Asked {
+  word: string;
+  line: number;
+}
 
 type Screen =
   | {name: 'working'; text: string}
@@ -20,6 +32,8 @@ type Screen =
   | {
       name: 'rhymes';
       rhymes: Rhymes;
+      /** The line that should rhyme with this word, if Syllables asked for it. */
+      line?: number;
       /** The titles of the groups that show all their words. */
       open: string[];
       seconds: number;
@@ -28,46 +42,41 @@ type Screen =
   | {name: 'type'; problem?: string}
   | {name: 'credits'};
 
-/** A word that was read already, and the selection that it is from. */
-export interface GivenWord {
-  word: string;
-  selection: Pick<Read, 'strokes' | 'target'>;
-}
-
-/**
- * Rhymes for a lassoed word, or for the given one. Starts again whenever `run` or `given` changes.
- */
+/** The tab with rhymes. It starts with the word that was asked for, or else the last one. */
 export function RhymesView({
-  run,
-  given,
-  onBack,
+  lines: allLines,
+  selection,
+  asked,
+  home,
+  timing,
+  onWriting,
 }: {
-  run: number;
-  given?: GivenWord;
-  /** Goes back to the screen that gave the word. */
-  onBack?: () => void;
+  lines: LyricLine[];
+  selection: ReadLines;
+  /** A word to look up. A new object looks it up again. */
+  asked: Asked | null;
+  /** Goes back to the main screen when this goes up. */
+  home: number;
+  /** How long reading took. */
+  timing: string;
+  /** Called with true while words are written into the note. */
+  onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
-  const [screen, setScreen] = useState<Screen>({
-    name: 'working',
-    text: 'Reading the words…',
-  });
-  // The words in the selection, in writing order.
-  const [words, setWords] = useState<string[]>([]);
+  const [screen, setScreen] = useState<Screen>({name: 'working', text: ''});
   const [input, setInput] = useState('');
   // The rhymes that the user tapped, to add to the note.
   const [chosen, setChosen] = useState<string[]>([]);
-  const selection = useRef<GivenWord['selection'] | null>(null);
   const last = useRef<Extract<Screen, {name: 'rhymes'}> | null>(null);
+  const lastTry = useRef<[string, number, number?]>(['', 0]);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
 
-  const show = useCallback(async (word: string, sound = 0) => {
+  const show = useCallback(async (word: string, sound = 0, line?: number) => {
     const id = ++task.current;
+    lastTry.current = [word, sound, line];
     setScreen({
       name: 'working',
-      text: isLoaded()
-        ? `Looking for rhymes for “${word}”…`
-        : 'Opening the rhyming dictionary. The first time takes a few seconds…',
+      text: `Looking for rhymes for “${word}”…`,
     });
     await afterRedraw();
     const start = Date.now();
@@ -76,6 +85,7 @@ export function RhymesView({
       const next = {
         name: 'rhymes' as const,
         rhymes,
+        line,
         open: [],
         seconds: (Date.now() - start) / 1000,
       };
@@ -90,52 +100,36 @@ export function RhymesView({
     }
   }, []);
 
-  const open = useCallback(async () => {
-    if (given) {
-      selection.current = given.selection;
-      setWords([given.word]);
-      setChosen([]);
-      await show(given.word);
-      return;
-    }
-    const id = ++task.current;
-    setScreen({name: 'working', text: 'Reading the words…'});
-    await afterRedraw();
-    let read: string[];
-    try {
-      const result = await readText();
-      if (id === task.current) {
-        selection.current = result;
-      }
-      read = wordsIn(result.text);
-    } catch (e) {
-      if (id === task.current) {
-        setScreen({name: 'failed', text: message(e)});
-      }
-      return;
-    }
-    if (id !== task.current) {
-      return;
-    }
-    setWords(read);
-    setChosen([]);
-    if (read.length === 0) {
-      setInput('');
+  const lines = wordsByLine(allLines);
+  const words = lines.flat().map(word => wordsIn(word)[0]);
+  // Lines rhyme at their end, so the last word is the likeliest.
+  const likeliest = useRef(words[words.length - 1]);
+  useEffect(() => {
+    const word = asked?.word ?? likeliest.current;
+    if (word) {
+      show(wordsIn(word)[0] ?? word, 0, asked?.line);
+    } else {
       setScreen({
         name: 'type',
         problem:
           'Maestro could not read a word in the selection. Type it here.',
       });
-      return;
     }
-    // Lines rhyme at their end, so the last word is the likeliest.
-    await show(read[read.length - 1]);
-  }, [show, given]);
+  }, [asked, show]);
 
-  // The view may stay mounted between uses, so start again on each press.
+  // So that a write that ends later does not close Maestro after it was opened again.
+  useEffect(
+    () => () => {
+      task.current++;
+    },
+    [],
+  );
+
   useEffect(() => {
-    open();
-  }, [open, run]);
+    if (home > 0) {
+      setScreen(now => (now.name === 'working' ? now : last.current ?? now));
+    }
+  }, [home]);
 
   const toggleWord = (word: string) =>
     setChosen(
@@ -144,20 +138,41 @@ export function RhymesView({
         : [...chosen, word],
     );
 
-  const write = async () => {
+  /** Adds the chosen words to the note, or puts the one that is chosen in place of another. */
+  const write = async (replaced?: WrittenWord) => {
     const id = ++task.current;
     const back = last.current!;
-    setScreen({name: 'working', text: 'Writing the words into the note…'});
+    onWriting(true);
+    setScreen({
+      name: 'working',
+      text: replaced
+        ? `Replacing “${replaced.word}” with “${chosen[0]}”…`
+        : 'Writing the words into the note…',
+    });
     await afterRedraw();
     try {
-      const {strokes, target} = selection.current!;
+      const {strokes, target} = selection;
       await ensurePermission(
         FILE_WRITE,
         'Maestro needs this to write the words into your note.',
       );
-      await writeWords(chosen, strokes, target);
+      if (replaced) {
+        const {before, after, parts, position} = replaced;
+        const old = await findWord(selection.lines[replaced.line], replaced);
+        if (id !== task.current) {
+          return;
+        }
+        await replaceWord(
+          before + chosen[0] + after,
+          {text: parts[position], strokes: old},
+          target,
+        );
+      } else {
+        await writeWords(chosen, strokes, target);
+      }
     } catch (e) {
       if (id === task.current) {
+        onWriting(false);
         setScreen({...back, problem: message(e)});
       }
       return;
@@ -177,28 +192,65 @@ export function RhymesView({
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Maestro</Text>
+    <>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         {renderScreen()}
       </ScrollView>
-      {screen.name === 'rhymes' && chosen.length > 0 && selection.current && (
-        <View style={styles.footer}>
-          <Text style={styles.text}>
-            <Text style={styles.strong}>To add: </Text>
-            {chosen.join(', ')}
-          </Text>
-          <View style={styles.row}>
-            <Button label="Add to the note" onPress={write} />
-            <Button label="Clear" onPress={() => setChosen([])} />
-          </View>
-        </View>
-      )}
-    </View>
+      {screen.name === 'rhymes' && chosen.length > 0 && renderChosen(screen)}
+    </>
   );
+
+  /** The word that a rhyme would replace, or null if it is not in the selection. */
+  function findReplaced({rhymes, line}: Extract<Screen, {name: 'rhymes'}>) {
+    if (line !== undefined) {
+      // The word on the screen is in another line, which this one should rhyme with.
+      const word = writtenWords(allLines, line).pop();
+      return word ? {word, copies: 1} : null;
+    }
+    const all = allLines.flatMap((item, i) =>
+      item.leftOut ? [] : writtenWords(allLines, i),
+    );
+    // A single word can be replaced even if it was misread and then typed.
+    const same =
+      all.length === 1
+        ? all
+        : all.filter(({word}) => wordsIn(word)[0] === rhymes.word);
+    return same.length > 0
+      ? {word: same[same.length - 1], copies: same.length}
+      : null;
+  }
+
+  function renderChosen(current: Extract<Screen, {name: 'rhymes'}>) {
+    const replaced = chosen.length === 1 ? findReplaced(current) : null;
+    return (
+      <View style={styles.footer}>
+        <Text style={styles.text}>
+          <Text style={styles.strong}>Chosen: </Text>
+          {chosen.join(', ')}
+        </Text>
+        {replaced && (
+          <Text style={styles.text}>
+            {replaced.copies > 1 &&
+              `“${replaced.word.word}” is in the selection ${replaced.copies} times. Only the last one is replaced. `}
+            Undo does not bring back a word that you replace.
+          </Text>
+        )}
+        <View style={styles.keys}>
+          {replaced && (
+            <Button
+              label={`Replace “${replaced.word.word}”`}
+              onPress={() => write(replaced.word)}
+            />
+          )}
+          <Button label="Add to the note" onPress={() => write()} />
+          <Button label="Clear" onPress={() => setChosen([])} />
+        </View>
+      </View>
+    );
+  }
 
   function renderScreen() {
     switch (screen.name) {
@@ -216,7 +268,10 @@ export function RhymesView({
           <>
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
-              <Button label="Try again" onPress={open} />
+              <Button
+                label="Try again"
+                onPress={() => show(...lastTry.current)}
+              />
               <Button label="Close" onPress={close} />
             </View>
           </>
@@ -249,24 +304,7 @@ export function RhymesView({
         );
       case 'credits':
         return (
-          <>
-            {CREDITS.map(({title, paragraphs}) => (
-              <View key={title ?? ''} style={styles.group}>
-                {title && <Text style={styles.chord}>{title}</Text>}
-                {paragraphs.map(text => (
-                  <Text key={text.slice(0, 40)} style={styles.text}>
-                    {text}
-                  </Text>
-                ))}
-              </View>
-            ))}
-            <View style={styles.buttons}>
-              <Button
-                label="Back"
-                onPress={() => last.current && setScreen(last.current)}
-              />
-            </View>
-          </>
+          <Credits onBack={() => last.current && setScreen(last.current)} />
         );
       case 'rhymes':
         return renderRhymes(screen);
@@ -276,7 +314,11 @@ export function RhymesView({
   function renderRhymes(current: Extract<Screen, {name: 'rhymes'}>) {
     const {rhymes, open: opened} = current;
     const {word, like, sounds, sound, groups} = rhymes;
-    const choices = [...new Set(words)].slice(-MAX_WORDS);
+    const ends = new Set(lines.map(line => wordsIn(line[line.length - 1])[0]));
+    const unique = [...new Set(words)];
+    const choices = unique.filter(
+      (item, i) => i >= unique.length - MAX_WORDS || ends.has(item),
+    );
     const toggle = (title: string) => {
       const next = {
         ...current,
@@ -317,7 +359,7 @@ export function RhymesView({
                   key={example}
                   label={example}
                   selected={i === sound}
-                  onPress={() => show(word, i)}
+                  onPress={() => show(word, i, current.line)}
                 />
               ))}
             </View>
@@ -330,7 +372,8 @@ export function RhymesView({
         )}
         {groups.length > 0 && (
           <Text style={styles.text}>
-            Common words come first. Tap words to add them to the note.
+            Common words come first. Tap one to replace your word with it, or
+            several to add them to the note.
           </Text>
         )}
         {groups.map(group => {
@@ -392,7 +435,9 @@ export function RhymesView({
           );
         })}
         <Text style={styles.text}>
-          {`Looking them up took ${current.seconds.toFixed(1)} s.`}
+          {`${timing} Looking up the rhymes took ${current.seconds.toFixed(
+            1,
+          )} s.`}
         </Text>
         <View style={styles.buttons}>
           <Button
@@ -406,7 +451,6 @@ export function RhymesView({
             label="Credits"
             onPress={() => setScreen({name: 'credits'})}
           />
-          {onBack && <Button label="Back to the lines" onPress={onBack} />}
           <Button label="Close" onPress={close} />
         </View>
       </>

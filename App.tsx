@@ -38,8 +38,7 @@ import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
-import {RhymesView} from './src/RhymesView';
-import {SyllablesView} from './src/SyllablesView';
+import {LyricsView} from './src/LyricsView';
 import {
   isSameTuning,
   isValidTuning,
@@ -50,13 +49,13 @@ import {
 } from './src/tuning';
 import {afterRedraw, Button, close, message, styles} from './src/ui';
 
-// The lasso buttons other than the one for chords, which is 300.
-export const RHYMES_BUTTON = 301;
-export const SYLLABLES_BUTTON = 302;
+// The lasso button for lyrics is 301, and the one for chords is 300. Before version 0.13 there was
+// also 302, for syllables, which the Supernote may still show after an update.
+const LYRICS_BUTTONS = [301, 302];
 // If the host sends no button press, Maestro shows chords, as it did before there were two.
 const PRESS_WAIT_MS = 1000;
 
-type Tool = 'chords' | 'rhymes' | 'syllables';
+type Tool = 'chords' | 'lyrics';
 
 function App(): React.JSX.Element {
   const [press, setPress] = useState<{tool: Tool; count: number} | null>(null);
@@ -66,12 +65,7 @@ function App(): React.JSX.Element {
     const subscription = PluginManager.registerButtonListener({
       onButtonPress: event =>
         setPress({
-          tool:
-            event?.id === RHYMES_BUTTON
-              ? 'rhymes'
-              : event?.id === SYLLABLES_BUTTON
-              ? 'syllables'
-              : 'chords',
+          tool: LYRICS_BUTTONS.includes(event?.id) ? 'lyrics' : 'chords',
           count: ++count,
         }),
     });
@@ -92,14 +86,11 @@ function App(): React.JSX.Element {
       </View>
     );
   }
-  switch (press.tool) {
-    case 'rhymes':
-      return <RhymesView run={press.count} />;
-    case 'syllables':
-      return <SyllablesView run={press.count} />;
-    case 'chords':
-      return <Chords run={press.count} />;
-  }
+  return press.tool === 'lyrics' ? (
+    <LyricsView run={press.count} />
+  ) : (
+    <Chords run={press.count} />
+  );
 }
 
 /** A chord name in the selection, and what to do with it. */

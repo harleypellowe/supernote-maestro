@@ -1,9 +1,8 @@
 # Maestro: songwriting tools for Supernote
 
 Lasso handwritten chord names, tap **Chords**, and Maestro draws a guitar chord diagram for each one
-into your note as pen strokes. Lasso a word of your lyrics and tap **Rhymes** to see words that rhyme
-with it, and add the ones you like to the note. Lasso a verse and tap **Syllables** to count the syllables
-in each line, and compare them with a form such as common meter, a haiku or a limerick.
+into your note as pen strokes. Lasso your lyrics and tap **Lyrics** to find rhymes and add them to the note, or
+to count the syllables in each line and compare them with a form such as common meter, a haiku or a limerick.
 
 **This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
 yet.
@@ -106,9 +105,15 @@ after the last one.
 Diagrams that are already in the note do not change. Delete them before you transpose, and lasso only the
 chord names.
 
+### Lyrics
+
+Lasso a word, a line or a whole verse, and tap **Lyrics**. Maestro reads the handwriting one line at a time, and
+shows its tools for lyrics as tabs: **Rhymes** opens for one line, and **Syllables** for several. Tap the other tab
+to switch. Each tab stays as you left it, and a line that you correct in Syllables is also corrected in Rhymes.
+
 ### Rhymes
 
-Lasso a word, or a whole line, and tap **Rhymes**. Maestro reads the handwriting and shows rhymes for the last
+The **Rhymes** tab shows rhymes for the last
 word, because lines usually rhyme at their end. Tap another word of the selection to see rhymes for it, or
 **Type a word** if Maestro misread it.
 
@@ -122,7 +127,13 @@ The rhymes come in groups, each sorted by the number of syllables, with common w
 
 Some words are said in more than one way, such as `live`. Maestro then asks how you say it.
 
-Tap the words you like, and then **Add to the note**. Maestro writes them as a list, `light, bright, fight`,
+Tap a rhyme, and then **Replace “mother”** to write it where your own word is, with your pen and at the size of
+that word. A comma or another mark right after the word is kept. The button names the word that goes away. If
+that word is in the selection more than once, the last one is replaced. Maestro removes your word only once the
+new one is in the note, and **undo does not bring it back**. If it can't tell which strokes are the word, or there
+is no room for a longer one, it changes nothing and says so. If it can't find the word, lasso only that word.
+
+To collect ideas instead, tap one or more words, and then **Add to the note**. Maestro writes them as a list, `light, bright, fight`,
 in its own letters with your pen. The list goes under the selection, a little further down if the next lines
 are written on, or else next to it. It never writes over your writing, and it leaves the list selected, so that
 you can move or delete it. **Undo does not remove it.**
@@ -133,8 +144,7 @@ dictionaries give it for American speech, so some rhymes may not work in your ac
 
 ### Syllables
 
-Lasso a verse, or a few lines, and tap **Syllables**. Maestro reads the handwriting one line at a time and
-shows the number of syllables in each line, with the number for each longer word, as in
+The **Syllables** tab shows the number of syllables in each line, with the number for each longer word, as in
 `I walk alone (2) tonight (2)`. If more than half of the lines have the same count, the others are marked,
 such as **2 syllables fewer than most**, so that you can find the lines that do not scan.
 
@@ -178,7 +188,7 @@ letter, and Maestro compares its last word with the earlier lines of the verse t
 * A perfect rhyme, such as `night` and `light`, gets no mark.
 * **Near rhyme** is for a looser one, such as `time` and `mine`. Songs use these all the time.
 * **Does not rhyme with** marks a line to look at. Tap **Find rhymes** next to it for words that rhyme with the
-  earlier line, and to add some to the note.
+  earlier line. You can replace the last word of the marked line with one of them, or add some to the note.
 * If a word is not in the dictionary, Maestro says that it can't tell.
 
 Common meter and long meter are often written with only the second and fourth lines rhyming. Choose the ballad
@@ -202,7 +212,7 @@ To update, install the new version over the old one.
 
 Maestro has no internet permission. It passes the selected writing to the handwriting recognition of
 the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
-diagrams and for replacing names.
+diagrams and rhymes, and for replacing names and words.
 
 The tuning, the capo, the key you choose and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
@@ -222,4 +232,4 @@ The script says which files to download.
 
 This is an independent project, not made or endorsed by Supernote. MIT license. The packages inside the
 plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page. The licenses of
-the rhyming dictionary are also in `src/notices.ts`, and under **Credits** on the rhymes screen.
+the rhyming dictionary are also in `src/notices.ts`, and under **Credits** in Maestro.
