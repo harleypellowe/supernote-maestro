@@ -117,13 +117,22 @@ The **Rhymes** tab shows rhymes for the last
 word, because lines usually rhyme at their end. Tap another word of the selection to see rhymes for it, or
 **Type a word** if Maestro misread it.
 
-The rhymes come in groups, each sorted by the number of syllables, with common words first. Words with
-4 syllables or more, and long lists, are behind **Show all**:
+In a long selection, only the last 12 different words and the last word of each line are there at first. Tap **Show all
+words** for the others. Words that are not in the dictionary are there, too. Lines that are left out in Syllables are not.
 
-* **Perfect rhymes**, such as `light` for `night`
-* **Rhymes with the end of the word**, such as `away` for `yesterday`
-* **Near rhymes**, with alike consonants, such as `mine` for `time`
-* **The same vowels**, such as `drive` for `night`
+Choose which rhymes to see with the two rows of options. Maestro keeps your choice for the next word, or takes the
+closest one that has rhymes.
+
+**Rhyme:**
+
+* **Perfect**, such as `light` for `night`
+* **Near**, with alike consonants, such as `mine` for `time`
+* **Same vowels**, such as `drive` for `night`
+* **End of word**, such as `away` for `yesterday`. This is only there for words that have such rhymes.
+
+**Syllables:** 1, 2, 3, or 4 and more.
+
+Common words come first. A long list starts with 60 words, and **Show all** has the rest.
 
 Some words are said in more than one way, such as `live`. Maestro then asks how you say it.
 

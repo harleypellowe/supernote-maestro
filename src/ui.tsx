@@ -69,6 +69,44 @@ export function Tabs<T extends string>(props: {
   );
 }
 
+/** A row of options that belong together, with the chosen one in black. */
+export function Toggle<T extends string | number>(props: {
+  title: string;
+  options: {label: string; value: T}[];
+  selected: T;
+  onSelect: (value: T) => void;
+}): React.JSX.Element {
+  return (
+    <View style={styles.toggle}>
+      <Text style={[styles.text, styles.strong, styles.toggleTitle]}>
+        {props.title}
+      </Text>
+      <View accessibilityRole="radiogroup" style={styles.options}>
+        {props.options.map(({label, value}, i) => {
+          const isSelected = value === props.selected;
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="radio"
+              accessibilityLabel={`${props.title}: ${label}`}
+              accessibilityState={{checked: isSelected}}
+              style={[
+                styles.segment,
+                i > 0 && styles.nextSegment,
+                isSelected && styles.picked,
+              ]}
+              onPress={() => props.onSelect(value)}>
+              <Text style={[styles.text, isSelected && styles.picked]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 /** Where the dictionary comes from, for all tools that use it. */
 export function Credits(props: {onBack: () => void}): React.JSX.Element {
   return (
@@ -150,6 +188,24 @@ export const styles = StyleSheet.create({
     borderLeftWidth: CUT,
     borderTopColor: '#ffffff',
   },
+  toggle: {flexDirection: 'row', alignItems: 'center', gap: 16},
+  // As wide as the longest title, so that the rows line up.
+  toggleTitle: {width: 104},
+  options: {
+    flexDirection: 'row',
+    flexShrink: 1,
+    borderWidth: 2,
+    borderColor: '#000000',
+  },
+  segment: {
+    flexShrink: 1,
+    minHeight: 52,
+    minWidth: 72,
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  nextSegment: {borderLeftWidth: 2, borderColor: '#000000'},
   content: {gap: 20},
   title: {fontSize: 28, fontWeight: '700', color: '#000000'},
   text: {fontSize: 20, lineHeight: 30, color: '#000000'},

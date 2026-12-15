@@ -9,13 +9,37 @@ import {
   type WrittenWord,
 } from './lines';
 import {ensurePermission, FILE_WRITE} from './permissions';
-import {findRhymes, wordsIn, type Rhymes} from './rhymes';
-import {afterRedraw, Button, close, Credits, message, styles} from './ui';
+import {
+  findRhymes,
+  wordsIn,
+  type RhymeGroup,
+  type Rhymes,
+  type WordList,
+} from './rhymes';
+import {
+  afterRedraw,
+  Button,
+  close,
+  Credits,
+  message,
+  styles,
+  Toggle,
+} from './ui';
 
-// Until the user asks for all: the words shown for each number of syllables, and the most
-// syllables shown.
-const SHORT_LIST = 24;
-const FEW_SYLLABLES = 3;
+// The kinds of rhymes to choose from, with the title of their group. The last one is only
+// there for words such as "yesterday".
+const KINDS = [
+  {label: 'Perfect', title: 'Perfect rhymes'},
+  {label: 'Near', title: 'Near rhymes'},
+  {label: 'Same vowels', title: 'The same vowels'},
+  {label: 'End of word', title: 'Rhymes with the end of the word'},
+];
+const END_OF_WORD = KINDS[3];
+// The last one is for all longer words, too.
+const SYLLABLES = [1, 2, 3, 4];
+const MOST = 4;
+// The rhymes shown until the user asks for all.
+const SHORT_LIST = 60;
 // The words of the selection that can be tapped, from its end. The last word of each line is
 // always one of them.
 const MAX_WORDS = 12;
@@ -26,6 +50,30 @@ export interface Asked {
   line: number;
 }
 
+/** Which rhymes to show. */
+interface Filter {
+  /** The title of a group. */
+  title: string;
+  syllables: number;
+}
+
+const matches = (list: WordList, syllables: number) =>
+  Math.min(list.syllables, MOST) === syllables;
+
+/** What the user wants to see, or the closest to it that this word has rhymes for. */
+function closest(groups: RhymeGroup[], wanted: Filter): Filter {
+  // The groups start with the best rhymes.
+  const group = groups.find(g => g.title === wanted.title) ?? groups[0];
+  if (!group) {
+    return wanted;
+  }
+  const distance = (n: number) => Math.abs(n - wanted.syllables);
+  const [syllables] = SYLLABLES.filter(n =>
+    group.lists.some(list => matches(list, n)),
+  ).sort((a, b) => distance(a) - distance(b));
+  return {title: group.title, syllables};
+}
+
 type Screen =
   | {name: 'working'; text: string}
   | {name: 'failed'; text: string}
@@ -34,8 +82,9 @@ type Screen =
       rhymes: Rhymes;
       /** The line that should rhyme with this word, if Syllables asked for it. */
       line?: number;
-      /** The titles of the groups that show all their words. */
-      open: string[];
+      filter: Filter;
+      /** True to show all words, not only the first ones. */
+      isLong: boolean;
       seconds: number;
       problem?: string;
     }
@@ -66,6 +115,9 @@ export function RhymesView({
   const [input, setInput] = useState('');
   // The rhymes that the user tapped, to add to the note.
   const [chosen, setChosen] = useState<string[]>([]);
+  // What the user chose last, also for the next words.
+  const wanted = useRef<Filter>({title: KINDS[0].title, syllables: 1});
+  const [hasAllWords, setHasAllWords] = useState(false);
   const last = useRef<Extract<Screen, {name: 'rhymes'}> | null>(null);
   const lastTry = useRef<[string, number, number?]>(['', 0]);
   // Goes up with every new task, so that results of an earlier one are ignored.
@@ -86,7 +138,8 @@ export function RhymesView({
         name: 'rhymes' as const,
         rhymes,
         line,
-        open: [],
+        filter: closest(rhymes.groups, wanted.current),
+        isLong: false,
         seconds: (Date.now() - start) / 1000,
       };
       if (id === task.current) {
@@ -311,24 +364,60 @@ export function RhymesView({
     }
   }
 
+  /** Says which words of the selection are not there to tap, and why. */
+  function wordNotes(hidden: number): string[] {
+    const notes: string[] = [];
+    if (hidden > 0) {
+      notes.push(
+        hasAllWords
+          ? 'These are all the words of your selection, each shown once.'
+          : `To save space, these are only the last ${MAX_WORDS} different words of your selection, and the last word ` +
+              `of each line. ${hidden} more ${
+                hidden === 1 ? 'is' : 'are'
+              } not shown.`,
+      );
+    }
+    if (allLines.some(line => line.leftOut)) {
+      notes.push(
+        'Lines that are left out in Syllables, such as chord names, are not included.',
+      );
+    }
+    if (allLines.length > 1 && allLines.some(line => line.text === null)) {
+      notes.push(
+        'Maestro could not read every line. You can type the missing ones in Syllables.',
+      );
+    }
+    return notes;
+  }
+
   function renderRhymes(current: Extract<Screen, {name: 'rhymes'}>) {
-    const {rhymes, open: opened} = current;
+    const {rhymes, filter, isLong} = current;
     const {word, like, sounds, sound, groups} = rhymes;
     const ends = new Set(lines.map(line => wordsIn(line[line.length - 1])[0]));
     const unique = [...new Set(words)];
-    const choices = unique.filter(
+    const short = unique.filter(
       (item, i) => i >= unique.length - MAX_WORDS || ends.has(item),
     );
-    const toggle = (title: string) => {
-      const next = {
-        ...current,
-        open: opened.includes(title)
-          ? opened.filter(t => t !== title)
-          : [...opened, title],
-      };
+    const choices = hasAllWords ? unique : short;
+    const hidden = unique.length - short.length;
+    const change = (changes: Partial<typeof current>) => {
+      const next = {...current, ...changes};
       last.current = next;
       setScreen(next);
     };
+    const choose = (changes: Partial<Filter>) => {
+      wanted.current = {...filter, ...changes};
+      change({filter: wanted.current, isLong: false});
+    };
+    const group = groups.find(({title}) => title === filter.title);
+    const found = (group?.lists ?? [])
+      .filter(list => matches(list, filter.syllables))
+      .flatMap(list => list.words);
+    const shown = isLong ? found : found.slice(0, SHORT_LIST);
+    const kinds = KINDS.filter(
+      kind =>
+        kind !== END_OF_WORD || groups.some(({title}) => title === kind.title),
+    );
     return (
       <>
         <Text style={styles.chord}>{`Rhymes for “${word}”`}</Text>
@@ -338,6 +427,11 @@ export function RhymesView({
             {`Maestro does not know how “${word}” is said. These rhyme with “${like}”, which ends the same way.`}
           </Text>
         )}
+        {wordNotes(hidden).map(note => (
+          <Text key={note} style={styles.text}>
+            {note}
+          </Text>
+        ))}
         {choices.length > 1 && (
           <View style={styles.keys}>
             {choices.map(choice => (
@@ -348,6 +442,12 @@ export function RhymesView({
                 onPress={() => show(choice)}
               />
             ))}
+            {hidden > 0 && (
+              <Button
+                label={hasAllWords ? 'Show fewer words' : 'Show all words'}
+                onPress={() => setHasAllWords(!hasAllWords)}
+              />
+            )}
           </View>
         )}
         {sounds.length > 0 && (
@@ -371,69 +471,57 @@ export function RhymesView({
           </Text>
         )}
         {groups.length > 0 && (
-          <Text style={styles.text}>
-            Common words come first. Tap one to replace your word with it, or
-            several to add them to the note.
-          </Text>
-        )}
-        {groups.map(group => {
-          const isOpen = opened.includes(group.title);
-          const lists = isOpen
-            ? group.lists
-            : group.lists.filter(list => list.syllables <= FEW_SYLLABLES);
-          const hidden = group.lists.length - lists.length;
-          const isLong =
-            hidden > 0 ||
-            group.lists.some(list => list.words.length > SHORT_LIST);
-          return (
-            <View key={group.title} style={styles.group}>
-              <Text style={styles.chord}>{group.title}</Text>
-              {lists.map(({syllables, words: found}) => {
-                const shown = isOpen ? found : found.slice(0, SHORT_LIST);
-                return (
-                  <Text key={syllables} style={styles.words}>
-                    <Text style={styles.strong}>
-                      {syllables === 1
-                        ? '1 syllable: '
-                        : `${syllables} syllables: `}
-                    </Text>
-                    {shown.map((item, i) => (
-                      <React.Fragment key={item}>
-                        {i > 0 && ', '}
-                        <Text
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            selected: chosen.includes(item),
-                          }}
-                          style={chosen.includes(item) && styles.picked}
-                          onPress={() => toggleWord(item)}>
-                          {item}
-                        </Text>
-                      </React.Fragment>
-                    ))}
-                    {shown.length < found.length ? ', …' : ''}
-                  </Text>
-                );
-              })}
-              {hidden > 0 && (
+          <>
+            <Toggle
+              title="Rhyme"
+              options={kinds.map(({label, title}) => ({label, value: title}))}
+              selected={filter.title}
+              onSelect={title => choose({title})}
+            />
+            <Toggle
+              title="Syllables"
+              options={SYLLABLES.map(n => ({
+                label: n === MOST ? `${n}+` : `${n}`,
+                value: n,
+              }))}
+              selected={filter.syllables}
+              onSelect={syllables => choose({syllables})}
+            />
+            {found.length === 0 ? (
+              <Text style={styles.text}>{nothingFor(group, filter)}</Text>
+            ) : (
+              <>
                 <Text style={styles.text}>
-                  {`More with ${FEW_SYLLABLES + 1} syllables or more.`}
+                  Common words come first. Tap one to replace your word with it,
+                  or several to add them to the note.
                 </Text>
-              )}
-              {isLong && (
-                <View style={styles.row}>
-                  <Button
-                    label={isOpen ? 'Show fewer' : 'Show all'}
-                    name={`${
-                      isOpen ? 'Show fewer' : 'Show all'
-                    } ${group.title.toLowerCase()}`}
-                    onPress={() => toggle(group.title)}
-                  />
-                </View>
-              )}
-            </View>
-          );
-        })}
+                <Text style={styles.words}>
+                  {shown.map((item, i) => (
+                    <React.Fragment key={item}>
+                      {i > 0 && ', '}
+                      <Text
+                        accessibilityRole="button"
+                        accessibilityState={{selected: chosen.includes(item)}}
+                        style={chosen.includes(item) && styles.picked}
+                        onPress={() => toggleWord(item)}>
+                        {item}
+                      </Text>
+                    </React.Fragment>
+                  ))}
+                  {shown.length < found.length ? ', …' : ''}
+                </Text>
+              </>
+            )}
+            {found.length > SHORT_LIST && (
+              <View style={styles.row}>
+                <Button
+                  label={isLong ? 'Show fewer' : `Show all ${found.length}`}
+                  onPress={() => change({isLong: !isLong})}
+                />
+              </View>
+            )}
+          </>
+        )}
         <Text style={styles.text}>
           {`${timing} Looking up the rhymes took ${current.seconds.toFixed(
             1,
@@ -456,6 +544,22 @@ export function RhymesView({
       </>
     );
   }
+}
+
+/** Says that there are no such rhymes, and where there are some. */
+function nothingFor(group: RhymeGroup | undefined, filter: Filter): string {
+  if (!group) {
+    return 'There are no rhymes of this kind for this word. Try another kind.';
+  }
+  const others = SYLLABLES.filter(n =>
+    group.lists.some(list => matches(list, n)),
+  ).map(n => (n === MOST ? `${n}+` : `${n}`));
+  const count = `${filter.syllables}${filter.syllables === MOST ? '+' : ''}`;
+  return (
+    `There are no rhymes of this kind with ${count} ${
+      filter.syllables === 1 ? 'syllable' : 'syllables'
+    }. ` + `There are some with ${others.join(', ')}.`
+  );
 }
 
 function Choice(props: {

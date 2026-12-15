@@ -815,7 +815,7 @@ describe('rhymes', () => {
     await rhymesFor('I walk alone tonight');
     const text = textOf(app.root);
     expect(text).toContain('Rhymes for “tonight”');
-    expect(text).toContain('Perfect rhymes');
+    expect(text).toContain('Perfect');
     expect(text).toContain('light');
   });
 
@@ -836,19 +836,6 @@ describe('rhymes', () => {
     const text = textOf(app.root);
     expect(text).toContain('Rhymes for “fire”');
     expect(text).toContain('How do you say “fire”?');
-  });
-
-  test('shows all words of a group on request', async () => {
-    await rhymesFor('night');
-    const before = textOf(app.root);
-    await press('Show all');
-    const after = textOf(app.root);
-    expect(after.length).toBeGreaterThan(before.length);
-    // The perfect rhymes are all there, but the other groups are still short.
-    expect(after.split('Near rhymes')[0]).not.toContain('…');
-    expect(after.split('Near rhymes')[1]).toContain('…');
-    await press('Show fewer');
-    expect(textOf(app.root)).toBe(before);
   });
 
   // All text in order, also text inside text, as in the lists of rhymes.
@@ -970,14 +957,87 @@ describe('rhymes', () => {
     expect(mockClose).not.toHaveBeenCalled();
   });
 
-  test('keeps long words for later', async () => {
+  const option = (name: string) =>
+    app.root
+      .findAllByType(Pressable)
+      .find(button => button.props.accessibilityLabel === name);
+  const choose = (name: string) =>
+    act(async () => option(name)!.props.onPress());
+  const isChosen = (name: string) =>
+    option(name)!.props.accessibilityState.checked;
+  // The rhymes on the screen.
+  const listed = () =>
+    app.root
+      .findAll(node => node.type === Text && node.props.onPress)
+      .map(node => node.props.children);
+
+  test('shows only the kind and the number of syllables that are chosen', async () => {
     await rhymesFor('night');
-    const text = screenText();
-    expect(text).toContain('3 syllables');
-    expect(text).not.toContain('4 syllables:');
-    expect(text).toContain('More with 4 syllables or more.');
+    expect(isChosen('Rhyme: Perfect')).toBe(true);
+    expect(isChosen('Syllables: 1')).toBe(true);
+    expect(listed()).toContain('light');
+    expect(listed()).not.toContain('tonight');
+    await choose('Syllables: 2');
+    expect(listed()).toContain('tonight');
+    expect(listed()).not.toContain('light');
+    await choose('Syllables: 1');
+    await choose('Rhyme: Same vowels');
+    expect(isChosen('Rhyme: Perfect')).toBe(false);
+    expect(listed()).not.toContain('light');
     await press('Show all');
-    expect(screenText()).toContain('4 syllables:');
+    expect(listed()).toContain('drive');
+    // Only for a word that is stressed before its end.
+    expect(option('Rhyme: End of word')).toBeUndefined();
+  });
+
+  test('keeps the choice for the next word, or takes the closest', async () => {
+    await rhymesFor('yesterday night');
+    await choose('Syllables: 2');
+    await press('yesterday');
+    await act(wait);
+    // It has no perfect rhymes.
+    expect(isChosen('Rhyme: End of word')).toBe(true);
+    expect(isChosen('Syllables: 2')).toBe(true);
+    expect(listed()).toContain('away');
+    await press('night');
+    await act(wait);
+    expect(isChosen('Rhyme: Perfect')).toBe(true);
+    expect(listed()).toContain('tonight');
+  });
+
+  test('keeps chosen rhymes when the list changes', async () => {
+    await rhymesFor('night');
+    await tapWord('light');
+    await choose('Syllables: 2');
+    await tapWord('tonight');
+    expect(screenText()).toContain('Chosen: light, tonight');
+  });
+
+  test('says where there are rhymes if a choice has none', async () => {
+    await rhymesFor('mother');
+    expect(isChosen('Syllables: 2')).toBe(true);
+    await choose('Syllables: 1');
+    expect(screenText()).toContain(
+      'no rhymes of this kind with 1 syllable. There are some with 2',
+    );
+  });
+
+  test('says why words are missing, and shows them on request', async () => {
+    await rhymesFor(
+      'zero one two three four five six seven eight nine ten eleven twelve thirteen',
+    );
+    expect(screenText()).toContain('only the last 12 different words');
+    expect(screenText()).toContain('2 more are not shown.');
+    expect(buttons()).not.toContain('zero');
+    await press('Show all words');
+    expect(buttons()).toContain('zero');
+    expect(screenText()).toContain('all the words of your selection');
+  });
+
+  test('does not explain anything if all words are there', async () => {
+    await rhymesFor('all night');
+    expect(screenText()).not.toContain('To save space');
+    expect(screenText()).not.toContain('left out');
   });
 
   test('shows the credits', async () => {
