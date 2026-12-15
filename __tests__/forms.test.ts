@@ -5,6 +5,7 @@ import {
   ownForms,
   patternText,
   readPattern,
+  rhymesOf,
   targetsFor,
   valueOf,
 } from '../src/forms';
@@ -171,4 +172,68 @@ test.each(VERSES)('known verse fits: %s', (id, lines) => {
     console.log(result.join('\n'));
   }
   expect(result.filter(r => !r.startsWith('0 '))).toEqual([]);
+});
+
+describe('rhyme schemes', () => {
+  // As in "A", or "B none night" for a line compared with an earlier one.
+  const scheme = (id: string, words: (string | null)[], start = 0) =>
+    rhymesOf(
+      form(id),
+      words.map(word => ({
+        lastWord: word === '-' ? null : word,
+        leftOut: word === null,
+      })),
+      start,
+    ).map(
+      r =>
+        r &&
+        [r.letter, ...(r.match ? [r.match.kind, r.match.word] : [])].join(' '),
+    );
+
+  test('compares lines with the same letter', () => {
+    expect(scheme('common', ['sound', 'me', 'found', 'day'])).toEqual([
+      'A',
+      'B',
+      'A perfect sound',
+      'B none me',
+    ]);
+    expect(scheme('haiku', ['a', 'b'])).toEqual([null, null]);
+  });
+
+  test('starts again with each verse, and skips lines left out', () => {
+    expect(
+      scheme('common', ['sound', null, 'me', 'found', 'see', 'night', 'day']),
+    ).toEqual(['A', null, 'B', 'A perfect sound', 'B perfect me', 'A', 'B']);
+  });
+
+  test('starts in the middle of a form', () => {
+    expect(scheme('sonnet', ['day', 'sea', 'night'], 2)).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+  });
+
+  test('takes the best rhyme of the earlier lines', () => {
+    expect(
+      scheme('limerick', ['beard', 'cat', 'hen', 'wren', 'feared']),
+    ).toEqual(['A', 'A none beard', 'B', 'B perfect hen', 'A perfect beard']);
+  });
+
+  test('does not call an unknown or unread word wrong', () => {
+    expect(scheme('common', ['flurbight', '-', 'night', 'day'])).toEqual([
+      'A',
+      'B',
+      'A  flurbight',
+      'B',
+    ]);
+  });
+
+  test('accepts the rhymes of known verse', () => {
+    const ends = VERSES.filter(([id]) => ['long', 'limerick'].includes(id));
+    for (const [id, lines] of ends) {
+      const words = lines.map(line => line.split(' ').pop()!);
+      expect(scheme(id, words).filter(r => r!.includes('none'))).toEqual([]);
+    }
+  });
 });

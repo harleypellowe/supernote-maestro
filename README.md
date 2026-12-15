@@ -171,7 +171,18 @@ the note.
 * **Make your own** saves a pattern such as `8-6-8-6` for all your notes. Type `7:9` for a line of 7 to 9 syllables.
 * For forms with a rhythm, each line also shows its stress, as in `da DUM da DUM`, with `?` for words that are not
   in the dictionary. This is only a guide: many short words can be strong or weak, depending on how you sing them.
-* Maestro shows the rhymes of a form, such as ABAB, but does not check them yet.
+
+Some forms also have a rhyme scheme, such as ABAB: lines with the same letter should rhyme. Each line shows its
+letter, and Maestro compares its last word with the earlier lines of the verse that have the same letter:
+
+* A perfect rhyme, such as `night` and `light`, gets no mark.
+* **Near rhyme** is for a looser one, such as `time` and `mine`. Songs use these all the time.
+* **Does not rhyme with** marks a line to look at. Tap **Find rhymes** next to it for words that rhyme with the
+  earlier line, and to add some to the note.
+* If a word is not in the dictionary, Maestro says that it can't tell.
+
+Common meter and long meter are often written with only the second and fourth lines rhyming. Choose the ballad
+stanza, or make your own form with `ABCB`, if yours are.
 
 ### Undo
 

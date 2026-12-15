@@ -93,6 +93,7 @@ export const styles = StyleSheet.create({
     borderColor: '#000000',
   },
   count: {minWidth: 72},
+  letter: {minWidth: 28},
   lineText: {flex: 1, gap: 4},
   // The part of a line that is tapped to correct it, next to its button.
   lineMain: {flex: 1, flexDirection: 'row', gap: 16, minHeight: 48},

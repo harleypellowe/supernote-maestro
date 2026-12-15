@@ -8,13 +8,16 @@ import {
   makeForm,
   ownForms,
   patternText,
+  rhymesOf,
   targetsFor,
   valueOf,
   type Form,
+  type LineRhyme,
 } from './forms';
 import {readLines} from './lasso';
 import {CREDITS} from './notices';
 import {isLoaded, loadDictionary} from './rhymes';
+import {RhymesView, type GivenWord} from './RhymesView';
 import {ALL_NOTES, readSettings, saveSetting} from './settings';
 import {
   countLine,
@@ -45,6 +48,7 @@ type Screen =
   | {name: 'make'; problem?: string}
   | {name: 'delete'; form: Form}
   | {name: 'start'}
+  | {name: 'rhymes'; given: GivenWord}
   | {name: 'credits'};
 
 const lineOf = (text: string | null): Line => ({
@@ -69,7 +73,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
   // The line of the form that the first line of the selection is compared with, from 0.
   const [start, setStart] = useState(0);
   const [typed, setTyped] = useState(NOTHING_TYPED);
-  const notePath = useRef('');
+  const selection = useRef<GivenWord['selection'] | null>(null);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
   const seconds = useRef(0);
@@ -101,7 +105,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
       try {
         await saving.current;
         made = ownForms(await readSettings(ALL_NOTES));
-        const formId = formIdOf(await readSettings(read.notePath));
+        const formId = formIdOf(await readSettings(read.target.notePath));
         chosen =
           [...formGroups().flatMap(group => group.forms), ...made].find(
             f => f.id === formId,
@@ -112,7 +116,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
       }
       if (id === task.current) {
         seconds.current = took;
-        notePath.current = read.notePath;
+        selection.current = read;
         setOwn(made);
         setForm(chosen);
         setStart(0);
@@ -161,7 +165,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
 
   const choose = async (next: Form | null) => {
     const id = ++task.current;
-    const path = notePath.current;
+    const path = selection.current!.target.notePath;
     setForm(next);
     setStart(0);
     back();
@@ -213,7 +217,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
 
   const remove = async (old: Form) => {
     const id = ++task.current;
-    const path = notePath.current;
+    const path = selection.current!.target.notePath;
     setScreen({name: 'working', text: 'Deleting the form…'});
     try {
       await inTurn(async () => {
@@ -242,6 +246,9 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
     }
   };
 
+  if (screen.name === 'rhymes') {
+    return <RhymesView run={0} given={screen.given} onBack={back} />;
+  }
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Maestro</Text>
@@ -446,7 +453,7 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
         )}
         {field(
           'rhyme',
-          'Rhymes, such as ABAB, if you like. Maestro shows them, but does not check them yet.',
+          'Rhymes, such as ABAB, if you like. Lines with the same letter should rhyme.',
         )}
         <View style={styles.buttons}>
           <Button label="Save" onPress={make} />
@@ -464,6 +471,16 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
       ? targetsFor(
           form,
           lines.map(line => line.leftOut),
+          start,
+        )
+      : [];
+    const rhymes = form
+      ? rhymesOf(
+          form,
+          lines.map(({count, leftOut}) => ({
+            lastWord: count?.words[count.words.length - 1]?.word ?? null,
+            leftOut,
+          })),
           start,
         )
       : [];
@@ -511,6 +528,11 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
               accessibilityLabel={`Correct line ${i + 1}`}
               style={styles.lineMain}
               onPress={() => edit(i)}>
+              {rhymes[i] && (
+                <Text style={[styles.chord, styles.letter]}>
+                  {rhymes[i]!.letter}
+                </Text>
+              )}
               <Text style={[styles.chord, styles.count]}>
                 {line.leftOut ? '–' : line.count ? countText(line.count) : '?'}
               </Text>
@@ -524,15 +546,35 @@ export function SyllablesView({run}: {run: number}): React.JSX.Element {
                     : form &&
                       targets[i] &&
                       offTarget(line.count, targets[i]!, form))}
+                {rhymes[i] && rhymeNote(rhymes[i]!)}
               </View>
             </Pressable>
-            <Button
-              label={line.leftOut ? 'Put back' : 'Leave out'}
-              name={`${line.leftOut ? 'Put back' : 'Leave out'} line ${i + 1}`}
-              onPress={() =>
-                change(i, old => ({...old, leftOut: !old.leftOut}))
-              }
-            />
+            <View style={styles.group}>
+              <Button
+                label={line.leftOut ? 'Put back' : 'Leave out'}
+                name={`${line.leftOut ? 'Put back' : 'Leave out'} line ${
+                  i + 1
+                }`}
+                onPress={() =>
+                  change(i, old => ({...old, leftOut: !old.leftOut}))
+                }
+              />
+              {rhymes[i]?.match?.kind === 'none' && (
+                <Button
+                  label="Find rhymes"
+                  name={`Find rhymes for line ${i + 1}`}
+                  onPress={() =>
+                    setScreen({
+                      name: 'rhymes',
+                      given: {
+                        word: rhymes[i]!.match!.word,
+                        selection: selection.current!,
+                      },
+                    })
+                  }
+                />
+              )}
+            </View>
           </View>
         ))}
         <Text style={styles.text}>
@@ -624,5 +666,27 @@ function offTarget(count: LineCount, target: Target, form: Form) {
         </Text>
       )}
     </>
+  );
+}
+
+/** Says nothing for a perfect rhyme, or for the first line with its letter. */
+function rhymeNote({match}: LineRhyme) {
+  if (!match || match.kind === 'perfect') {
+    return null;
+  }
+  const {kind, word} = match;
+  const isOff = kind === 'none';
+  return (
+    <Text style={[styles.text, isOff && styles.strong]}>
+      {isOff
+        ? `does not rhyme with “${word}”`
+        : kind === 'near'
+        ? `near rhyme with “${word}”`
+        : kind === 'same'
+        ? `same word as before: “${word}”`
+        : kind === 'sound'
+        ? `sounds the same as “${word}”`
+        : `Maestro can’t tell if this rhymes with “${word}”`}
+    </Text>
   );
 }

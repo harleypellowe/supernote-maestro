@@ -1,4 +1,5 @@
 import {parseChord} from './chord';
+import {compareRhyme, type RhymeKind} from './rhymes';
 import type {Target} from './syllables';
 
 /** A pattern for the lines of a verse, such as a limerick. */
@@ -281,6 +282,66 @@ export function targetsFor(
   return leftOut.map(out =>
     out ? null : form.lines[at++ % form.lines.length],
   );
+}
+
+export interface LineRhyme {
+  /** As in the rhyme scheme. */
+  letter: string;
+  /** How it rhymes with an earlier line that has the same letter, if there is one. */
+  match: {
+    /** Null if one of the words is not in the dictionary. */
+    kind: RhymeKind | null;
+    /** The last word of the earlier line. */
+    word: string;
+  } | null;
+}
+
+// From the best. A word that is not known may rhyme, so that is better than one that does not.
+const BEST: (RhymeKind | null)[] = [
+  'perfect',
+  'near',
+  'same',
+  'sound',
+  null,
+  'none',
+];
+
+/**
+ * How the ends of the lines rhyme, with null for lines that are left out, or for all if the form
+ * has no rhymes. Each line is compared with the earlier ones in the same verse, and the best rhyme
+ * counts. The last word is null for a line that could not be read, which keeps its place.
+ */
+export function rhymesOf(
+  form: Form,
+  lines: {lastWord: string | null; leftOut: boolean}[],
+  start: number,
+): (LineRhyme | null)[] {
+  const {rhyme} = form;
+  if (!rhyme) {
+    return lines.map(() => null);
+  }
+  let at = start;
+  // The last words of the verse so far, by letter.
+  let ends = new Map<string, string[]>();
+  return lines.map(({lastWord, leftOut}) => {
+    if (leftOut) {
+      return null;
+    }
+    const place = at++ % rhyme.length;
+    if (place === 0) {
+      ends = new Map();
+    }
+    const letter = rhyme[place];
+    const earlier = ends.get(letter) ?? [];
+    if (lastWord === null) {
+      return {letter, match: null};
+    }
+    ends.set(letter, [...earlier, lastWord]);
+    const [match = null] = earlier
+      .map(word => ({word, kind: compareRhyme(lastWord, word)}))
+      .sort((a, b) => BEST.indexOf(a.kind) - BEST.indexOf(b.kind));
+    return {letter, match};
+  });
 }
 
 /** True for a line of chord names, as written above lyrics. */

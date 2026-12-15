@@ -67,7 +67,8 @@ jest.mock('../src/lasso', () => ({
     })),
   }),
   readLines: async () => ({
-    notePath: mockPath,
+    target: {notePath: mockPath},
+    strokes: ['strokes of the lines'],
     lines: mockLines.map(text => ({text, box: {}})),
   }),
   readText: async () => ({
@@ -1042,6 +1043,48 @@ describe('syllables', () => {
     expect(textOf(app.root)).toContain('Your selection is line 3 of 5.');
     await press('Form');
     await press('No form');
+  });
+
+  test('checks the rhymes, and finds one to add to the note', async () => {
+    await countFor(
+      'I walk alone at night',
+      'the river runs to me',
+      'I have so far to go today',
+      'and you are all I see',
+    );
+    await press('Form');
+    await pressNamed('Common meter');
+    expect(textOf(lineButton(1))).toMatch(/^A 6/);
+    expect(textOf(lineButton(1))).not.toContain('rhyme');
+    expect(textOf(lineButton(3))).toContain('does not rhyme with “night”');
+    expect(textOf(lineButton(4))).toMatch(/^B 6/);
+    expect(textOf(lineButton(4))).not.toContain('rhyme');
+
+    await pressNamed('Find rhymes for line 3');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Rhymes for “night”');
+    await press('Back to the lines');
+    expect(textOf(app.root)).toContain('Form: Common meter');
+
+    await pressNamed('Find rhymes for line 3');
+    await act(wait);
+    await act(async () =>
+      app.root
+        .findAll(
+          node =>
+            node.type === Text &&
+            node.props.onPress &&
+            node.props.children === 'light',
+        )[0]
+        .props.onPress(),
+    );
+    await press('Add to the note');
+    expect(jest.mocked(writeWords)).toHaveBeenLastCalledWith(
+      ['light'],
+      ['strokes of the lines'],
+      {notePath: '/Note/Song.note'},
+    );
+    mockFolders.clear();
   });
 
   test('makes a form for all notes, and deletes it', async () => {

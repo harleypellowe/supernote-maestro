@@ -1,4 +1,4 @@
-import {findRhymes, syllablesIn, wordsIn} from '../src/rhymes';
+import {compareRhyme, findRhymes, syllablesIn, wordsIn} from '../src/rhymes';
 
 const group = (word: string, title: string, sound = 0) =>
   findRhymes(word, sound).groups.find(g => g.title === title);
@@ -79,4 +79,46 @@ test('counts syllables', () => {
   expect(syllablesIn('yesterday')).toBe(3);
   expect(syllablesIn('night')).toBe(1);
   expect(syllablesIn('flurbight')).toBeNull();
+});
+
+test.each([
+  ['sound', 'found', 'perfect'],
+  ['me', 'see', 'perfect'],
+  ['yesterday', 'away', 'perfect'],
+  ['Time,', 'I’m', 'perfect'],
+  ["runnin'", "gunnin'", 'perfect'],
+  // Said in two ways, and one rhymes.
+  ['live', 'give', 'perfect'],
+  ['live', 'drive', 'perfect'],
+  ['time', 'mine', 'near'],
+  ['melody', 'me', 'near'],
+  ['night', 'Night', 'same'],
+  ['right', 'write', 'sound'],
+  ['night', 'drive', 'none'],
+  ['night', 'day', 'none'],
+  ['happy', 'me', 'none'],
+  ['city', 'happy', 'none'],
+  ['night', 'flurbight', null],
+])('compares %s and %s: %s', (a, b, kind) => {
+  expect(compareRhyme(a, b)).toBe(kind);
+  expect(compareRhyme(b, a)).toBe(kind);
+});
+
+test('finds rhymes for short forms', () => {
+  expect(findRhymes("I'm").like).toBeNull();
+  expect(wordsOf("I'm", 'Perfect rhymes')).toContain('time');
+});
+
+test('finds no closer rhyme than the list of rhymes shows', () => {
+  for (const word of ['night', 'river', 'alone', 'fire']) {
+    for (const item of wordsOf(word, 'Perfect rhymes').slice(0, 50)) {
+      expect([item, compareRhyme(word, item)]).toEqual([item, 'perfect']);
+    }
+    for (const item of wordsOf(word, 'Near rhymes').slice(0, 50)) {
+      expect(['near', 'perfect']).toContain(compareRhyme(word, item));
+    }
+    for (const item of wordsOf(word, 'The same vowels').slice(0, 50)) {
+      expect([item, compareRhyme(word, item)]).toEqual([item, 'none']);
+    }
+  }
 });

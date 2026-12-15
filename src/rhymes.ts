@@ -106,10 +106,7 @@ export function loadDictionary(): Dictionary {
 export function findRhymes(asked: string, sound = 0): Rhymes {
   const {byWord, byEnd, byVowels} = loadDictionary();
   const word = cleanWord(asked);
-  const found =
-    byWord.get(word) ??
-    (word.endsWith("'s") ? byWord.get(word.slice(0, -2) + 's') : undefined) ??
-    endingLike(word, byWord);
+  const found = lookUp(word) ?? endingLike(word, byWord);
   if (!found) {
     return {word, like: null, sounds: [], sound: 0, groups: []};
   }
@@ -215,6 +212,102 @@ export function findRhymes(asked: string, sound = 0): Rhymes {
   };
 }
 
+/** A word from the dictionary, or one that is said like a word in it. */
+function lookUp(word: string): Entry | null {
+  const {byWord} = loadDictionary();
+  const entry = byWord.get(word);
+  if (entry) {
+    return entry;
+  }
+  if (word === "i'm") {
+    return {word, level: LEVELS[0], pronunciations: [['AY1', 'M']]};
+  }
+  if (word.endsWith("in'")) {
+    // As in "runnin'", for "running".
+    const full = byWord.get(word.slice(0, -1) + 'g');
+    return (
+      (full && {
+        ...full,
+        word,
+        pronunciations: full.pronunciations.map(sounds =>
+          sounds.map((s, i) =>
+            i === sounds.length - 1 && s === 'NG' ? 'N' : s,
+          ),
+        ),
+      }) ??
+      null
+    );
+  }
+  return (word.endsWith("'s") && byWord.get(word.slice(0, -2) + 's')) || null;
+}
+
+/**
+ * How two words rhyme: "same" for one word twice, "sound" for words that sound the same, such as
+ * "right" and "write", or "none". Null if one of them is not in the dictionary.
+ */
+export type RhymeKind = 'perfect' | 'near' | 'same' | 'sound' | 'none';
+
+/** How closely two words rhyme, for the ways to say them that rhyme best. */
+export function compareRhyme(a: string, b: string): RhymeKind | null {
+  const [left, right] = [cleanWord(a), cleanWord(b)];
+  if (left !== '' && left === right) {
+    return 'same';
+  }
+  const [first, second] = [lookUp(left), lookUp(right)];
+  if (!first || !second) {
+    return null;
+  }
+  let best: RhymeKind = 'none';
+  for (const one of first.pronunciations) {
+    for (const other of second.pronunciations) {
+      if (one.map(plain).join(' ') === other.map(plain).join(' ')) {
+        return 'sound';
+      }
+      const closeness = Math.min(
+        ...stressedVowels(one).flatMap(i =>
+          stressedVowels(other).map(j =>
+            endCloseness(one.slice(i), other.slice(j)),
+          ),
+        ),
+      );
+      if (closeness === 0) {
+        best = 'perfect';
+      } else if (
+        best === 'none' &&
+        (closeness < ASSONANCE || endsLike(one, other) || endsLike(other, one))
+      ) {
+        best = 'near';
+      }
+    }
+  }
+  return best;
+}
+
+/** As closenessOf, but ASSONANCE also for ends with other vowels. */
+function endCloseness(a: Sound[], b: Sound[]): number {
+  const [left, right] = [a.map(plain), b.map(plain)];
+  const vowels = (sounds: Sound[]) => sounds.filter(isVowel).join(' ');
+  return vowels(left) === vowels(right) ? closenessOf(left, right) : ASSONANCE;
+}
+
+/**
+ * True for "melody" and "me": the first word ends in two weak syllables, and a singer makes the
+ * last one strong, so that it rhymes with the strong end of the second.
+ */
+function endsLike(long: Sound[], short: Sound[]): boolean {
+  const lastVowel = (sounds: Sound[]) =>
+    sounds.reduce((last, sound, i) => (isVowel(sound) ? i : last), 0);
+  const vowels = long.filter(isVowel);
+  const end = (sounds: Sound[]) =>
+    sounds.slice(lastVowel(sounds)).map(plain).join(' ');
+  return (
+    vowels.length > 2 &&
+    vowels.slice(-2).every(vowel => vowel.endsWith('0')) &&
+    /[12]$/.test(short[lastVowel(short)]) &&
+    end(long) === end(short)
+  );
+}
+
 /** The words in handwriting as it was read, as they were written, without punctuation. */
 export const splitWords = (text: string): string[] =>
   text.match(/[A-Za-z]+(?:['’][A-Za-z]+)*['’]?/g) ?? [];
@@ -234,7 +327,7 @@ export function syllablesIn(asked: string): number | null {
  * "alone". Null if the word is not in the dictionary.
  */
 export function stressesOf(asked: string): string[] | null {
-  const entry = loadDictionary().byWord.get(cleanWord(asked));
+  const entry = lookUp(cleanWord(asked));
   return (
     (entry && [
       ...new Set(

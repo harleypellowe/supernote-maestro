@@ -55,16 +55,12 @@ export function countWord(word: string): WordCount {
       stresses: [...new Set(ways)],
     };
   };
-  // Also without the "g", as in "runnin'".
-  const stresses =
-    EXTRA_WORDS.get(lower) ??
-    stressesOf(lower) ??
-    (lower.endsWith("in'") ? stressesOf(lower.slice(0, -1) + 'g') : null);
+  const stresses = EXTRA_WORDS.get(lower) ?? stressesOf(lower);
   if (stresses) {
     return known(stresses);
   }
   // A word that ends in "'s", "'ll" and the like that the dictionary does not have.
-  const short = /^(.+?)('s|s'|'m|'ll|'d|'re|'ve)$/.exec(lower);
+  const short = /^(.+?)('s|s'|'ll|'d|'re|'ve)$/.exec(lower);
   if (short) {
     const [, base, ending] = short;
     const baseStresses =

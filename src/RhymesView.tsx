@@ -28,8 +28,25 @@ type Screen =
   | {name: 'type'; problem?: string}
   | {name: 'credits'};
 
-/** Rhymes for a lassoed word. Starts again whenever `run` changes. */
-export function RhymesView({run}: {run: number}): React.JSX.Element {
+/** A word that was read already, and the selection that it is from. */
+export interface GivenWord {
+  word: string;
+  selection: Pick<Read, 'strokes' | 'target'>;
+}
+
+/**
+ * Rhymes for a lassoed word, or for the given one. Starts again whenever `run` or `given` changes.
+ */
+export function RhymesView({
+  run,
+  given,
+  onBack,
+}: {
+  run: number;
+  given?: GivenWord;
+  /** Goes back to the screen that gave the word. */
+  onBack?: () => void;
+}): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'working',
     text: 'Reading the words…',
@@ -39,7 +56,7 @@ export function RhymesView({run}: {run: number}): React.JSX.Element {
   const [input, setInput] = useState('');
   // The rhymes that the user tapped, to add to the note.
   const [chosen, setChosen] = useState<string[]>([]);
-  const selection = useRef<Read | null>(null);
+  const selection = useRef<GivenWord['selection'] | null>(null);
   const last = useRef<Extract<Screen, {name: 'rhymes'}> | null>(null);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
@@ -74,6 +91,13 @@ export function RhymesView({run}: {run: number}): React.JSX.Element {
   }, []);
 
   const open = useCallback(async () => {
+    if (given) {
+      selection.current = given.selection;
+      setWords([given.word]);
+      setChosen([]);
+      await show(given.word);
+      return;
+    }
     const id = ++task.current;
     setScreen({name: 'working', text: 'Reading the words…'});
     await afterRedraw();
@@ -106,7 +130,7 @@ export function RhymesView({run}: {run: number}): React.JSX.Element {
     }
     // Lines rhyme at their end, so the last word is the likeliest.
     await show(read[read.length - 1]);
-  }, [show]);
+  }, [show, given]);
 
   // The view may stay mounted between uses, so start again on each press.
   useEffect(() => {
@@ -382,6 +406,7 @@ export function RhymesView({run}: {run: number}): React.JSX.Element {
             label="Credits"
             onPress={() => setScreen({name: 'credits'})}
           />
+          {onBack && <Button label="Back to the lines" onPress={onBack} />}
           <Button label="Close" onPress={close} />
         </View>
       </>
