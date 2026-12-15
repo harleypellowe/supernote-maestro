@@ -1,12 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {capoOption, suggestCapos, type CapoOption} from './src/capo';
 import {parseChord, type Chord} from './src/chord';
@@ -45,6 +38,7 @@ import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
+import {RhymesView} from './src/RhymesView';
 import {
   isSameTuning,
   isValidTuning,
@@ -53,6 +47,50 @@ import {
   tuningName,
   type Tuning,
 } from './src/tuning';
+import {afterRedraw, Button, close, message, styles} from './src/ui';
+
+/** The lasso button for rhymes. The one for chords is 300. */
+export const RHYMES_BUTTON = 301;
+// If the host sends no button press, Maestro shows chords, as it did before there were two.
+const PRESS_WAIT_MS = 1000;
+
+type Tool = 'chords' | 'rhymes';
+
+function App(): React.JSX.Element {
+  const [press, setPress] = useState<{tool: Tool; count: number} | null>(null);
+  useEffect(() => {
+    let count = 0;
+    // The SDK passes on a press that came before the listener, so this also gets the first.
+    const subscription = PluginManager.registerButtonListener({
+      onButtonPress: event =>
+        setPress({
+          tool: event?.id === RHYMES_BUTTON ? 'rhymes' : 'chords',
+          count: ++count,
+        }),
+    });
+    const timer = setTimeout(
+      () => setPress(last => last ?? {tool: 'chords', count: ++count}),
+      PRESS_WAIT_MS,
+    );
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
+
+  if (!press) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Maestro</Text>
+      </View>
+    );
+  }
+  return press.tool === 'rhymes' ? (
+    <RhymesView run={press.count} />
+  ) : (
+    <Chords run={press.count} />
+  );
+}
 
 /** A chord name in the selection, and what to do with it. */
 interface Card {
@@ -103,7 +141,6 @@ type Screen =
     }
   | {name: 'correct'; index: number; problem?: string};
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const withChord = (chord: Chord | null, steps: number, settings: Settings) => {
   const [transposed] = transposeChords([chord], steps);
   return {
@@ -113,7 +150,8 @@ const withChord = (chord: Chord | null, steps: number, settings: Settings) => {
   };
 };
 
-function App(): React.JSX.Element {
+/** Chord diagrams and other help with chords. Starts again whenever `run` changes. */
+function Chords({run}: {run: number}): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'working',
     text: 'Reading the chord names…',
@@ -162,14 +200,10 @@ function App(): React.JSX.Element {
     }
   }, []);
 
+  // The view may stay mounted between uses, so start again on each press.
   useEffect(() => {
-    // The view may stay mounted between uses, so also start again on each press.
-    const subscription = PluginManager.registerButtonListener({
-      onButtonPress: open,
-    });
     open();
-    return () => subscription.remove();
-  }, [open]);
+  }, [open, run]);
 
   // The chord of each card, as it will be in the note.
   const chords = transposeChords(
@@ -1221,89 +1255,5 @@ const distance = (steps: number) => {
         steps > 0 ? 'up' : 'down'
       }`;
 };
-
-const close = () => PluginManager.closePluginView();
-
-const afterRedraw = () =>
-  new Promise<void>(resolve => setTimeout(resolve, 100));
-
-function Button(props: {
-  label: string;
-  /** For screen readers, if the label is not clear enough. */
-  name?: string;
-  narrow?: boolean;
-  onPress: () => void;
-}): React.JSX.Element {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.name}
-      style={[styles.button, props.narrow && styles.narrow]}
-      onPress={props.onPress}>
-      <Text style={styles.text}>{props.label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: '#ffffff', padding: 40, gap: 24},
-  scroll: {flex: 1},
-  content: {gap: 20},
-  title: {fontSize: 28, fontWeight: '700', color: '#000000'},
-  text: {fontSize: 20, lineHeight: 30, color: '#000000'},
-  input: {
-    borderWidth: 2,
-    borderColor: '#000000',
-    fontSize: 20,
-    paddingHorizontal: 16,
-    minHeight: 56,
-    color: '#000000',
-  },
-  cards: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
-  card: {
-    minWidth: 160,
-    maxWidth: 240,
-    padding: 12,
-    gap: 8,
-    borderWidth: 2,
-    borderColor: '#000000',
-  },
-  // The same size as a card, with the extra border taken from the padding.
-  selected: {borderWidth: 6, padding: 8},
-  narrow: {minWidth: 72},
-  group: {gap: 8},
-  keys: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8},
-  mode: {width: 72},
-  string: {alignItems: 'center', gap: 8},
-  row: {flexDirection: 'row', alignItems: 'center', gap: 24},
-  // As wide as the longest text, so that the buttons stay where they are.
-  distance: {minWidth: 240, textAlign: 'center'},
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    minHeight: 56,
-    gap: 16,
-  },
-  box: {
-    width: 32,
-    height: 32,
-    padding: 5,
-    borderWidth: 2,
-    borderColor: '#000000',
-  },
-  tick: {flex: 1, backgroundColor: '#000000'},
-  chord: {fontSize: 24, fontWeight: '700', color: '#000000'},
-  buttons: {flexDirection: 'row', flexWrap: 'wrap', gap: 24, marginTop: 16},
-  button: {
-    minHeight: 48,
-    minWidth: 120,
-    paddingHorizontal: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#000000',
-  },
-});
 
 export default App;

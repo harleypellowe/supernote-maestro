@@ -1,7 +1,7 @@
 import {PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
 import {parseChord} from '../src/chord';
-import {writeChords, type NewChord} from '../src/insert';
-import {readSelection} from '../src/lasso';
+import {writeChords, writeWords, type NewChord} from '../src/insert';
+import {readSelection, readText} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
 import {STANDARD} from '../src/tuning';
 import {write} from './writing';
@@ -396,5 +396,58 @@ describe('replacing names', () => {
     await expect(writeChords(renamed(words, ['D']), target)).rejects.toThrow(
       'may not have been removed correctly',
     );
+  });
+});
+
+describe('rhymes', () => {
+  test('reads the whole selection at once', async () => {
+    writeNote(['Cof', 200, 500], ['fio', 600, 500]);
+    mockNote.texts = ['all night'];
+    const {text, target, strokes} = await readText();
+    expect(text).toBe('all night');
+    expect(strokes).toHaveLength(mockNote.elements.length);
+    expect(target).toMatchObject({page: 2, layer: 1, notePath: '/n.note'});
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('writes the chosen words under the selection, and selects only them', async () => {
+    writeNote(['Cof', 200, 500]);
+    const before = mockNote.elements;
+    mockNote.texts = ['night'];
+    const {target, strokes} = await readText();
+    await writeWords(['light', 'fight'], strokes, target);
+    const added = mockNote.elements.filter(e => !before.includes(e));
+    expect(added.length).toBeGreaterThan(5);
+    expect(mockNote.selected).toEqual(added);
+    // In the pen of the writing, which was not a marker.
+    expect(added[0]).toMatchObject({
+      pageNum: 2,
+      layerNum: 1,
+      thickness: 400,
+      stroke: {penType: 16, penColor: 0x9d},
+    });
+    const lowest = Math.max(...strokes.flat().map(p => p.y));
+    for (const {data} of added) {
+      expect(data.every((p: Point) => p.y > lowest)).toBe(true);
+    }
+  });
+
+  test('adds nothing if there is no room', async () => {
+    writeNote(['Cof', 200, 500]);
+    mockNote.texts = ['night'];
+    const {target, strokes} = await readText();
+    // Lines across the whole page, close together.
+    for (let y = 10; y < 2560; y += 40) {
+      mockNote.elements.push(
+        mockElement([
+          {x: 0, y},
+          {x: 1920, y},
+        ]),
+      );
+    }
+    await expect(writeWords(['light'], strokes, target)).rejects.toThrow(
+      'There is no room for the words',
+    );
+    expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
   });
 });

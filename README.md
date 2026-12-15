@@ -1,7 +1,8 @@
 # Maestro: songwriting tools for Supernote
 
 Lasso handwritten chord names, tap **Chords**, and Maestro draws a guitar chord diagram for each one
-into your note as pen strokes.
+into your note as pen strokes. Lasso a word of your lyrics and tap **Rhymes** to see words that rhyme
+with it, and add the ones you like to the note.
 
 **This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
 yet.
@@ -104,6 +105,31 @@ after the last one.
 Diagrams that are already in the note do not change. Delete them before you transpose, and lasso only the
 chord names.
 
+### Rhymes
+
+Lasso a word, or a whole line, and tap **Rhymes**. Maestro reads the handwriting and shows rhymes for the last
+word, because lines usually rhyme at their end. Tap another word of the selection to see rhymes for it, or
+**Type a word** if Maestro misread it.
+
+The rhymes come in groups, each sorted by the number of syllables, with common words first. Words with
+4 syllables or more, and long lists, are behind **Show all**:
+
+* **Perfect rhymes**, such as `light` for `night`
+* **Rhymes with the end of the word**, such as `away` for `yesterday`
+* **Near rhymes**, with alike consonants, such as `mine` for `time`
+* **The same vowels**, such as `drive` for `night`
+
+Some words are said in more than one way, such as `live`. Maestro then asks how you say it.
+
+Tap the words you like, and then **Add to the note**. Maestro writes them as a list, `light, bright, fight`,
+in its own letters with your pen. The list goes under the selection, a little further down if the next lines
+are written on, or else next to it. It never writes over your writing, and it leaves the list selected, so that
+you can move or delete it. **Undo does not remove it.**
+
+The rhymes are for English, as most
+dictionaries give it for American speech, so some rhymes may not work in your accent. The dictionary has about
+48,000 common words. For a word it does not know, it uses one that ends with the same letters, and says so.
+
 ### Undo
 
 **Undo does not remove the diagrams or new names.** They stay selected where possible, so that you can delete them
@@ -121,7 +147,7 @@ To update, install the new version over the old one.
 ## Privacy
 
 Maestro has no internet permission. It passes the selected writing to the handwriting recognition of
-the Supernote. It needs permission to read files for your selection, and to write files for the
+the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
 diagrams and for replacing names.
 
 The tuning, the capo, the key you choose and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
@@ -136,5 +162,10 @@ npm run typecheck
 npm run build:plugin   # creates build/outputs/Maestro.snplg
 ```
 
+`src/rhymeData.ts` is made by `scripts/rhyme-data.js` from the
+[CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) and [SCOWL](https://wordlist.aspell.net/).
+The script says which files to download.
+
 This is an independent project, not made or endorsed by Supernote. MIT license. The packages inside the
-plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page.
+plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page. The licenses of
+the rhyming dictionary are also in `src/notices.ts`, and under **Credits** on the rhymes screen.

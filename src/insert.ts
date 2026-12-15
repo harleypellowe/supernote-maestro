@@ -10,6 +10,7 @@ import {boundsOf} from './bounds';
 import {unwrap, type Pen, type Target} from './lasso';
 import {mapPage} from './pageMap';
 import {placeDiagrams, type Item} from './place';
+import {placeWords} from './placeWords';
 import {placeNames, placeNext} from './rename';
 import type {Shape} from './shapes';
 
@@ -55,22 +56,7 @@ export async function writeChords(
   chords: NewChord[],
   target: Target,
 ): Promise<void> {
-  const path = unwrap(
-    await PluginCommAPI.getCurrentFilePath(),
-    'Reading the note path',
-  );
-  const page = unwrap(
-    await PluginCommAPI.getCurrentPageNum(),
-    'Reading the page number',
-  );
-  if (path !== target.notePath || page !== target.page) {
-    throw new Error(
-      'Another page is open now. Please select the chord names again.',
-    );
-  }
-
-  // The file functions below work on the saved note.
-  unwrap(await PluginNoteAPI.saveCurrentNote(), 'Saving the note');
+  await prepare(target, 'the chord names');
   const old = chords.flatMap(chord => chord.old ?? []);
   const existing = await readPage(target);
   const before = countStrokes(existing);
@@ -88,27 +74,8 @@ export async function writeChords(
     recycle(existing);
   }
 
-  const elements: Element[] = [];
-  try {
-    for (const stroke of strokes) {
-      elements.push(await createStroke(stroke, target));
-    }
-    unwrap(
-      await PluginFileAPI.insertElements(
-        target.notePath,
-        target.page,
-        elements,
-      ),
-      'Writing the chords',
-    );
-  } finally {
-    recycle(elements);
-  }
-  unwrap(await PluginCommAPI.reloadFile(), 'Showing the chords');
-
-  // Elements can be skipped without an error, and the page reads as before for a moment.
   const after = before + strokes.length;
-  if (!(await check(target, current => countStrokes(current) >= after))) {
+  if (!(await insert(strokes, target, after))) {
     throw new Error(
       old.length > 0
         ? 'The new chords may be incomplete, so the old names were not removed. Please look at the note before trying again.'
@@ -123,6 +90,99 @@ export async function writeChords(
     target,
   );
 }
+
+/**
+ * Writes the words as a list under the lassoed handwriting, or next to it, with the pen of
+ * that handwriting, and selects them. Changes nothing if there is no room.
+ */
+export async function writeWords(
+  words: string[],
+  selection: Point[][],
+  target: Target,
+): Promise<void> {
+  await prepare(target, 'the words');
+  const existing = await readPage(target);
+  const before = countStrokes(existing);
+  let lines: Point[][] | null;
+  try {
+    const map = await mapPage(existing, target.pageSize, boundsOf(selection));
+    lines = placeWords(
+      words,
+      selection,
+      target.writingHeight,
+      target.pageSize,
+      map,
+    );
+  } finally {
+    recycle(existing);
+  }
+  if (!lines) {
+    throw new Error(
+      'There is no room for the words under or next to the selection. Nothing was added. ' +
+        'Make some space there, or choose fewer words.',
+    );
+  }
+  const pen = penForLetters(target.pen);
+  const strokes = lines.map(points => ({points, pen}));
+  if (!(await insert(strokes, target, before + strokes.length))) {
+    throw new Error(
+      'What was added may be incomplete. Please look at the note before trying again.',
+    );
+  }
+  await selectOnly(lines, target);
+}
+
+/** Checks that the same page is still open, and saves the note for the file functions. */
+async function prepare(target: Target, what: string): Promise<void> {
+  const path = unwrap(
+    await PluginCommAPI.getCurrentFilePath(),
+    'Reading the note path',
+  );
+  const page = unwrap(
+    await PluginCommAPI.getCurrentPageNum(),
+    'Reading the page number',
+  );
+  if (path !== target.notePath || page !== target.page) {
+    throw new Error(`Another page is open now. Please select ${what} again.`);
+  }
+  unwrap(await PluginNoteAPI.saveCurrentNote(), 'Saving the note');
+}
+
+/**
+ * Adds the strokes to the page and shows them. Returns false if the page does not have
+ * `after` strokes then: elements can be skipped without an error.
+ */
+async function insert(
+  strokes: NewStroke[],
+  target: Target,
+  after: number,
+): Promise<boolean> {
+  const elements: Element[] = [];
+  try {
+    for (const stroke of strokes) {
+      elements.push(await createStroke(stroke, target));
+    }
+    unwrap(
+      await PluginFileAPI.insertElements(
+        target.notePath,
+        target.page,
+        elements,
+      ),
+      'Writing into the note',
+    );
+  } finally {
+    recycle(elements);
+  }
+  unwrap(await PluginCommAPI.reloadFile(), 'Showing the changes');
+  // The page reads as before for a moment.
+  return check(target, current => countStrokes(current) >= after);
+}
+
+// A marker needs its direction at each point, which drawn letters do not have.
+const penForLetters = (pen: Pen): Pen => ({
+  ...pen,
+  type: pen.type === MARKER ? TECHNICAL_PEN : pen.type,
+});
 
 /** Finds a place for everything. `others` is the page without the names to replace. */
 async function layOut(
@@ -174,11 +234,7 @@ async function layOut(
     );
   }
 
-  const namePen = {
-    ...pen,
-    // A marker needs its direction at each point, which drawn letters do not have.
-    type: pen.type === MARKER ? TECHNICAL_PEN : pen.type,
-  };
+  const namePen = penForLetters(pen);
   const diagramPen = {
     ...pen,
     // Other pens draw lines of uneven width, or that show through.

@@ -1,7 +1,7 @@
 import type {Point} from 'sn-plugin-lib';
 import {densify} from './diagram';
 
-// A single-line font for chord names. A letter is a list of strokes of "x,y" points, where
+// A single-line font for chord names and other words. A letter is a list of strokes of "x,y" points, where
 // y 0 is the top of a capital and 10 the line it stands on. "~" marks a curve: its corners
 // get rounded.
 const GLYPHS: Record<string, string> = {
@@ -23,19 +23,44 @@ const GLYPHS: Record<string, string> = {
   '#': '2,1 1.2,9|4.8,1 4,9|0,3.5 6,3.5|0,6.5 6,6.5',
   a: '~5,4 0,4 0,10 5,10 5,6|5,4 5,10',
   b: '0,0 0,10|~0,6 0,4 5,4 5,10 0,10 0,8',
+  c: '~5,5 4,4 0,4 0,10 4,10 5,9',
   d: '5,0 5,10|~5,6 5,4 0,4 0,10 5,10 5,8',
+  e: '~0,7 5,7 5,4 0,4 0,10 4,10 5,9',
+  f: '~4,0 1.5,0 1.5,10|0,4 3.5,4',
   g: '~5,6 5,4 0,4 0,10 5,10 5,8|~5,4 5,11 5,13 1,13 0,12',
+  h: '0,0 0,10|~0,6 1,4 5,4 5,7 5,10',
   i: '1,4 1,10|1,1 1,1.6',
   j: '~3,4 3,11 3,13 1,13 0,12|3,1 3,1.6',
+  k: '0,0 0,10|4.5,4 0,8|1.5,7 4.5,10',
+  l: '1,0 1,10',
   m: '0,4 0,10|~0,6 1,4 4,4 4,7 4,10|~4,6 5,4 8,4 8,7 8,10',
+  n: '0,4 0,10|~0,6 1,4 5,4 5,7 5,10',
+  o: '~2.5,4 0,4 0,10 5,10 5,4 2.5,4',
+  p: '0,4 0,13|~0,6 0,4 5,4 5,10 0,10 0,8',
+  q: '5,4 5,13|~5,6 5,4 0,4 0,10 5,10 5,8',
+  r: '0,4 0,10|~0,7 1,4 4,4',
   s: '~5,5 4,4 0,4 0,7 5,7 5,10 1,10 0,9',
+  t: '~1.5,1 1.5,10 3.5,10|0,4 3.5,4',
   u: '~0,4 0,7 0,10 4,10 5,8|5,4 5,10',
+  v: '0,4 2.5,10 5,4',
+  w: '0,4 1.75,10 3.5,5 5.25,10 7,4',
+  x: '0,4 5,10|5,4 0,10',
+  y: '0,4 2.5,10|5,4 1.5,13',
+  z: '0,4 5,4 0,10 5,10',
+  "'": '1,0 0.6,3',
+  ',': '1,9.5 0.3,12',
+  '-': '0,7 4,7',
   '/': '4,0 0,11',
   '(': '~3,-1 0,2 0,8 3,11',
   ')': '~0,-1 3,2 3,8 0,11',
 };
 const HEIGHT = 10;
 const GAP = 2;
+const SPACE = 3;
+
+/** True if `drawName` can write every character of the text. */
+export const canDraw = (text: string) =>
+  [...text].every(character => character === ' ' || character in GLYPHS);
 
 /**
  * Writes a chord name as pen strokes, with its left edge at x 0 and standing on y 0.
@@ -46,6 +71,10 @@ export function drawName(name: string, height: number, stretch = 1): Point[][] {
   const strokes: Point[][] = [];
   let left = 0;
   for (const character of name) {
+    if (character === ' ') {
+      left += SPACE;
+      continue;
+    }
     const glyph = GLYPHS[character].split('|').map(parseStroke);
     for (const stroke of glyph) {
       const points = stroke.map(({x, y}) => ({

@@ -3,9 +3,9 @@
   "pluginKey": "Maestro",
   "pluginID": "d4rs7s19tuw5qcpl",
   "iconPath": "assets/icon.png",
-  "desc": "Songwriting tools: chord diagrams for handwritten chord names",
-  "versionCode": "9",
-  "versionName": "0.8.0",
+  "desc": "Songwriting tools: chord diagrams for handwritten chord names, and rhymes",
+  "versionCode": "10",
+  "versionName": "0.9.0",
   "uses-permissions": [
     "plugin.permission.FILE:READ",
     "plugin.permission.FILE:WRITE"

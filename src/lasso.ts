@@ -56,39 +56,12 @@ export function unwrap<T>(response: unknown, action: string): T {
 
 /** Reads the lassoed handwriting, word by word, with Supernote's own recognition. */
 export async function readSelection(): Promise<Selection> {
-  await ensurePermission(
-    FILE_READ,
+  const {notePath, page, pageSize, elements} = await openLasso(
     'Maestro needs this to read the chord names you select.',
-  );
-  const notePath = unwrap<string>(
-    await PluginCommAPI.getCurrentFilePath(),
-    'Reading the note path',
-  );
-  const page = unwrap<number>(
-    await PluginCommAPI.getCurrentPageNum(),
-    'Reading the page number',
-  );
-  const pageSize = unwrap<{width: number; height: number}>(
-    await PluginFileAPI.getPageSize(notePath, page),
-    'Reading the page size',
-  );
-  const elements = unwrap<Element[]>(
-    await PluginCommAPI.getLassoElements(),
-    'Reading the selection',
   );
 
   try {
-    const written: Element[] = [];
-    const strokes: Point[][] = [];
-    for (const element of elements) {
-      if (element.type === Element.TYPE_STROKE && element.stroke) {
-        const count = await element.stroke.points.size();
-        if (count > 0) {
-          written.push(element);
-          strokes.push(await element.stroke.points.getRange(0, count));
-        }
-      }
-    }
+    const {written, strokes} = await strokesIn(elements);
     if (strokes.length === 0) {
       throw new Error(
         'There is no handwriting in the selection. Lasso the chord names and try again.',
@@ -125,28 +98,99 @@ export async function readSelection(): Promise<Selection> {
       throw new Error('There are no chord names in the selection.');
     }
 
-    const first = written[0];
-    const writingHeight = typicalHeight(strokes);
-    const pen = {
-      type: first.stroke!.penType,
-      color: first.stroke!.penColor,
-      thickness: first.thickness,
-    };
     return {
-      target: {
-        notePath,
-        page,
-        pageSize,
-        layer: Math.max(0, first.layerNum),
-        pen,
-        writingHeight,
-      },
+      target: targetOf({notePath, page, pageSize}, written[0], strokes),
       words,
     };
   } finally {
     // Not earlier, because recognition skips elements that are released.
     elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
   }
+}
+
+export interface Text {
+  /** As the handwriting recognition read it. */
+  text: string;
+  target: Target;
+  strokes: Point[][];
+}
+
+/** Reads all the lassoed handwriting at once, as text. */
+export async function readText(): Promise<Text> {
+  const {notePath, page, pageSize, elements} = await openLasso(
+    'Maestro needs this to read the words you select.',
+  );
+  try {
+    const {written, strokes} = await strokesIn(elements);
+    if (written.length === 0) {
+      throw new Error(
+        'There is no handwriting in the selection. Lasso a word and try again.',
+      );
+    }
+    return {
+      text: await recognize(written, pageSize),
+      target: targetOf({notePath, page, pageSize}, written[0], strokes),
+      strokes,
+    };
+  } finally {
+    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
+  }
+}
+
+/** Where to write, with the pen of the first selected stroke. */
+function targetOf(
+  place: Pick<Target, 'notePath' | 'page' | 'pageSize'>,
+  first: Element,
+  strokes: Point[][],
+): Target {
+  return {
+    ...place,
+    layer: Math.max(0, first.layerNum),
+    pen: {
+      type: first.stroke!.penType,
+      color: first.stroke!.penColor,
+      thickness: first.thickness,
+    },
+    writingHeight: typicalHeight(strokes),
+  };
+}
+
+/** The open note and page, and what is selected on it. Release the elements when done. */
+async function openLasso(reason: string) {
+  await ensurePermission(FILE_READ, reason);
+  const notePath = unwrap<string>(
+    await PluginCommAPI.getCurrentFilePath(),
+    'Reading the note path',
+  );
+  const page = unwrap<number>(
+    await PluginCommAPI.getCurrentPageNum(),
+    'Reading the page number',
+  );
+  const pageSize = unwrap<{width: number; height: number}>(
+    await PluginFileAPI.getPageSize(notePath, page),
+    'Reading the page size',
+  );
+  const elements = unwrap<Element[]>(
+    await PluginCommAPI.getLassoElements(),
+    'Reading the selection',
+  );
+  return {notePath, page, pageSize, elements};
+}
+
+/** The pen strokes among the elements, with their points. */
+async function strokesIn(elements: Element[]) {
+  const written: Element[] = [];
+  const strokes: Point[][] = [];
+  for (const element of elements) {
+    if (element.type === Element.TYPE_STROKE && element.stroke) {
+      const count = await element.stroke.points.size();
+      if (count > 0) {
+        written.push(element);
+        strokes.push(await element.stroke.points.getRange(0, count));
+      }
+    }
+  }
+  return {written, strokes};
 }
 
 async function recognize(

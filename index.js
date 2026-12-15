@@ -7,11 +7,20 @@ AppRegistry.registerComponent(appName, () => App);
 
 PluginManager.init();
 
-// Lasso toolbar button (type 2), shown only when the selection has handwriting.
+const icon = Image.resolveAssetSource(require('./assets/icon.png')).uri;
+// Lasso toolbar buttons (type 2), shown only when the selection has handwriting. App.tsx tells
+// them apart by their id.
 PluginManager.registerButton(2, ['NOTE'], {
   id: 300,
   name: 'Chords',
-  icon: Image.resolveAssetSource(require('./assets/icon.png')).uri,
+  icon,
+  editDataTypes: [0],
+  showType: 1,
+});
+PluginManager.registerButton(2, ['NOTE'], {
+  id: 301,
+  name: 'Rhymes',
+  icon,
   editDataTypes: [0],
   showType: 1,
 });

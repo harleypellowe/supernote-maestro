@@ -4,18 +4,29 @@ import renderer, {act, type ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
-import {writeChords} from '../src/insert';
+import {writeChords, writeWords} from '../src/insert';
 
 let mockTexts: string[] = [];
 const mockRead = readHandwritten;
 const mockClose = jest.fn();
 let mockPath = '/Note/Song.note';
 let mockFails = false;
+// The lasso button that was pressed: 300 for chords, 301 for rhymes, null for none.
+let mockButton: number | null = 300;
+let mockText = '';
 // The folders that exist on the device.
 const mockFolders = new Set<string>();
 jest.mock('sn-plugin-lib', () => ({
   PluginManager: {
-    registerButtonListener: () => ({remove: () => {}}),
+    // Like the SDK, which passes on a press that came before the listener.
+    registerButtonListener: (listener: {
+      onButtonPress: (event: {id: number}) => void;
+    }) => {
+      if (mockButton !== null) {
+        listener.onButtonPress({id: mockButton});
+      }
+      return {remove: () => {}};
+    },
     closePluginView: () => mockClose(),
     getPluginDirPath: async () => '/plugin/',
   },
@@ -32,7 +43,15 @@ jest.mock('sn-plugin-lib', () => ({
   },
 }));
 jest.mock('../src/permissions', () => ({ensurePermission: async () => {}}));
-jest.mock('../src/insert', () => ({writeChords: jest.fn(async () => {})}));
+let mockWriteFails = false;
+jest.mock('../src/insert', () => ({
+  writeChords: jest.fn(async () => {}),
+  writeWords: jest.fn(async () => {
+    if (mockWriteFails) {
+      throw new Error('There is no room for the words.');
+    }
+  }),
+}));
 jest.mock('../src/lasso', () => ({
   readSelection: async () => ({
     target: {notePath: mockPath},
@@ -42,6 +61,11 @@ jest.mock('../src/lasso', () => ({
       strokes: [`strokes of ${raw}`],
       ...mockRead(raw),
     })),
+  }),
+  readText: async () => ({
+    text: mockText,
+    target: {notePath: mockPath},
+    strokes: [`strokes of ${mockText}`],
   }),
 }));
 
@@ -102,6 +126,8 @@ beforeEach(() => {
   mockFolders.clear();
   mockPath = '/Note/Song.note';
   mockFails = false;
+  mockButton = 300;
+  mockWriteFails = false;
 });
 afterEach(() => act(() => app.unmount()));
 
@@ -747,4 +773,151 @@ test('keeps the chords if inserting fails', async () => {
 test('does not offer to insert nothing', async () => {
   await open('hello');
   expect(textOf(app.root)).not.toContain('Insert');
+});
+
+describe('rhymes', () => {
+  const rhymesFor = async (text: string) => {
+    mockButton = 301;
+    mockText = text;
+    await act(async () => {
+      app = renderer.create(<App />);
+    });
+    // Loading the dictionary takes a moment.
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
+  };
+
+  test('shows rhymes for the last word', async () => {
+    await rhymesFor('I walk alone\ntonight');
+    const text = textOf(app.root);
+    expect(text).toContain('Rhymes for “tonight”');
+    expect(text).toContain('Perfect rhymes');
+    expect(text).toContain('light');
+  });
+
+  test('switches to another word of the selection', async () => {
+    await rhymesFor('in my heart');
+    await press('heart');
+    await press('my');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Rhymes for “my”');
+  });
+
+  test('lets the user type a word', async () => {
+    await rhymesFor('');
+    expect(textOf(app.root)).toContain('could not read a word');
+    await type('fire');
+    await press('Find rhymes');
+    await act(wait);
+    const text = textOf(app.root);
+    expect(text).toContain('Rhymes for “fire”');
+    expect(text).toContain('How do you say “fire”?');
+  });
+
+  test('shows all words of a group on request', async () => {
+    await rhymesFor('night');
+    const before = textOf(app.root);
+    await press('Show all');
+    const after = textOf(app.root);
+    expect(after.length).toBeGreaterThan(before.length);
+    // The perfect rhymes are all there, but the other groups are still short.
+    expect(after.split('Near rhymes')[0]).not.toContain('…');
+    expect(after.split('Near rhymes')[1]).toContain('…');
+    await press('Show fewer');
+    expect(textOf(app.root)).toBe(before);
+  });
+
+  // All text in order, also text inside text, as in the lists of rhymes.
+  const screenText = () => {
+    const parts: string[] = [];
+    const walk = (node: unknown) => {
+      const element = node as {type?: string; children?: unknown} | null;
+      if (typeof node === 'string') {
+        parts.push(node);
+      } else if (Array.isArray(node)) {
+        node.forEach(walk);
+      } else if (element?.children) {
+        walk(element.children);
+        if (element.type !== 'Text') {
+          parts.push(' ');
+        }
+      }
+    };
+    walk(app.toJSON());
+    return parts.join('');
+  };
+
+  // A word in a list of rhymes, which is text to tap.
+  const tapWord = (word: string) =>
+    act(async () => {
+      app.root
+        .findAll(
+          node =>
+            node.type === Text &&
+            node.props.onPress &&
+            node.props.children === word,
+        )[0]
+        .props.onPress();
+    });
+
+  test('adds the chosen rhymes to the note', async () => {
+    await rhymesFor('night');
+    expect(screenText()).not.toContain('To add');
+    await tapWord('light');
+    await tapWord('bright');
+    await tapWord('fight');
+    await tapWord('bright');
+    expect(screenText()).toContain('To add: light, fight');
+    await press('Add to the note');
+    expect(jest.mocked(writeWords)).toHaveBeenCalledWith(
+      ['light', 'fight'],
+      ['strokes of night'],
+      {notePath: mockPath},
+    );
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  test('keeps the chosen rhymes if adding fails', async () => {
+    mockWriteFails = true;
+    await rhymesFor('night');
+    await tapWord('light');
+    await press('Add to the note');
+    const text = screenText();
+    expect(text).toContain('There is no room for the words.');
+    expect(text).toContain('To add: light');
+    expect(mockClose).not.toHaveBeenCalled();
+    await press('Clear');
+    expect(screenText()).not.toContain('To add');
+  });
+
+  test('keeps long words for later', async () => {
+    await rhymesFor('night');
+    const text = screenText();
+    expect(text).toContain('3 syllables');
+    expect(text).not.toContain('4 syllables:');
+    expect(text).toContain('More with 4 syllables or more.');
+    await press('Show all');
+    expect(screenText()).toContain('4 syllables:');
+  });
+
+  test('shows the credits', async () => {
+    await rhymesFor('night');
+    await press('Credits');
+    expect(textOf(app.root)).toContain('CMU Pronouncing Dictionary');
+    expect(textOf(app.root)).toContain('Carnegie Mellon University');
+    await press('Back');
+    expect(textOf(app.root)).toContain('Rhymes for “night”');
+  });
+});
+
+test('shows chords if no button press arrives', async () => {
+  mockButton = null;
+  mockTexts = ['C'];
+  await act(async () => {
+    app = renderer.create(<App />);
+  });
+  expect(textOf(app.root)).not.toContain('Reading');
+  await act(() => new Promise<void>(resolve => setTimeout(resolve, 1100)));
+  // The chords start reading once the screen for them is there.
+  await act(wait);
+  expect(textOf(app.root)).toContain('Insert');
 });
