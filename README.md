@@ -3,7 +3,7 @@
 Lasso handwritten chord names, tap **Chords**, and Maestro draws a guitar chord diagram for each one
 into your note as pen strokes. Lasso a word of your lyrics and tap **Rhymes** to see words that rhyme
 with it, and add the ones you like to the note. Lasso a verse and tap **Syllables** to count the syllables
-in each line.
+in each line, and compare them with a form such as common meter, a haiku or a limerick.
 
 **This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
 yet.
@@ -141,10 +141,37 @@ such as **2 syllables fewer than most**, so that you can find the lines that do 
 * Some words are said in more than one way, such as `fire`, so the count is a range: `fire (1–2)`.
 * Words that are not in the dictionary get a count guessed from their spelling, with a question mark:
   `flurbing (2?)`.
+* Lines that have only chord names are left out. Tap **Leave out** for others that are not sung, such as
+  `Chorus`, or **Put back** to count a line after all.
 * Tap a line to correct what Maestro read, or to type it as you sing it, and it counts it again.
 
 The counts come from the same dictionary as the rhymes, so they are for English as it is said in America.
 Maestro does not write anything into the note for this.
+
+#### Forms
+
+Tap **Form** to choose a pattern for your lines. Maestro explains it in a sentence or two, and marks each line
+that does not fit, such as **2 over (target 8)**. It remembers the form for the note, until you rename or move
+the note.
+
+| Form | Syllables |
+| --- | --- |
+| Common meter | 8-6-8-6 |
+| Ballad stanza | 7–10, 5–7, 7–10, 5–7 |
+| Long meter | 8-8-8-8 |
+| Short meter | 6-6-8-6 |
+| Iambic pentameter, tetrameter, trimeter | 10–11, 8–9 or 6–7 in every line |
+| Haiku | 5-7-5 |
+| Tanka | 5-7-5-7-7 |
+| Limerick | 7–10, 7–10, 5–7, 5–7, 7–10 |
+| Shakespearean sonnet | 14 lines of 10–11 |
+
+* After its last line, a form starts again, so you can lasso several verses at once.
+* If you lasso only part of a form, tap **Starts at line 1** to choose the line that your selection starts with.
+* **Make your own** saves a pattern such as `8-6-8-6` for all your notes. Type `7:9` for a line of 7 to 9 syllables.
+* For forms with a rhythm, each line also shows its stress, as in `da DUM da DUM`, with `?` for words that are not
+  in the dictionary. This is only a guide: many short words can be strong or weak, depending on how you sing them.
+* Maestro shows the rhymes of a form, such as ABAB, but does not check them yet.
 
 ### Undo
 

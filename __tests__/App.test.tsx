@@ -5,6 +5,7 @@ import App from '../App';
 import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
 import {writeChords, writeWords} from '../src/insert';
+import {isLoaded} from '../src/rhymes';
 
 let mockTexts: string[] = [];
 const mockRead = readHandwritten;
@@ -65,8 +66,10 @@ jest.mock('../src/lasso', () => ({
       ...mockRead(raw),
     })),
   }),
-  readLines: async () =>
-    mockLines.map(text => ({text, box: {}})),
+  readLines: async () => ({
+    notePath: mockPath,
+    lines: mockLines.map(text => ({text, box: {}})),
+  }),
   readText: async () => ({
     text: mockText,
     target: {notePath: mockPath},
@@ -921,8 +924,9 @@ describe('syllables', () => {
     await act(async () => {
       app = renderer.create(<App />);
     });
-    // Loading the dictionary takes a moment.
-    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
+    // Loading the dictionary takes a moment, but only the first time.
+    const ms = isLoaded() ? 400 : 1500;
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
   };
   const lineButton = (n: number) =>
     app.root
@@ -948,7 +952,7 @@ describe('syllables', () => {
     expect(text).toContain('flurbing (2?)');
     expect(text).toContain('fire (1–2)');
     expect(text).toContain('A question mark means');
-    expect(text).toContain('Lasso several lines to compare them.');
+    expect(text).toContain('Lasso several lines to compare them');
   });
 
   test('lets the user correct a line', async () => {
@@ -959,6 +963,127 @@ describe('syllables', () => {
     await press('Count');
     expect(textOf(lineButton(2))).toMatch(/^6 the city \(2\) sleeps at night/);
     expect(textOf(app.root)).toContain('Most lines have 6 syllables.');
+  });
+
+  const pressNamed = (name: string) =>
+    act(async () => {
+      app.root
+        .findAllByType(Pressable)
+        .find(b => b.props.accessibilityLabel?.startsWith(name))!
+        .props.onPress();
+      await wait();
+    });
+  const fill = (index: number, text: string) =>
+    act(async () =>
+      app.root.findAllByType(TextInput)[index].props.onChangeText(text),
+    );
+  const HYMN = [
+    'Amazing grace how sweet the sound',
+    'that saved a wretch like me today',
+    'I once was lost but now am found',
+    'was blind but now I see',
+  ];
+
+  test('compares lines with a form, and remembers it for the note', async () => {
+    await countFor(...HYMN);
+    expect(textOf(app.root)).toContain('Form: none');
+    await press('Form');
+    await pressNamed('Common meter');
+    expect(textOf(app.root)).toContain('Amazing Grace');
+    expect(textOf(app.root)).toContain('8-6-8-6, rhyming ABAB');
+    expect(textOf(lineButton(1))).toContain('da DUM da DUM da DUM da DUM');
+    expect(textOf(lineButton(1))).not.toContain('target');
+    expect(textOf(lineButton(2))).toContain('2 over (target 6)');
+    expect(textOf(app.root)).not.toContain('than most');
+
+    await act(() => app.unmount());
+    await countFor(...HYMN);
+    expect(textOf(app.root)).toContain('Form: Common meter');
+
+    await act(() => app.unmount());
+    mockPath = '/Note/Other.note';
+    await countFor(...HYMN);
+    expect(textOf(app.root)).toContain('Form: none');
+    mockPath = '/Note/Song.note';
+
+    await act(() => app.unmount());
+    await countFor(...HYMN);
+    await press('Form');
+    await press('No form');
+    expect(textOf(app.root)).toContain('Form: none');
+    expect([...mockFolders].some(f => f.includes('/form='))).toBe(false);
+  });
+
+  test('leaves out chord names, and other lines on request', async () => {
+    await countFor('C G Am', 'Chorus', 'the city sleeps', 'alone at night');
+    expect(textOf(lineButton(1))).toContain('C G Am (left out)');
+    await press('Form');
+    await pressNamed('Haiku');
+    expect(textOf(lineButton(3))).toContain('3 under (target 7)');
+    await pressNamed('Leave out line 2');
+    expect(textOf(lineButton(3))).toContain('1 under (target 5)');
+    expect(textOf(app.root)).toContain('Your selection is lines 1–2 of 3.');
+    // No stress for a form that does not depend on it.
+    expect(textOf(app.root)).not.toContain('DUM');
+    await pressNamed('Put back line 1');
+    expect(textOf(lineButton(3))).toContain('3 under (target 7)');
+    await press('Form');
+    await press('No form');
+  });
+
+  test('starts at another line of the form', async () => {
+    await countFor('the city sleeps');
+    await press('Form');
+    await pressNamed('Limerick');
+    expect(textOf(lineButton(1))).toContain('3 under (target 7–10)');
+    await press('Starts at line 1');
+    await pressNamed('Start at line 3');
+    expect(textOf(lineButton(1))).toContain('1 under (target 5–7)');
+    expect(textOf(app.root)).toContain('Your selection is line 3 of 5.');
+    await press('Form');
+    await press('No form');
+  });
+
+  test('makes a form for all notes, and deletes it', async () => {
+    await countFor('the city sleeps');
+    await press('Form');
+    await press('Make your own');
+    await fill(0, 'My song');
+    await fill(1, '4-x');
+    await press('Save');
+    expect(textOf(app.root)).toContain('Type the syllables of each line');
+    await fill(1, '6-5:7');
+    await fill(2, 'aa');
+    await press('Save');
+    expect(textOf(app.root)).toContain('Form: My song');
+    expect(textOf(app.root)).toContain('6, 5–7, rhyming AA');
+    expect(textOf(lineButton(1))).toContain('2 under (target 6)');
+
+    await act(() => app.unmount());
+    mockPath = '/Note/Other.note';
+    await countFor('the city sleeps');
+    await press('Form');
+    expect(textOf(app.root)).toContain('My song');
+    await pressNamed('Delete My song');
+    await press('Delete');
+    expect(textOf(app.root)).not.toContain('My song');
+
+    await act(() => app.unmount());
+    mockPath = '/Note/Song.note';
+    await countFor('the city sleeps');
+    expect(textOf(app.root)).toContain('Form: none');
+    mockFolders.clear();
+  });
+
+  test('uses a form that could not be saved, and says so', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await countFor('the city sleeps');
+    mockFails = true;
+    await press('Form');
+    await pressNamed('Haiku');
+    mockFails = false;
+    expect(textOf(app.root)).toContain('could not be saved for this note');
+    expect(textOf(lineButton(1))).toContain('1 under (target 5)');
   });
 
   test('shows the credits', async () => {

@@ -144,8 +144,11 @@ export interface Line {
 }
 
 /** Reads the lassoed handwriting line by line, from top to bottom. */
-export async function readLines(): Promise<Line[]> {
-  const {pageSize, elements} = await openLasso(
+export async function readLines(): Promise<{
+  notePath: string;
+  lines: Line[];
+}> {
+  const {notePath, pageSize, elements} = await openLasso(
     'Maestro needs this to read the lines you select.',
   );
   try {
@@ -181,7 +184,7 @@ export async function readLines(): Promise<Line[]> {
         ),
       });
     }
-    return lines;
+    return {notePath, lines};
   } finally {
     elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
   }

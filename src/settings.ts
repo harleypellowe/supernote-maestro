@@ -1,7 +1,10 @@
 import {FileUtils, PluginManager} from 'sn-plugin-lib';
 
+/** In place of the path of a note, for settings that all notes share. */
+export const ALL_NOTES = null;
+
 /**
- * Settings that belong to one note, as names and values.
+ * Settings that belong to one note, or to all, as names and values.
  *
  * The SDK can create, list and delete folders, but not write text. So each setting is an
  * empty folder called "name=value", in the plugin's own folder, which needs no permission.
@@ -10,14 +13,16 @@ import {FileUtils, PluginManager} from 'sn-plugin-lib';
  */
 export type Settings = Map<string, string>;
 
-export async function readSettings(notePath: string): Promise<Settings> {
+export async function readSettings(
+  notePath: string | typeof ALL_NOTES,
+): Promise<Settings> {
   const entries = await readEntries(await folderOf(notePath));
   return new Map(entries.map(({name, value}) => [name, value]));
 }
 
 /** Saves a setting, or removes it if the value is null. */
 export async function saveSetting(
-  notePath: string,
+  notePath: string | typeof ALL_NOTES,
   name: string,
   value: string | null,
 ): Promise<void> {
@@ -25,9 +30,7 @@ export async function saveSetting(
   const old = (await readEntries(folder)).filter(entry => entry.name === name);
   // The new one first, so that a failure does not lose the setting.
   if (value !== null && !old.some(entry => entry.value === value)) {
-    const path = `${folder}/${encodeURIComponent(name)}=${encodeURIComponent(
-      value,
-    )}`;
+    const path = `${folder}/${encode(name)}=${encode(value)}`;
     if (!(await FileUtils.makeDir(path))) {
       throw new Error('Saving the setting failed.');
     }
@@ -39,15 +42,18 @@ export async function saveSetting(
   }
 }
 
-async function folderOf(notePath: string): Promise<string> {
+// Android does not allow an asterisk in the name of a folder either.
+const encode = (text: string) => encodeURIComponent(text).replace(/\*/g, '%2A');
+
+async function folderOf(notePath: string | typeof ALL_NOTES): Promise<string> {
   const dir = await PluginManager.getPluginDirPath();
   if (!dir) {
     throw new Error('The plugin folder is not available.');
   }
-  return `${dir.replace(/\/+$/, '')}/notes/${notePath.replace(
-    /^\/+/,
-    '',
-  )}/settings`;
+  const base = dir.replace(/\/+$/, '');
+  return notePath === ALL_NOTES
+    ? `${base}/shared/settings`
+    : `${base}/notes/${notePath.replace(/^\/+/, '')}/settings`;
 }
 
 async function readEntries(folder: string) {

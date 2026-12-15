@@ -94,6 +94,8 @@ export const styles = StyleSheet.create({
   },
   count: {minWidth: 72},
   lineText: {flex: 1, gap: 4},
+  // The part of a line that is tapped to correct it, next to its button.
+  lineMain: {flex: 1, flexDirection: 'row', gap: 16, minHeight: 48},
   // Stays at the bottom of the screen, under what scrolls.
   footer: {borderTopWidth: 2, borderColor: '#000000', paddingTop: 16, gap: 12},
   buttons: {flexDirection: 'row', flexWrap: 'wrap', gap: 24, marginTop: 16},

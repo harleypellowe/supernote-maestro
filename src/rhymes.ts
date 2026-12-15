@@ -226,16 +226,29 @@ export function wordsIn(text: string): string[] {
 
 /** The number of syllables in a word, or null if it is not in the dictionary. */
 export function syllablesIn(asked: string): number | null {
-  return syllableCounts(asked)?.[0] ?? null;
+  return stressesOf(asked)?.[0].length ?? null;
 }
 
 /**
- * The numbers of syllables in each way to say a word, the most usual first, or null if it is
- * not in the dictionary.
+ * The stress of each syllable for each way to say a word, the most usual first: "01" for
+ * "alone". Null if the word is not in the dictionary.
  */
-export function syllableCounts(asked: string): number[] | null {
+export function stressesOf(asked: string): string[] | null {
   const entry = loadDictionary().byWord.get(cleanWord(asked));
-  return entry ? [...new Set(entry.pronunciations.map(syllableCount))] : null;
+  return (
+    (entry && [
+      ...new Set(
+        entry.pronunciations.map(sounds =>
+          sounds
+            .filter(isVowel)
+            // Second stress is strong, too.
+            .map(sound => (/[12]$/.test(sound) ? '1' : '0'))
+            .join(''),
+        ),
+      ),
+    ]) ??
+    null
+  );
 }
 
 interface Found {

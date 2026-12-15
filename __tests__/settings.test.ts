@@ -1,4 +1,4 @@
-import {readSettings, saveSetting} from '../src/settings';
+import {ALL_NOTES, readSettings, saveSetting} from '../src/settings';
 
 // Real folders, with the behavior of the SDK's RTNFileModule.java.
 jest.mock('sn-plugin-lib', () => {
@@ -39,4 +39,12 @@ test('keeps the settings of each note apart', async () => {
   await saveSetting(song, 'shape:G', null);
   await saveSetting(song, 'shape:C#6/9/G', null);
   expect((await readSettings(song)).size).toBe(0);
+});
+
+test('keeps settings for all notes apart from those of a note', async () => {
+  await saveSetting(ALL_NOTES, 'own:Why? *', '8-6:7 AB');
+  expect([...(await readSettings(ALL_NOTES))]).toEqual([
+    ['own:Why? *', '8-6:7 AB'],
+  ]);
+  expect((await readSettings('/Note/a.note')).size).toBe(0);
 });

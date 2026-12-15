@@ -462,7 +462,8 @@ describe('syllables', () => {
     );
     mockNote.texts = ['all  night\n', new Error('busy'), 'long'];
     jest.spyOn(console, 'warn').mockImplementationOnce(() => {});
-    const lines = await readLines();
+    const {lines, notePath} = await readLines();
+    expect(notePath).toBe('/n.note');
     expect(lines.map(line => line.text)).toEqual(['all night', null, 'long']);
     expect(lines[1].box).toMatchObject({left: 200, top: 700});
     expect(lines[0].box.right).toBeGreaterThan(600);

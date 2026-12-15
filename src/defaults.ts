@@ -8,6 +8,7 @@ import {isSameTuning, isValidTuning, STANDARD, type Tuning} from './tuning';
 const TUNING = 'tuning';
 const KEY = 'key';
 const CAPO = 'capo';
+const FORM = 'form';
 
 /** The highest fret for a capo. Further up, a guitar sounds thin and has little room. */
 export const MAX_CAPO = 7;
@@ -58,6 +59,13 @@ export const saveCapo = (notePath: string, fret: number): Promise<void> =>
   saveSetting(notePath, CAPO, capoValue(fret));
 
 const capoValue = (fret: number) => (fret === 0 ? null : String(fret));
+
+/** The id of the form for the lyrics in this note, if any. */
+export const formIdOf = (settings: Settings): string | null =>
+  settings.get(FORM) ?? null;
+
+export const saveFormId = (notePath: string, id: string | null) =>
+  saveSetting(notePath, FORM, id);
 
 /** The chords whose shapes the hand plays behind the capo, so that these ones sound. */
 export const playedChords = (
