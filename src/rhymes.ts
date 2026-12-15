@@ -215,15 +215,27 @@ export function findRhymes(asked: string, sound = 0): Rhymes {
   };
 }
 
+/** The words in handwriting as it was read, as they were written, without punctuation. */
+export const splitWords = (text: string): string[] =>
+  text.match(/[A-Za-z]+(?:['’][A-Za-z]+)*['’]?/g) ?? [];
+
 /** The words in handwriting as it was read, in lower case, without punctuation. */
 export function wordsIn(text: string): string[] {
-  return (text.match(/[A-Za-z]+(?:['’][A-Za-z]+)*['’]?/g) ?? []).map(cleanWord);
+  return splitWords(text).map(cleanWord);
 }
 
 /** The number of syllables in a word, or null if it is not in the dictionary. */
 export function syllablesIn(asked: string): number | null {
+  return syllableCounts(asked)?.[0] ?? null;
+}
+
+/**
+ * The numbers of syllables in each way to say a word, the most usual first, or null if it is
+ * not in the dictionary.
+ */
+export function syllableCounts(asked: string): number[] | null {
   const entry = loadDictionary().byWord.get(cleanWord(asked));
-  return entry ? syllableCount(entry.pronunciations[0]) : null;
+  return entry ? [...new Set(entry.pronunciations.map(syllableCount))] : null;
 }
 
 interface Found {

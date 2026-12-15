@@ -11,9 +11,12 @@ const mockRead = readHandwritten;
 const mockClose = jest.fn();
 let mockPath = '/Note/Song.note';
 let mockFails = false;
-// The lasso button that was pressed: 300 for chords, 301 for rhymes, null for none.
+// The lasso button that was pressed: 300 for chords, 301 for rhymes, 302 for syllables, null for
+// none.
 let mockButton: number | null = 300;
 let mockText = '';
+// The lines of a selection as they were read, null for one that could not be.
+let mockLines: (string | null)[] = [];
 // The folders that exist on the device.
 const mockFolders = new Set<string>();
 jest.mock('sn-plugin-lib', () => ({
@@ -62,6 +65,8 @@ jest.mock('../src/lasso', () => ({
       ...mockRead(raw),
     })),
   }),
+  readLines: async () =>
+    mockLines.map(text => ({text, box: {}})),
   readText: async () => ({
     text: mockText,
     target: {notePath: mockPath},
@@ -906,6 +911,62 @@ describe('rhymes', () => {
     expect(textOf(app.root)).toContain('Carnegie Mellon University');
     await press('Back');
     expect(textOf(app.root)).toContain('Rhymes for “night”');
+  });
+});
+
+describe('syllables', () => {
+  const countFor = async (...lines: (string | null)[]) => {
+    mockButton = 302;
+    mockLines = lines;
+    await act(async () => {
+      app = renderer.create(<App />);
+    });
+    // Loading the dictionary takes a moment.
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
+  };
+  const lineButton = (n: number) =>
+    app.root
+      .findAllByType(Pressable)
+      .find(b => b.props.accessibilityLabel === `Correct line ${n}`)!;
+
+  test('counts each line and marks the ones that differ', async () => {
+    await countFor(
+      'I walk alone tonight',
+      'the city sleeps',
+      'I hear the river flow',
+    );
+    const text = textOf(app.root);
+    expect(text).toContain('Most lines have 6 syllables.');
+    expect(textOf(lineButton(1))).toContain('I walk alone (2) tonight (2)');
+    expect(textOf(lineButton(1))).not.toContain('than most');
+    expect(textOf(lineButton(2))).toMatch(/^4 .*2 syllables fewer than most/);
+  });
+
+  test('marks guesses and words said in more than one way', async () => {
+    await countFor('the flurbing fire');
+    const text = textOf(app.root);
+    expect(text).toContain('flurbing (2?)');
+    expect(text).toContain('fire (1–2)');
+    expect(text).toContain('A question mark means');
+    expect(text).toContain('Lasso several lines to compare them.');
+  });
+
+  test('lets the user correct a line', async () => {
+    await countFor('I walk alone tonight', null, 'I hear the river flow');
+    expect(textOf(lineButton(2))).toContain('could not read this line');
+    await act(async () => lineButton(2).props.onPress());
+    await type('the city sleeps at night');
+    await press('Count');
+    expect(textOf(lineButton(2))).toMatch(/^6 the city \(2\) sleeps at night/);
+    expect(textOf(app.root)).toContain('Most lines have 6 syllables.');
+  });
+
+  test('shows the credits', async () => {
+    await countFor('night');
+    await press('Credits');
+    expect(textOf(app.root)).toContain('CMU Pronouncing Dictionary');
+    await press('Back');
+    expect(textOf(app.root)).toContain('Syllables');
   });
 });
 

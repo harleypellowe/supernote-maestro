@@ -24,3 +24,10 @@ PluginManager.registerButton(2, ['NOTE'], {
   editDataTypes: [0],
   showType: 1,
 });
+PluginManager.registerButton(2, ['NOTE'], {
+  id: 302,
+  name: 'Syllables',
+  icon,
+  editDataTypes: [0],
+  showType: 1,
+});

@@ -39,6 +39,7 @@ import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
 import {RhymesView} from './src/RhymesView';
+import {SyllablesView} from './src/SyllablesView';
 import {
   isSameTuning,
   isValidTuning,
@@ -49,12 +50,13 @@ import {
 } from './src/tuning';
 import {afterRedraw, Button, close, message, styles} from './src/ui';
 
-/** The lasso button for rhymes. The one for chords is 300. */
+// The lasso buttons other than the one for chords, which is 300.
 export const RHYMES_BUTTON = 301;
+export const SYLLABLES_BUTTON = 302;
 // If the host sends no button press, Maestro shows chords, as it did before there were two.
 const PRESS_WAIT_MS = 1000;
 
-type Tool = 'chords' | 'rhymes';
+type Tool = 'chords' | 'rhymes' | 'syllables';
 
 function App(): React.JSX.Element {
   const [press, setPress] = useState<{tool: Tool; count: number} | null>(null);
@@ -64,7 +66,12 @@ function App(): React.JSX.Element {
     const subscription = PluginManager.registerButtonListener({
       onButtonPress: event =>
         setPress({
-          tool: event?.id === RHYMES_BUTTON ? 'rhymes' : 'chords',
+          tool:
+            event?.id === RHYMES_BUTTON
+              ? 'rhymes'
+              : event?.id === SYLLABLES_BUTTON
+              ? 'syllables'
+              : 'chords',
           count: ++count,
         }),
     });
@@ -85,11 +92,14 @@ function App(): React.JSX.Element {
       </View>
     );
   }
-  return press.tool === 'rhymes' ? (
-    <RhymesView run={press.count} />
-  ) : (
-    <Chords run={press.count} />
-  );
+  switch (press.tool) {
+    case 'rhymes':
+      return <RhymesView run={press.count} />;
+    case 'syllables':
+      return <SyllablesView run={press.count} />;
+    case 'chords':
+      return <Chords run={press.count} />;
+  }
 }
 
 /** A chord name in the selection, and what to do with it. */

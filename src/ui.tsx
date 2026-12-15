@@ -82,6 +82,18 @@ export const styles = StyleSheet.create({
   // Words to tap in a paragraph, with room between the lines for a pen or a finger.
   words: {fontSize: 22, lineHeight: 44, color: '#000000'},
   picked: {backgroundColor: '#000000', color: '#ffffff'},
+  // A line of lyrics to tap, with its count of syllables on the left.
+  line: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    minHeight: 56,
+    padding: 12,
+    gap: 16,
+    borderWidth: 2,
+    borderColor: '#000000',
+  },
+  count: {minWidth: 72},
+  lineText: {flex: 1, gap: 4},
   // Stays at the bottom of the screen, under what scrolls.
   footer: {borderTopWidth: 2, borderColor: '#000000', paddingTop: 16, gap: 12},
   buttons: {flexDirection: 'row', flexWrap: 'wrap', gap: 24, marginTop: 16},

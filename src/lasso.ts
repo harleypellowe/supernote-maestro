@@ -1,7 +1,7 @@
 import {Element, PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
 import {boundsOf, typicalHeight} from './bounds';
 import {readHandwritten, type Reading} from './chord';
-import {groupWords, type Group} from './groups';
+import {groupWords, rowsOf, type Group} from './groups';
 import {ensurePermission, FILE_READ} from './permissions';
 
 const READ_TIMEOUT_MS = 15000;
@@ -132,6 +132,56 @@ export async function readText(): Promise<Text> {
       target: targetOf({notePath, page, pageSize}, written[0], strokes),
       strokes,
     };
+  } finally {
+    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
+  }
+}
+
+export interface Line {
+  /** As the handwriting recognition read it, or null if that failed. */
+  text: string | null;
+  box: Group['box'];
+}
+
+/** Reads the lassoed handwriting line by line, from top to bottom. */
+export async function readLines(): Promise<Line[]> {
+  const {pageSize, elements} = await openLasso(
+    'Maestro needs this to read the lines you select.',
+  );
+  try {
+    const {written, strokes} = await strokesIn(elements);
+    if (written.length === 0) {
+      throw new Error(
+        'There is no handwriting in the selection. Lasso the lines and try again.',
+      );
+    }
+    const lines: Line[] = [];
+    // One line at a time, because recognition may not keep the lines apart.
+    for (const row of rowsOf(groupWords(strokes))) {
+      let text: string | null = null;
+      try {
+        text = await recognize(
+          row.flatMap(group => group.strokes).map(i => written[i]),
+          pageSize,
+        );
+      } catch (e) {
+        // The user can still type this one.
+        console.warn('Reading a line failed', e);
+      }
+      lines.push({
+        text: text?.replace(/\s+/g, ' ').trim() ?? null,
+        box: row.reduce(
+          (box, group) => ({
+            left: Math.min(box.left, group.box.left),
+            top: Math.min(box.top, group.box.top),
+            right: Math.max(box.right, group.box.right),
+            bottom: Math.max(box.bottom, group.box.bottom),
+          }),
+          row[0].box,
+        ),
+      });
+    }
+    return lines;
   } finally {
     elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
   }

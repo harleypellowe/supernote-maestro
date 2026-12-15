@@ -2,7 +2,8 @@
 
 Lasso handwritten chord names, tap **Chords**, and Maestro draws a guitar chord diagram for each one
 into your note as pen strokes. Lasso a word of your lyrics and tap **Rhymes** to see words that rhyme
-with it, and add the ones you like to the note.
+with it, and add the ones you like to the note. Lasso a verse and tap **Syllables** to count the syllables
+in each line.
 
 **This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
 yet.
@@ -129,6 +130,21 @@ you can move or delete it. **Undo does not remove it.**
 The rhymes are for English, as most
 dictionaries give it for American speech, so some rhymes may not work in your accent. The dictionary has about
 48,000 common words. For a word it does not know, it uses one that ends with the same letters, and says so.
+
+### Syllables
+
+Lasso a verse, or a few lines, and tap **Syllables**. Maestro reads the handwriting one line at a time and
+shows the number of syllables in each line, with the number for each longer word, as in
+`I walk alone (2) tonight (2)`. If more than half of the lines have the same count, the others are marked,
+such as **2 syllables fewer than most**, so that you can find the lines that do not scan.
+
+* Some words are said in more than one way, such as `fire`, so the count is a range: `fire (1–2)`.
+* Words that are not in the dictionary get a count guessed from their spelling, with a question mark:
+  `flurbing (2?)`.
+* Tap a line to correct what Maestro read, or to type it as you sing it, and it counts it again.
+
+The counts come from the same dictionary as the rhymes, so they are for English as it is said in America.
+Maestro does not write anything into the note for this.
 
 ### Undo
 

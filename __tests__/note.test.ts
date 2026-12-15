@@ -1,7 +1,7 @@
 import {PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
 import {parseChord} from '../src/chord';
 import {writeChords, writeWords, type NewChord} from '../src/insert';
-import {readSelection, readText} from '../src/lasso';
+import {readLines, readSelection, readText} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
 import {STANDARD} from '../src/tuning';
 import {write} from './writing';
@@ -449,5 +449,29 @@ describe('rhymes', () => {
       'There is no room for the words',
     );
     expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+  });
+});
+
+describe('syllables', () => {
+  test('reads the selection line by line, from top to bottom', async () => {
+    writeNote(
+      ['Cof', 200, 500],
+      ['fio', 600, 500],
+      ['DAG', 200, 700],
+      ['Gm', 200, 900],
+    );
+    mockNote.texts = ['all  night\n', new Error('busy'), 'long'];
+    jest.spyOn(console, 'warn').mockImplementationOnce(() => {});
+    const lines = await readLines();
+    expect(lines.map(line => line.text)).toEqual(['all night', null, 'long']);
+    expect(lines[1].box).toMatchObject({left: 200, top: 700});
+    expect(lines[0].box.right).toBeGreaterThan(600);
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('says when there is no handwriting', async () => {
+    mockNote.elements = [];
+    mockNote.selected = [];
+    await expect(readLines()).rejects.toThrow('There is no handwriting');
   });
 });
