@@ -122,12 +122,16 @@ Lasso the chords up to where you are stuck, and tap **What comes next?** Maestro
 For ideas to replace a chord, tap the chord and then **Other chords instead**. You get the same chord with another color,
 such as `Cadd9` for `C`, and other chords that can take its place.
 
-Tap an idea to see its role in the key and a diagram, and then add it with or without the diagram. A new chord goes after
-the last one, or on the next line if there is no room. A replacement goes where the old name was, and **undo does not bring
-your handwriting back**.
+Tap an idea to see its role in the key and a diagram. You can add a chord that comes next with or without the diagram. It goes
+after the last one, or on the next line if there is no room.
+
+A chord to play instead first goes into the list, as `C → Cadd9`, so you can change several chords. **Replace names** then writes
+the new names where the old ones are, and **Replace names and add diagrams** also draws diagrams for all chords in the list.
+**Undo does not bring your handwriting back.** To keep the old chord after all, tap it and then **Go back to C**.
 
 The ideas follow common habits of songs, and are not rules. They depend on the key, so check that first. Maestro adds one
-chord at a time. While the chords are transposed on the screen, there are no ideas: replace the names first.
+next chord at a time, and not while some are changed on the screen: replace the names first. While the chords are transposed,
+there are no ideas at all.
 
 ### Transposing
 

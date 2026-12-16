@@ -821,11 +821,50 @@ test('replaces a chord with another one', async () => {
   await press('C');
   await press('Other chords instead');
   await press('Cadd9');
+  // It goes into the list, and not yet into the note.
+  await press('Use Cadd9');
+  expect(textOf(app.root)).toContain('C → Cadd9');
   expect(textOf(app.root)).toContain('undo does not bring it back');
-  await press('Replace C');
+  expect(writeChords).not.toHaveBeenCalled();
+  expect(labels()).not.toContain('Insert');
+  expect(labels()).not.toContain('What comes next?');
+  // The G stays as it is.
+  await press('Replace names');
   expect(written()).toEqual([
     {name: 'Cadd9', box: {}, shape: null, old: ['strokes of C']},
   ]);
+});
+
+test('keeps other chords through changes, and goes back to the old one', async () => {
+  await open('G', 'C');
+  await press('C');
+  await press('Other chords instead');
+  await press('Cadd9');
+  await press('Use Cadd9');
+  // Again, the ideas are for the chord in the note.
+  await press('C → Cadd9');
+  await press('Other chords instead');
+  expect(textOf(app.root)).toContain('instead of C?');
+  await press('Back');
+  await transpose('One semitone up', 2);
+  expect(textOf(app.root)).toContain('C → Dadd9');
+  await press('Use these chords');
+  await press('Replace names and add diagrams');
+  expect(written()).toMatchObject([
+    {name: 'A', old: ['strokes of G']},
+    {name: 'Dadd9', old: ['strokes of C']},
+  ]);
+
+  await reopen('G', 'C');
+  await press('C');
+  await press('Other chords instead');
+  await press('Cadd9');
+  await press('Use Cadd9');
+  await press('C → Cadd9');
+  await press('Go back to C');
+  expect(textOf(app.root)).not.toContain('→');
+  expect(shapes()).toEqual([USUAL, '-1,3,2,0,1,0']);
+  expect(labels()).toContain('Insert');
 });
 
 test('keeps the idea if there is no room for it', async () => {

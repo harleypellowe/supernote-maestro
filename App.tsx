@@ -267,7 +267,9 @@ interface Card {
   word: Word;
   /** As it is in the note, so before transposing. */
   chord: Chord | null;
-  /** For the transposed chord. */
+  /** What the user wants to play instead, also before transposing. */
+  instead?: Chord;
+  /** For the new chord. */
   shape: Shape | null;
   /** True if the shape was picked for this card only, so a new default does not change it. */
   picked: boolean;
@@ -322,6 +324,16 @@ const withChord = (chord: Chord | null, steps: number, settings: Settings) => {
     picked: false,
   };
 };
+
+/** The chord to play, before transposing. */
+const wantedChord = (card: Card) => card.instead ?? card.chord;
+
+/** A card with the usual shape for its chord. */
+const withUsualShape = (card: Card, steps: number, settings: Settings) => ({
+  ...card,
+  ...withChord(wantedChord(card), steps, settings),
+  chord: card.chord,
+});
 
 /** Chord diagrams and other help with chords. Starts again whenever `run` changes. */
 function Chords({
@@ -417,14 +429,14 @@ function Chords({
     );
 
   // The chord of each card, as it will be in the note.
-  const chords = transposeChords(
-    cards.map(card => card.chord),
-    semitones,
-  );
+  const chords = transposeChords(cards.map(wantedChord), semitones);
+  // Whether names in the note have to be replaced.
+  const hasNewNames =
+    semitones !== 0 || cards.some(card => card.instead && !card.leftOut);
   const newChords = cards.flatMap(
-    ({word, shape, leftOut}, index): NewChord[] => {
+    ({word, shape, leftOut, instead}, index): NewChord[] => {
       const chord = chords[index];
-      const old = semitones === 0 ? null : word.strokes;
+      const old = semitones === 0 && !instead ? null : word.strokes;
       return chord && !leftOut
         ? [{name: chord.name, box: word.box, shape, old}]
         : [];
@@ -665,9 +677,7 @@ function Chords({
     }
     settings.current = next;
     // Shapes that were picked before would be wrong now.
-    setCards(
-      cards.map(card => ({...card, ...withChord(card.chord, semitones, next)})),
-    );
+    setCards(cards.map(card => withUsualShape(card, semitones, next)));
     setScreen({name: 'chords', problem});
   };
 
@@ -684,10 +694,7 @@ function Chords({
     }
     // Shapes that were picked belong to the chords from before.
     setCards(
-      cards.map(card => ({
-        ...card,
-        ...withChord(card.chord, selected, settings.current),
-      })),
+      cards.map(card => withUsualShape(card, selected, settings.current)),
     );
     setSemitones(selected);
     setScreen({name: 'chords'});
@@ -778,19 +785,19 @@ function Chords({
     );
 
   const openIdeas = (kind: IdeasScreen['kind'], index: number) => {
-    const chord = chords[index]!;
+    const chord = kind === 'next' ? chords[index]! : cards[index].chord!;
     const key = chosen ?? guesses[0] ?? guessKeys([chord])[0];
     const find = kind === 'next' ? nextChords : substitutes;
     setScreen({name: 'ideas', kind, index, groups: find(chord, key, song)});
   };
 
-  const writeIdea = (
+  /** Writes a chord after the last one. */
+  const addIdea = (
     screenOfIdea: Extract<Screen, {name: 'idea'}>,
     withDiagram: boolean,
   ) => {
     const {idea, shape, from} = screenOfIdea;
     const {box, strokes} = cards[from.index].word;
-    const isNext = from.kind === 'next';
     const lineStart = Math.min(...cards.map(card => card.word.box.left));
     write(
       [
@@ -798,8 +805,8 @@ function Chords({
           name: idea.chord.name,
           box,
           shape: withDiagram ? shape : null,
-          old: isNext ? null : strokes,
-          ...(isNext && {after: {strokes, lineStart}}),
+          old: null,
+          after: {strokes, lineStart},
         },
       ],
       `Writing ${idea.chord.name}…`,
@@ -819,7 +826,12 @@ function Chords({
     );
     const changes = withChord(chord, semitones, settings.current);
     if (changes.shape) {
-      change(index, {...changes, unsure: false, leftOut: false});
+      change(index, {
+        ...changes,
+        instead: undefined,
+        unsure: false,
+        leftOut: false,
+      });
     } else {
       setScreen({
         name: 'correct',
@@ -937,6 +949,23 @@ function Chords({
                   onPress={() => openIdeas('instead', index)}
                 />
               )}
+              {cards[index].instead && (
+                <Button
+                  label={`Go back to ${
+                    transposeChords([cards[index].chord], semitones)[0]!.name
+                  }`}
+                  onPress={() =>
+                    change(index, {
+                      ...withChord(
+                        cards[index].chord,
+                        semitones,
+                        settings.current,
+                      ),
+                      instead: undefined,
+                    })
+                  }
+                />
+              )}
               <Button
                 label="Back"
                 onPress={() => setScreen({name: 'chords'})}
@@ -1034,7 +1063,7 @@ function Chords({
       }
       case 'tempo': {
         const {problem} = screen;
-        const canInsert = semitones === 0 && chordsInNote.length > 0;
+        const canInsert = !hasNewNames && chordsInNote.length > 0;
         const move = (by: number) => {
           const next = (Number(input) || DEFAULT_TEMPO) + by;
           setInput(
@@ -1078,8 +1107,8 @@ function Chords({
                   ? `It can also write ${
                       timeSignature ? `${timeSignature} and the tempo` : 'it'
                     } over the first chord you selected. A tempo that is already there stays, so erase that first.`
-                  : semitones !== 0
-                  ? 'To write it into the note, replace the transposed names first.'
+                  : hasNewNames
+                  ? 'To write it into the note, replace the names of the changed chords first.'
                   : 'To write it into the note, select a chord.')}
             </Text>
             <View style={styles.buttons}>
@@ -1188,7 +1217,7 @@ function Chords({
           // After a whole octave, the chords are the same again.
           setScreen({name: 'transpose', selected: (selected + by) % 12 || 0});
         const before = cards.map(card => card.chord);
-        const moved = transposeChords(before, selected);
+        const moved = transposeChords(cards.map(wantedChord), selected);
         const changes = new Set(
           before.flatMap((chord, i) =>
             chord ? arrow(chord.name, moved[i]!.name) : [],
@@ -1414,7 +1443,7 @@ function Chords({
       }
       case 'ideas': {
         const {kind, index, groups} = screen;
-        const {name} = chords[index]!;
+        const {name} = (kind === 'next' ? chords[index] : cards[index].chord)!;
         const key = chosen ?? guesses[0];
         return (
           <>
@@ -1470,8 +1499,9 @@ function Chords({
       case 'idea': {
         const {idea, shape, from, problem} = screen;
         const {name} = idea.chord;
-        const old = chords[from.index]!.name;
         const isNext = from.kind === 'next';
+        const old = (isNext ? chords[from.index] : cards[from.index].chord)!
+          .name;
         return (
           <>
             <Text style={styles.text}>
@@ -1501,22 +1531,32 @@ function Chords({
             <Text style={styles.text}>
               {isNext
                 ? `Maestro writes it after ${old}, or on the next line if there is no room. Undo does not remove it, but it stays selected where possible, so that you can delete it.`
-                : `The new name replaces your handwriting, and undo does not bring it back. A diagram for ${old} that is already in the note does not change.`}
+                : 'This does not change your note yet. You can change other chords, too, and then replace the names together.'}
             </Text>
             {problem && <Text style={styles.text}>{problem}</Text>}
             <View style={styles.buttons}>
-              <Button
-                label={isNext ? `Add ${name}` : `Replace ${old}`}
-                onPress={() => writeIdea(screen, false)}
-              />
-              {shape && (
+              {isNext ? (
                 <Button
-                  label={
-                    isNext
-                      ? 'Add it with a diagram'
-                      : 'Replace it and add a diagram'
+                  label={`Add ${name}`}
+                  onPress={() => addIdea(screen, false)}
+                />
+              ) : (
+                <Button
+                  label={`Use ${name}`}
+                  onPress={() =>
+                    change(from.index, {
+                      instead: idea.chord,
+                      shape,
+                      picked: false,
+                      leftOut: false,
+                    })
                   }
-                  onPress={() => writeIdea(screen, true)}
+                />
+              )}
+              {isNext && shape && (
+                <Button
+                  label="Add it with a diagram"
+                  onPress={() => addIdea(screen, true)}
                 />
               )}
               <Button label="Back" onPress={() => setScreen(from)} />
@@ -1590,7 +1630,7 @@ function Chords({
                 />
               </View>
             )}
-            {semitones !== 0 && (
+            {hasNewNames && (
               <Text style={styles.text}>
                 The new names replace your handwriting, and undo does not bring
                 it back. Diagrams that are already in the note do not change.
@@ -1603,7 +1643,7 @@ function Chords({
               <Text style={styles.text}>{screen.problem}</Text>
             )}
             <View style={styles.buttons}>
-              {semitones === 0 && hasDiagrams && (
+              {!hasNewNames && hasDiagrams && (
                 <Button
                   label="Insert"
                   onPress={() =>
@@ -1614,18 +1654,20 @@ function Chords({
                   }
                 />
               )}
-              {semitones !== 0 && newChords.length > 0 && (
+              {hasNewNames && newChords.length > 0 && (
                 <Button
                   label="Replace names"
                   onPress={() =>
                     write(
-                      newChords.map(chord => ({...chord, shape: null})),
+                      newChords
+                        .filter(chord => chord.old)
+                        .map(chord => ({...chord, shape: null})),
                       'Replacing the names…',
                     )
                   }
                 />
               )}
-              {semitones !== 0 && hasDiagrams && (
+              {hasNewNames && hasDiagrams && (
                 <Button
                   label="Replace names and add diagrams"
                   onPress={() =>
@@ -1648,7 +1690,7 @@ function Chords({
                   }
                 />
               )}
-              {semitones === 0 && lastIndex >= 0 && (
+              {!hasNewNames && lastIndex >= 0 && (
                 <Button
                   label="What comes next?"
                   onPress={() => openIdeas('next', lastIndex)}
