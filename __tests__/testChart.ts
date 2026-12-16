@@ -1,7 +1,8 @@
-import {parseChord} from './chord';
-import type {Bar, Chart, Strum} from './chart';
-import {shapeOf} from './shapes';
-import {STANDARD} from './tuning';
+import type {Chart, ChartBar} from '../src/chart';
+import {parseChord} from '../src/chord';
+import type {Strum} from '../src/sequence';
+import {shapeOf} from '../src/shapes';
+import {STANDARD} from '../src/tuning';
 
 // "Auld Lang Syne" by Robert Burns, which is in the public domain. Only the capitals that
 // Maestro can write are used, so far.
@@ -23,23 +24,29 @@ const BARS: [string, string][] = [
   ['F G7', 'for days of auld'],
   ['C', 'lang syne'],
 ];
-const PATTERN: Strum[] = [null, null, 'down', null, 'down', 'up', 'down', 'up'];
+const STRUMS: Strum[] = [
+  'down',
+  null,
+  'down',
+  null,
+  'down',
+  'up',
+  'down',
+  'up',
+];
 
-/** Always the same 16 bars, to measure how long writing a chart takes. */
+/** 16 bars, as tried on the device. */
 export const testChart = (): Chart => ({
   timeSignature: '4/4',
-  bars: BARS.map(([names, words]): Bar => {
-    const chords = names.split(' ').map((name, i) => ({
-      slot: i * 4,
-      name,
-      shape: shapeOf(parseChord(name)!, STANDARD),
-    }));
-    return {
-      chords,
-      strums: PATTERN.map((strum, slot) =>
-        chords.some(chord => chord.slot === slot) ? null : strum,
-      ),
+  bars: BARS.map(
+    ([names, words]): ChartBar => ({
+      chords: names.split(' ').map((name, i) => ({
+        slot: i * 4,
+        name,
+        shape: shapeOf(parseChord(name)!, STANDARD),
+      })),
+      strums: STRUMS,
       words: words.split(' '),
-    };
-  }),
+    }),
+  ),
 });

@@ -1,0 +1,128 @@
+import {FileUtils} from 'sn-plugin-lib';
+import {beatStrums, emptyBar, type Sequence} from '../src/sequence';
+import {
+  allSaved,
+  deleteSequence,
+  loadSequences,
+  saveSequence,
+} from '../src/sequenceStore';
+import {readSettings, saveSetting} from '../src/settings';
+
+// Real folders, with the behavior of the SDK's RTNFileModule.java.
+jest.mock('sn-plugin-lib', () => {
+  const fs = require('fs');
+  const dir = fs
+    .mkdtempSync(require('path').join(require('os').tmpdir(), 'maestro-'))
+    .replace(/\\/g, '/');
+  return {
+    PluginManager: {getPluginDirPath: async () => dir},
+    FileUtils: {
+      exists: async (path: string) => fs.existsSync(path),
+      makeDir: jest.fn(async (path: string) => {
+        const name = path.split('/').pop()!;
+        if (Buffer.byteLength(name) > 255 || /[:*?"<>|\\]/.test(name)) {
+          return false;
+        }
+        fs.mkdirSync(path, {recursive: true});
+        return true;
+      }),
+      deleteDir: jest.fn(async (path: string) => {
+        fs.rmSync(path, {recursive: true});
+        return true;
+      }),
+      listFiles: async (path: string) => {
+        const names: string[] = fs.readdirSync(path);
+        return names.length
+          ? names.map(name => ({path: `${path}/${name}`, type: 0}))
+          : null;
+      },
+    },
+  };
+});
+
+const NOTE = '/Note/b.note';
+const song = (id: string, name: string, count = 2): Sequence => ({
+  id,
+  name,
+  timeSignature: '6/8',
+  bars: Array.from({length: count}, (_, i) => ({
+    chords: [
+      {slot: 0, name: 'F#m7'},
+      {slot: 3, name: 'G/B'},
+    ],
+    strums: beatStrums('6/8').map((s, slot) => (slot === 5 ? 'up' : s)),
+    words: i % 2 ? [] : ["don't", '100%~!', '(ça)', '歌*', 'a=b/c', "'"],
+  })),
+});
+const load = async () => (await loadSequences(NOTE)).sequences;
+
+afterEach(async () => {
+  for (const {id} of await load()) {
+    await deleteSequence(NOTE, id);
+  }
+  jest.restoreAllMocks();
+});
+
+test('keeps everything, whatever the words are', async () => {
+  const long = song('b', "Chorus ~!'(", 64);
+  const empty = {...song('c', 'Empty'), bars: [emptyBar('6/8')]};
+  const none = {...song('d', 'None'), bars: []};
+  for (const sequence of [none, long, empty, song('a', 'Verse')]) {
+    await saveSequence(NOTE, sequence);
+  }
+  expect(await load()).toEqual([song('a', 'Verse'), long, empty, none]);
+  expect((await loadSequences('/Note/c.note')).sequences).toEqual([]);
+  // The settings are somewhere else.
+  await saveSetting(NOTE, 'tempo', '96');
+  expect([...(await readSettings(NOTE))]).toEqual([['tempo', '96']]);
+});
+
+test('saves only the last of several changes', async () => {
+  const make = jest.mocked(FileUtils.makeDir);
+  make.mockClear();
+  saveSequence(NOTE, song('a', 'One'));
+  saveSequence(NOTE, song('a', 'Two'));
+  saveSequence(NOTE, song('a', 'Three'));
+  await allSaved();
+  expect((await load()).map(s => s.name)).toEqual(['Three']);
+  const versions = make.mock.calls.map(([path]) => /a-(\d+)-/.exec(path)![1]);
+  expect(new Set(versions).size).toBe(1);
+});
+
+test('keeps the old version if saving stops in the middle', async () => {
+  const old = song('a', 'Old', 20);
+  await saveSequence(NOTE, old);
+  jest
+    .mocked(FileUtils.makeDir)
+    .mockImplementationOnce(
+      jest.mocked(FileUtils.makeDir).getMockImplementation()!,
+    )
+    .mockResolvedValueOnce(false);
+  await expect(saveSequence(NOTE, song('a', 'New', 20))).rejects.toThrow(
+    'Saving the sequence failed',
+  );
+  expect(await load()).toEqual([old]);
+  // The next change goes through.
+  await saveSequence(NOTE, song('a', 'Newer', 20));
+  expect((await load()).map(s => s.name)).toEqual(['Newer']);
+});
+
+test('a deleted sequence stays away, also one that is still being saved', async () => {
+  await saveSequence(NOTE, song('a', 'One'));
+  const saving = saveSequence(NOTE, song('a', 'Two'));
+  await deleteSequence(NOTE, 'a');
+  await saving;
+  expect(await load()).toEqual([]);
+});
+
+test('counts sequences from a later version of Maestro', async () => {
+  await FileUtils.makeDir(`${await dirOf()}/x-1-0-1=9~new~format`);
+  await saveSequence(NOTE, song('a', 'One'));
+  const {sequences, unreadable} = await loadSequences(NOTE);
+  expect([sequences.length, unreadable]).toEqual([1, 1]);
+});
+
+const dirOf = async () => {
+  const {PluginManager} = require('sn-plugin-lib');
+  return `${await PluginManager.getPluginDirPath()}/notes${NOTE}/sequences`;
+};

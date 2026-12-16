@@ -19,6 +19,7 @@ yet.
 * Finds a capo position that makes the chords easier to play.
 * Remembers the tempo of the song in beats per minute (BPM) and its time signature, and writes them over the first chord.
 * Suggests chords that could come next, or that could replace one, and writes them into the note.
+* Divides a song into bars, with chords, strumming and lyrics in each, and keeps them with the note.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
@@ -246,6 +247,29 @@ letter, and Maestro compares its last word with the earlier lines of the verse t
 Common meter and long meter are often written with only the second and fourth lines rhyming. Choose the ballad
 stanza, or make your own form with `ABCB`, if yours are.
 
+### Sequences
+
+A sequence is a part of a song, such as a verse, divided into bars. Lasso the chords together with the lyrics under them, tap
+**Chords**, and then the **Sequences** tab and **New from the selection**. Maestro shows which lines it read as chords and which as
+lyrics. Correct them if needed, and tap **Make the bars**.
+
+Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines between the chords,
+those divide the line instead. The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
+
+* **Bars:** tap a bar to edit, copy, cut or delete it, or to add one after it. After **Copy** or **Cut**, tap another bar and then
+  **Paste before** or **Paste after**. The chords, strumming and lyrics go along with the bar.
+* **Lyrics:** tap a word, or the first and the last of several, and then the bar to move them to. Words from an earlier bar go to its
+  beginning, and words from a later bar go to its end. The words in between move along, so the lyrics keep their order.
+* **Chords and strumming:** **Edit** shows the bar as eighth notes. Tap one to set a chord there, or to change the strum: down, up
+  or none. **Use this strumming in all bars** copies it to the others.
+* **Undo** takes back your changes one by one, until you leave the sequence.
+* **Duplicate** copies a sequence with its lyrics, or only the music for another verse.
+
+Every change is saved right away. To open the sequences of a note again, tap **Sequences** in its toolbar. No selection is needed.
+Like the other settings, they are lost if you rename or move the note.
+
+Maestro cannot write a sequence into the note yet. Transposing the chords does not change sequences.
+
 ### Undo
 
 **Undo does not remove the diagrams or new names.** They stay selected where possible, so that you can delete them
@@ -266,7 +290,7 @@ Maestro has no internet permission. It passes the selected writing to the handwr
 the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
 diagrams and rhymes, and for replacing names and words.
 
-The instrument, the tuning, the capo, the key, tempo and time signature you choose, and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, and your sequences with their lyrics stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

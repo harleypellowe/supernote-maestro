@@ -1,5 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {capoOption, suggestCapos, type CapoOption} from './src/capo';
 import {parseChord, type Chord} from './src/chord';
@@ -57,7 +64,8 @@ import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
 import {LyricsView} from './src/LyricsView';
-import {SequenceTestView} from './src/SequenceTestView';
+import {SequencesView} from './src/SequencesView';
+import {allSaved} from './src/sequenceStore';
 import {
   INSTRUMENTS,
   isSameTuning,
@@ -68,7 +76,14 @@ import {
   type Instrument,
   type Tuning,
 } from './src/tuning';
-import {afterRedraw, Button, close, message, styles} from './src/ui';
+import {
+  afterRedraw,
+  Button,
+  close as closeNow,
+  message,
+  styles,
+  Tabs,
+} from './src/ui';
 
 // The lasso button for lyrics is 301, and the one for chords is 300. Before version 0.13 there was
 // also 302, for syllables, which the Supernote may still show after an update.
@@ -79,6 +94,11 @@ const SEQUENCES_BUTTON = 303;
 const PRESS_WAIT_MS = 1000;
 // Where the tempo starts, in beats per minute.
 const DEFAULT_TEMPO = 120;
+
+const close = async () => {
+  await allSaved();
+  await closeNow();
+};
 
 type Tool = 'chords' | 'lyrics' | 'sequences';
 
@@ -116,12 +136,85 @@ function App(): React.JSX.Element {
     );
   }
   if (press.tool === 'sequences') {
-    return <SequenceTestView run={press.count} />;
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Maestro</Text>
+        <SequencesView selection={null} run={press.count} />
+      </View>
+    );
   }
   return press.tool === 'lyrics' ? (
     <LyricsView run={press.count} />
   ) : (
-    <Chords run={press.count} />
+    <ChordTools run={press.count} />
+  );
+}
+
+const TABS = ['Chords', 'Sequences'] as const;
+type Tab = (typeof TABS)[number];
+
+/** The tools for lassoed chords, as tabs. Starts again whenever `run` changes. */
+function ChordTools({run}: {run: number}): React.JSX.Element {
+  const [tab, setTab] = useState<Tab>('Chords');
+  // What was read, for the sequences. The number goes up with every reading.
+  const [read, setRead] = useState<{id: number; selection: Selection} | null>(
+    null,
+  );
+  // The sequences do no work until their tab is opened.
+  const [isOpened, setIsOpened] = useState(false);
+  // How often the user tapped the tab that was open, to go back to its main screen.
+  const [home, setHome] = useState({Chords: 0, Sequences: 0});
+  // Without tabs while writing, so that the same chords are not added twice.
+  const [isWriting, setIsWriting] = useState(false);
+  const readings = useRef(0);
+
+  useEffect(() => setTab('Chords'), [run]);
+
+  const onRead = useCallback((selection: Selection | null) => {
+    setRead(selection && {id: ++readings.current, selection});
+    setIsOpened(false);
+    setIsWriting(false);
+  }, []);
+
+  const pageStyle = (name: Tab) => (name === tab ? styles.page : styles.hidden);
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Maestro</Text>
+      {read && !isWriting && (
+        <Tabs
+          names={TABS}
+          selected={tab}
+          onPress={name => {
+            Keyboard.dismiss();
+            if (name === tab) {
+              setHome(old => ({...old, [name]: old[name] + 1}));
+            }
+            setTab(name);
+            setIsOpened(isOpened || name === 'Sequences');
+          }}
+        />
+      )}
+      {/* Both stay there once opened, so that nothing is lost by switching. */}
+      <View style={pageStyle('Chords')}>
+        <Chords
+          run={run}
+          home={home.Chords}
+          onRead={onRead}
+          onWriting={setIsWriting}
+        />
+      </View>
+      {read && isOpened && (
+        <View key={read.id} style={pageStyle('Sequences')}>
+          <SequencesView
+            selection={{
+              notePath: read.selection.target.notePath,
+              lines: read.selection.lines,
+            }}
+            home={home.Sequences}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -187,7 +280,18 @@ const withChord = (chord: Chord | null, steps: number, settings: Settings) => {
 };
 
 /** Chord diagrams and other help with chords. Starts again whenever `run` changes. */
-function Chords({run}: {run: number}): React.JSX.Element {
+function Chords({
+  run,
+  home,
+  onRead,
+  onWriting,
+}: {
+  run: number;
+  /** Goes up to show all chords again. */
+  home: number;
+  onRead: (selection: Selection | null) => void;
+  onWriting: (isWriting: boolean) => void;
+}): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'working',
     text: 'Reading the chord names…',
@@ -204,6 +308,7 @@ function Chords({run}: {run: number}): React.JSX.Element {
   const open = useCallback(async () => {
     const id = ++task.current;
     setScreen({name: 'working', text: 'Reading the chord names…'});
+    onRead(null);
     await afterRedraw();
     try {
       const read = await readSelection();
@@ -228,18 +333,44 @@ function Chords({run}: {run: number}): React.JSX.Element {
         setCards(next);
         setSemitones(0);
         setScreen({name: 'chords', problem});
+        onRead(read);
       }
     } catch (e) {
       if (id === task.current) {
         setScreen({name: 'failed', text: message(e)});
       }
     }
-  }, []);
+  }, [onRead]);
 
   // The view may stay mounted between uses, so start again on each press.
   useEffect(() => {
     open();
   }, [open, run]);
+
+  useEffect(() => {
+    setScreen(old =>
+      old.name === 'working' || old.name === 'failed' ? old : {name: 'chords'},
+    );
+  }, [home]);
+
+  // The words of lines that Maestro took for lyrics.
+  const lyrics =
+    selection.current?.allWords.filter(
+      word => !cards.some(card => card.word === word),
+    ) ?? [];
+
+  const readLyricsAsChords = () =>
+    setCards(
+      selection.current!.allWords.map(
+        word =>
+          cards.find(card => card.word === word) ?? {
+            word,
+            ...withChord(word.chord, semitones, settings.current),
+            unsure: word.unsure,
+            leftOut: false,
+          },
+      ),
+    );
 
   // The chord of each card, as it will be in the note.
   const chords = transposeChords(
@@ -283,6 +414,7 @@ function Chords({run}: {run: number}): React.JSX.Element {
     const id = ++task.current;
     const {target} = selection.current!;
     setScreen({name: 'working', text});
+    onWriting(true);
     await afterRedraw();
     try {
       await ensurePermission(
@@ -293,6 +425,7 @@ function Chords({run}: {run: number}): React.JSX.Element {
     } catch (e) {
       if (id === task.current) {
         setScreen({...back, problem: message(e)});
+        onWriting(false);
       }
       return;
     }
@@ -657,15 +790,12 @@ function Chords({run}: {run: number}): React.JSX.Element {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Maestro</Text>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled">
-        {renderScreen()}
-      </ScrollView>
-    </View>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled">
+      {renderScreen()}
+    </ScrollView>
   );
 
   function renderScreen() {
@@ -1390,8 +1520,9 @@ function Chords({run}: {run: number}): React.JSX.Element {
         return (
           <>
             <Text style={styles.text}>
-              Check the chords. Tap one to change its shape, correct it or leave
-              it out.
+              {cards.length > 0
+                ? 'Check the chords. Tap one to change its shape, correct it or leave it out.'
+                : 'There are no chord names in the selection.'}
             </Text>
             <View style={styles.cards}>
               {cards.map((card, index) => (
@@ -1404,6 +1535,17 @@ function Chords({run}: {run: number}): React.JSX.Element {
                 </Pressable>
               ))}
             </View>
+            {lyrics.length > 0 && (
+              <View style={styles.row}>
+                <Text style={[styles.text, styles.lineText]}>
+                  Maestro took some of the lines for lyrics and left them out.
+                </Text>
+                <Button
+                  label="Read them as chords"
+                  onPress={readLyricsAsChords}
+                />
+              </View>
+            )}
             {semitones !== 0 && (
               <Text style={styles.text}>
                 The new names replace your handwriting, and undo does not bring

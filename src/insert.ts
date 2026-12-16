@@ -460,7 +460,7 @@ async function check(
 }
 
 /** Selects the strokes, or nothing if that would also select something else. */
-export async function selectOnly(
+async function selectOnly(
   strokes: Point[][],
   {pageSize}: Target,
 ): Promise<void> {
@@ -499,7 +499,7 @@ async function countSelected(): Promise<number | null> {
   }
 }
 
-export async function createStroke(
+async function createStroke(
   stroke: NewStroke,
   target: Target,
 ): Promise<Element> {
@@ -539,11 +539,11 @@ async function readPage(target: Target): Promise<Element[]> {
   );
 }
 
-export function countStrokes(elements: Element[]): number {
+function countStrokes(elements: Element[]): number {
   return elements.filter(e => e.type === Element.TYPE_STROKE).length;
 }
 
 // Point data lives in a native cache until it is released.
-export function recycle(elements: Element[]) {
+function recycle(elements: Element[]) {
   elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
 }

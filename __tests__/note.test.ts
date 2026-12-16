@@ -11,6 +11,7 @@ import {
 } from '../src/insert';
 import {findWord, readLines, readSelection} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
+import {textOfLine} from '../src/song';
 import {STANDARD} from '../src/tuning';
 import {write} from './writing';
 
@@ -147,6 +148,58 @@ test('reads each chord name, and skips bar lines', async () => {
   expect(words.map(word => word.chord?.name)).toEqual(['C', 'Am7']);
   expect(target).toMatchObject({page: 2, layer: 1});
   expect(mockNote.cache.size).toBe(0);
+});
+
+describe('chords and lyrics in one selection', () => {
+  const barLine = (x: number, top: number, bottom: number) => {
+    const line = mockElement([
+      {x, y: top},
+      {x: x + 4, y: bottom},
+    ]);
+    mockNote.elements = [...mockNote.elements, line];
+    mockNote.selected = mockNote.elements;
+  };
+
+  test('tells them apart, and reads the lyrics as a whole', async () => {
+    writeNote(
+      ['C', 200, 500],
+      ['Am', 700, 500],
+      ['of', 200, 700],
+      // With a dot, which is not a word of its own.
+      ['i', 500, 700],
+      ['of', 800, 700],
+      ['i', 1100, 700],
+    );
+    // Three words are enough to know that the line has no chords.
+    const {words, allWords, lines} = await read(
+      ...['C', 'Am', 'oil', 'off', 'fig', 'oil of figs now'],
+    );
+    expect(words.map(word => word.chord?.name)).toEqual(['C', 'Am']);
+    expect(allWords).toHaveLength(6);
+    expect(lines.map(line => [line.kind, textOfLine(line)])).toEqual([
+      ['chords', 'C Am'],
+      ['lyrics', 'oil of figs now'],
+    ]);
+    expect(lines[1].items[2].left).toBeCloseTo(800, -2);
+    expect(mockNote.texts).toHaveLength(0);
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('finds bar lines, also through both lines', async () => {
+    writeNote(
+      ['C', 200, 500],
+      ['|', 500, 500],
+      ['Am', 700, 500],
+      ['of', 200, 700],
+    );
+    barLine(1000, 480, 780);
+    const {lines} = await read('C', 'l', 'Am', 'oil', 'oil');
+    expect(lines).toHaveLength(2);
+    expect(lines[0].items).toHaveLength(2);
+    const [short, long] = [...lines[0].barLines].sort((a, b) => a - b);
+    expect(short).toBeCloseTo(500, -2);
+    expect(long).toBe(1000);
+  });
 });
 
 test('still offers a chord that could not be read', async () => {

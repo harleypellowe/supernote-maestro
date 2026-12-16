@@ -1,8 +1,9 @@
 import {Element, PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
 import {boundsOf, typicalHeight} from './bounds';
 import {readHandwritten, type Reading} from './chord';
-import {groupWords, rowsOf, type Group} from './groups';
+import {groupWords, joinMarks, rowsOf, type Group} from './groups';
 import {ensurePermission, FILE_READ} from './permissions';
+import {kindOf, placeItems, type SongLine} from './song';
 
 const READ_TIMEOUT_MS = 15000;
 // Bar lines, rhythm slashes and the like.
@@ -34,8 +35,18 @@ export interface Word extends Reading {
 
 export interface Selection {
   target: Target;
+  /** The chord names, without the words of lines with lyrics. */
   words: Word[];
+  /** Also those of the lyrics, as far as they were read one by one. */
+  allWords: Word[];
+  /** The same lines as chords and lyrics, for a sequence. */
+  lines: SongLine[];
 }
+
+// Relative to the height of the writing. A bar line can go through the chords and the lyrics.
+const LONG_LINE = 2.2;
+// After this many words that are no chords, a line is read as a whole, which is faster.
+const ENOUGH_WORDS = 3;
 
 /** Returns the result of an SDK call, or throws with the SDK's error message. */
 export function unwrap<T>(response: unknown, action: string): T {
@@ -54,7 +65,22 @@ export function unwrap<T>(response: unknown, action: string): T {
   return r.result;
 }
 
-/** Reads the lassoed handwriting, word by word, with Supernote's own recognition. */
+/** The note that is open now. */
+export async function openNotePath(): Promise<string> {
+  await ensurePermission(
+    FILE_READ,
+    'Maestro needs this to find the sequences of your note.',
+  );
+  return unwrap<string>(
+    await PluginCommAPI.getCurrentFilePath(),
+    'Reading the note path',
+  );
+}
+
+/**
+ * Reads the lassoed handwriting with Supernote's own recognition: chord names word by word,
+ * and lyrics line by line.
+ */
 export async function readSelection(): Promise<Selection> {
   const {notePath, page, pageSize, elements} = await openLasso(
     'Maestro needs this to read the chord names you select.',
@@ -68,39 +94,104 @@ export async function readSelection(): Promise<Selection> {
       );
     }
 
+    const height = typicalHeight(strokes);
+    const isLongLine = (stroke: Point[]) => {
+      const box = boundsOf([stroke]);
+      return (
+        box.bottom - box.top > LONG_LINE * height && isUpright(stroke, 1 / 8)
+      );
+    };
+    const longLines = strokes
+      .filter(isLongLine)
+      .map(stroke => boundsOf([stroke]));
+    // Without those lines, which would join the chords and the lyrics.
+    const rest = strokes.flatMap((stroke, i) => (isLongLine(stroke) ? [] : i));
+    const groups = groupWords(rest.map(i => strokes[i])).map(group => ({
+      box: group.box,
+      strokes: group.strokes.map(i => rest[i]),
+    }));
+
+    const allWords: Word[] = [];
     const words: Word[] = [];
-    for (const group of groupWords(strokes)) {
-      let raw: string | null = null;
-      try {
-        raw = await recognize(
-          group.strokes.map(i => written[i]),
-          pageSize,
-        );
-      } catch (e) {
-        // The user can still type this one.
-        console.warn('Reading a word failed', e);
+    const lines: SongLine[] = [];
+    for (const row of rowsOf(joinMarks(groups, height))) {
+      const found: Word[] = [];
+      const top = Math.min(...row.map(group => group.box.top));
+      const bottom = Math.max(...row.map(group => group.box.bottom));
+      const barLines = longLines
+        .filter(box => box.top < bottom && box.bottom > top)
+        .map(box => box.left);
+      let isSung = false;
+      for (const group of row) {
+        let raw: string | null = null;
+        if (!isSung) {
+          try {
+            raw = await recognize(
+              group.strokes.map(i => written[i]),
+              pageSize,
+            );
+          } catch (e) {
+            // The user can still type this one.
+            console.warn('Reading a word failed', e);
+          }
+        }
+        const own = group.strokes.map(i => strokes[i]);
+        const isSeparator =
+          raw !== null &&
+          own.length <= 2 &&
+          SEPARATOR.test(raw.replace(/\s/g, '')) &&
+          isThin(own);
+        if (!isSeparator) {
+          found.push({
+            box: group.box,
+            strokes: own,
+            raw,
+            ...readHandwritten(raw ?? ''),
+          });
+          const raws = found.map(word => word.raw);
+          isSung ||= raws.length >= ENOUGH_WORDS && kindOf(raws) === 'lyrics';
+        } else if (own.length === 1 && isUpright(own[0], 1 / 3)) {
+          barLines.push(group.box.left);
+        }
       }
-      const isSeparator =
-        raw !== null &&
-        group.strokes.length <= 2 &&
-        SEPARATOR.test(raw.replace(/\s/g, '')) &&
-        isThin(group.strokes.map(i => strokes[i]));
-      if (!isSeparator) {
-        words.push({
-          box: group.box,
-          strokes: group.strokes.map(i => strokes[i]),
-          raw,
-          ...readHandwritten(raw ?? ''),
-        });
+      if (found.length === 0) {
+        continue;
+      }
+      const raws = found.map(word => word.raw);
+      const kind = isSung ? 'lyrics' : kindOf(raws);
+      allWords.push(...found);
+      if (kind === 'chords') {
+        words.push(...found);
+        const items = found.map(({chord, raw, box}) => ({
+          text: chord?.name ?? (raw?.replace(/\s/g, '') || '?'),
+          left: box.left,
+          right: box.right,
+        }));
+        lines.push({kind, items, barLines});
+      } else {
+        let text = raws.join(' ');
+        try {
+          // The whole line is easier to read than its words.
+          text = await recognize(
+            row.flatMap(group => group.strokes).map(i => written[i]),
+            pageSize,
+          );
+        } catch (e) {
+          console.warn('Reading a line failed', e);
+        }
+        const boxes = found.map(word => word.box);
+        lines.push({kind, items: placeItems(text, boxes), barLines});
       }
     }
-    if (words.length === 0) {
+    if (lines.length === 0) {
       throw new Error('There are no chord names in the selection.');
     }
 
     return {
       target: targetOf({notePath, page, pageSize}, written[0], strokes),
       words,
+      allWords,
+      lines,
     };
   } finally {
     // Not earlier, because recognition skips elements that are released.
@@ -375,6 +466,12 @@ async function recognize(
   } finally {
     clearTimeout(timer!);
   }
+}
+
+/** True for a straight line from top to bottom, up to this wide for its height. */
+function isUpright(stroke: Point[], width: number): boolean {
+  const {left, top, right, bottom} = boundsOf([stroke]);
+  return right - left <= (bottom - top) * width;
 }
 
 /** True for a line, as opposed to a letter that was misread as one. */

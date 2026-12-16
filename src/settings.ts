@@ -45,18 +45,23 @@ export async function saveSetting(
 // Android does not allow an asterisk in the name of a folder either.
 const encode = (text: string) => encodeURIComponent(text).replace(/\*/g, '%2A');
 
-async function folderOf(notePath: string | typeof ALL_NOTES): Promise<string> {
+/** Where things are kept for a note, or for all notes. */
+export async function folderOf(
+  notePath: string | typeof ALL_NOTES,
+  kind: 'settings' | 'sequences' = 'settings',
+): Promise<string> {
   const dir = await PluginManager.getPluginDirPath();
   if (!dir) {
     throw new Error('The plugin folder is not available.');
   }
   const base = dir.replace(/\/+$/, '');
   return notePath === ALL_NOTES
-    ? `${base}/shared/settings`
-    : `${base}/notes/${notePath.replace(/^\/+/, '')}/settings`;
+    ? `${base}/shared/${kind}`
+    : `${base}/notes/${notePath.replace(/^\/+/, '')}/${kind}`;
 }
 
-async function readEntries(folder: string) {
+/** The paths of everything in a folder, which does not have to exist. */
+export async function listFolder(folder: string): Promise<string[]> {
   if (!(await FileUtils.exists(folder))) {
     return [];
   }
@@ -64,7 +69,11 @@ async function readEntries(folder: string) {
   const files = (await FileUtils.listFiles(folder)) as unknown as
     | {path: string}[]
     | null;
-  return (files ?? []).flatMap(({path}) => {
+  return (files ?? []).map(({path}) => path);
+}
+
+async function readEntries(folder: string) {
+  return (await listFolder(folder)).flatMap(path => {
     const match = /([^/=]+)=([^/=]*)$/.exec(path);
     return match
       ? [

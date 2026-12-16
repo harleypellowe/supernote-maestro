@@ -2,21 +2,17 @@ import type {Point} from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
 import {densify, diagramBox, drawDiagram} from './diagram';
 import {drawName} from './lettering';
+import {slotsOf, type Bar, type BarChord} from './sequence';
 import type {Shape} from './shapes';
 
-export type Strum = 'down' | 'up' | null;
-
-export interface Bar {
-  /** Each starts in a slot, from left to right, and counts as the strum of that slot. */
-  chords: {slot: number; name: string; shape: Shape | null}[];
-  /** One for each slot, which is an eighth note. */
-  strums: Strum[];
-  words: string[];
+/** A bar with the shapes to draw. A chord can have a strum in the same slot, under it. */
+export interface ChartBar extends Bar {
+  chords: (BarChord & {shape: Shape | null})[];
 }
 
 export interface Chart {
   timeSignature: string;
-  bars: Bar[];
+  bars: ChartBar[];
 }
 
 /** Which chords get a diagram under their name. */
@@ -27,12 +23,6 @@ export interface ChartRow {
   bars: number;
   height: number;
   strokes: Point[][];
-}
-
-/** The number of eighth notes in a bar, such as 8 in 4/4 and 6 in 6/8. */
-export function slotsOf(timeSignature: string): number {
-  const [beats, unit] = timeSignature.split('/').map(Number);
-  return (beats * 8) / unit;
 }
 
 // All relative to the height of a capital.
@@ -55,7 +45,7 @@ interface Block {
   width: number;
 }
 interface Measured {
-  bar: Bar;
+  bar: ChartBar;
   blocks: Block[];
   width: number;
 }
@@ -108,7 +98,7 @@ export function drawChart(
   });
 }
 
-function barWidth(bar: Bar, blocks: Block[], slots: number, size: number) {
+function barWidth(bar: ChartBar, blocks: Block[], slots: number, size: number) {
   // Wide enough that no chord reaches into the next one, or out of the bar.
   const slotWidth = Math.max(
     SLOT * size,

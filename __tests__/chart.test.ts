@@ -1,8 +1,9 @@
 import {boundsOf} from '../src/bounds';
-import {drawChart, slotsOf, type Bar, type Diagrams} from '../src/chart';
+import {drawChart, type Diagrams} from '../src/chart';
 import {TIME_SIGNATURES} from '../src/defaults';
 import {canDraw} from '../src/lettering';
-import {testChart} from '../src/testChart';
+import {emptyBar, slotsOf} from '../src/sequence';
+import {testChart} from './testChart';
 
 jest.mock('sn-plugin-lib', () => ({}));
 
@@ -38,10 +39,23 @@ test('draws fewer strokes with fewer diagrams', () => {
   expect(count('none')).toBeLessThan(count('first'));
 });
 
+test('a chord has a strum under its diagram', () => {
+  const chart = testChart();
+  const without = {
+    ...chart,
+    bars: chart.bars.map(bar => ({
+      ...bar,
+      strums: bar.strums.map((strum, slot) => (slot === 0 ? null : strum)),
+    })),
+  };
+  const size = (c: typeof chart) =>
+    drawChart(c, 'all', WIDTH, SIZE).flatMap(row => row.strokes).length;
+  expect(size(chart) - size(without)).toBe(16);
+});
+
 test('an empty bar is fine', () => {
-  const empty: Bar = {chords: [], strums: Array(6).fill(null), words: []};
   const rows = drawChart(
-    {timeSignature: '6/8', bars: [empty]},
+    {timeSignature: '6/8', bars: [{...emptyBar('6/8'), chords: []}]},
     'all',
     WIDTH,
     SIZE,

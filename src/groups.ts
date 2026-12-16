@@ -4,6 +4,9 @@ import {boundsOf, typicalHeight} from './bounds';
 // Relative to the height of the writing.
 const LETTER_GAP = 0.55;
 const LINE_GAP = 0.15;
+// Dots, apostrophes and accents are lower than this, and at most this far from their word.
+const MARK = 0.45;
+const MARK_GAP = 0.5;
 
 export interface Group {
   /** Positions in the list of strokes, in writing order. */
@@ -38,6 +41,40 @@ export function groupWords(strokes: Point[][]): Group[] {
   });
   groups.forEach(group => group.strokes.sort((a, b) => a - b));
   return rowsOf(groups).flat();
+}
+
+/**
+ * Adds small marks, such as the dot of an i, to the word they belong to. Otherwise they
+ * count as words, or even as lines. `height` is the height of the writing.
+ */
+export function joinMarks(groups: Group[], height: number): Group[] {
+  const isMark = ({box}: Group) =>
+    Math.max(box.bottom - box.top, box.right - box.left) < height * MARK;
+  const words = groups.filter(group => !isMark(group));
+  const result = new Map(words.map(word => [word, word]));
+  const alone: Group[] = [];
+  for (const mark of groups.filter(isMark)) {
+    // Most marks are over their letter, so a word above is only the second choice.
+    const distance = ({box}: Group) =>
+      box.top > mark.box.bottom
+        ? box.top - mark.box.bottom
+        : 2 * Math.max(0, mark.box.top - box.bottom);
+    const [word] = words
+      .filter(({box}) =>
+        isNear(box, mark.box, height * LETTER_GAP, height * MARK_GAP),
+      )
+      .sort((a, b) => distance(a) - distance(b));
+    if (word) {
+      const {strokes, box} = result.get(word)!;
+      result.set(word, {
+        strokes: [...strokes, ...mark.strokes].sort((a, b) => a - b),
+        box: union(box, mark.box),
+      });
+    } else {
+      alone.push(mark);
+    }
+  }
+  return [...result.values(), ...alone];
 }
 
 /** Puts items into lines, from top to bottom. Each line goes from left to right. */

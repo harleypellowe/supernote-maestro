@@ -8,6 +8,8 @@ import {replaceWord, writeChords, writeTempo, writeWords} from '../src/insert';
 import {isLoaded} from '../src/rhymes';
 
 let mockTexts: string[] = [];
+// A line under the chords that was read as lyrics.
+let mockLyrics: string[] = [];
 const mockRead = readHandwritten;
 const mockClose = jest.fn();
 let mockPath = '/Note/Song.note';
@@ -57,15 +59,34 @@ jest.mock('../src/insert', () => ({
   }),
 }));
 jest.mock('../src/lasso', () => ({
-  readSelection: async () => ({
-    target: {notePath: mockPath},
-    words: mockTexts.map(raw => ({
-      raw,
-      box: {},
-      strokes: [`strokes of ${raw}`],
-      ...mockRead(raw),
-    })),
-  }),
+  openNotePath: async () => mockPath,
+  readSelection: async () => {
+    const wordsOf = (texts: string[]) =>
+      texts.map(raw => ({
+        raw,
+        box: {},
+        strokes: [`strokes of ${raw}`],
+        ...mockRead(raw),
+      }));
+    const words = wordsOf(mockTexts);
+    return {
+      target: {notePath: mockPath},
+      words,
+      allWords: [...words, ...wordsOf(mockLyrics)],
+      lines: [
+        ['chords', mockTexts] as const,
+        ['lyrics', mockLyrics] as const,
+      ].map(([kind, texts]) => ({
+        kind,
+        items: texts.map((text, i) => ({
+          text,
+          left: i * 100,
+          right: i * 100 + 50,
+        })),
+        barLines: [],
+      })),
+    };
+  },
   findWord: async (line: {text: string}, {position}: {position: number}) => [
     `word ${position} of ${line.text}`,
   ],
@@ -100,7 +121,13 @@ const press = (label: string) =>
   act(async () => {
     app.root
       .findAllByType(Pressable)
-      .find(button => isVisible(button) && textOf(button).startsWith(label))!
+      .find(
+        button =>
+          isVisible(button) &&
+          (button.props.accessibilityRole === 'tab'
+            ? textOf(button) === label
+            : textOf(button).startsWith(label)),
+      )!
       .props.onPress();
     await wait();
   });
@@ -141,6 +168,7 @@ beforeEach(() => {
   mockFails = false;
   mockButton = 300;
   mockWriteFails = false;
+  mockLyrics = [];
 });
 afterEach(() => act(() => app.unmount()));
 
@@ -1578,15 +1606,184 @@ test('shows chords if no button press arrives', async () => {
   expect(textOf(app.root)).toContain('Insert');
 });
 
-test('the toolbar button opens the test of sequences without a selection', async () => {
-  mockButton = 303;
-  try {
+describe('sequences', () => {
+  // The bars on the screen: names of the chords, and words.
+  const bars = () =>
+    app.root
+      .findAllByType(Pressable)
+      .filter(
+        b => isVisible(b) && /^Bar \d+$/.test(b.props.accessibilityLabel ?? ''),
+      )
+      .map(textOf);
+  const pressNamed = (name: string) =>
+    act(async () => {
+      app.root
+        .findAllByType(Pressable)
+        .find(b => isVisible(b) && b.props.accessibilityLabel === name)!
+        .props.onPress();
+      await wait();
+    });
+  const pressWord = (word: string) =>
+    act(async () => {
+      app.root
+        .findAllByType(Pressable)
+        .filter(b => isVisible(b) && !b.props.accessibilityLabel)
+        .find(b => textOf(b) === word)!
+        .props.onPress();
+    });
+  /** The list, which opens a moment after the tab. */
+  const openSequences = async () => {
+    await press('Sequences');
+    await act(wait);
+  };
+  const makeBars = async () => {
+    mockLyrics = ['one', 'two', 'three'];
+    await open('C', 'Am', 'F');
+    await openSequences();
+    await press('New from the selection');
+    await press('Make the bars');
+  };
+
+  test('makes bars from the selection, and finds them again', async () => {
+    await makeBars();
+    expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
+    await press('Done');
+    expect(textOf(app.root)).toContain('3 bars in 4/4: one two three');
+    act(() => app.unmount());
+
+    // From the toolbar, without a selection.
+    mockButton = 303;
     await open();
-    expect(textOf(app.root)).toContain('Sequences: device test');
-    await press('A new page');
+    await press('Sequence 1');
+    expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
+    mockPath = '/Note/Other.note';
+    await act(async () => app.unmount());
+    await open();
+    expect(textOf(app.root)).toContain('no sequences yet');
     await press('Close');
     expect(mockClose).toHaveBeenCalled();
-  } finally {
-    mockButton = 300;
-  }
+  });
+
+  test('cuts, pastes, copies, deletes and undoes', async () => {
+    await makeBars();
+    await pressNamed('Bar 3');
+    await press('Cut');
+    expect(bars()[2]).toContain('Cut');
+    await pressNamed('Bar 1');
+    await press('Paste before');
+    expect(bars()).toEqual(['1 F three', '2 C one', '3 Am two']);
+    await press('Copy');
+    await pressNamed('Bar 3');
+    await press('Paste after');
+    expect(bars()[3]).toBe('4 F three');
+    await press('Delete');
+    await pressNamed('Bar 1');
+    await press('Delete');
+    expect(bars()).toEqual(['1 C one', '2 Am two']);
+    await press('Undo');
+    await press('Undo');
+    await press('Undo');
+    await press('Undo');
+    expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
+    expect(labels()).not.toContain('Undo');
+  });
+
+  test('moves words to another bar', async () => {
+    await makeBars();
+    await pressWord('one');
+    await pressWord('two');
+    expect(textOf(app.root)).toContain('“one” to “two” is selected');
+    await pressNamed('Move here, to bar 3');
+    expect(bars()).toEqual(['1 C', '2 Am', '3 F one two three']);
+    await pressWord('one');
+    await pressNamed('Bar 2');
+    expect(bars()).toEqual(['1 C', '2 Am one', '3 F two three']);
+  });
+
+  test('edits a bar, and undoes that at once', async () => {
+    await makeBars();
+    await pressNamed('Bar 1');
+    await press('Edit');
+    await pressNamed('Strum 2: none');
+    await pressNamed('Strum 2: down');
+    expect(
+      app.root.findAll(n => n.props.accessibilityLabel === 'Strum 2: up')
+        .length,
+    ).toBeGreaterThan(0);
+    await type('uno uno');
+    await pressNamed('Chord 5: none');
+    await type('nonsense');
+    await press('Use this chord');
+    expect(textOf(app.root)).toContain('does not know this chord');
+    await type('g7');
+    await press('Use this chord');
+    // What was typed before is still there.
+    await press('Done');
+    expect(bars()[0]).toBe('1 C G7 uno uno');
+    await press('Undo');
+    expect(bars()[0]).toBe('1 C one');
+  });
+
+  test('asks before another time signature removes something', async () => {
+    await makeBars();
+    await press('Time signature');
+    await press('2/4');
+    expect(textOf(app.root)).toContain('This removes 6 strums');
+    await press('Change to 2/4');
+    expect(textOf(app.root)).toContain('Sequence 1, 2/4');
+  });
+
+  test('duplicates only the music, and deletes', async () => {
+    await makeBars();
+    await press('Done');
+    await press('Duplicate');
+    await press('Only the music');
+    expect(bars()).toEqual(['1 C', '2 Am', '3 F']);
+    await press('Done');
+    await pressNamed('Delete Sequence 1');
+    await press('Delete it');
+    expect(textOf(app.root)).not.toContain('Sequence 1');
+    expect(textOf(app.root)).toContain('Sequence 2');
+  });
+
+  test('corrects lines, and says which chords it does not know', async () => {
+    mockLyrics = ['one'];
+    await open('C', 'Xyz');
+    await openSequences();
+    await press('New from the selection');
+    expect(textOf(app.root)).toContain('does not know “Xyz”');
+    await press('C Xyz');
+    await type('C Dm');
+    await press('Use this line');
+    await press('Make the bars');
+    expect(bars()).toEqual(['1 C one', '2 Dm']);
+  });
+
+  test('says so if saving fails, and keeps the sequence open', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFails = true;
+    await makeBars();
+    expect(textOf(app.root)).toContain('could not be saved');
+    expect(bars()).toHaveLength(3);
+    mockFails = false;
+    await pressNamed('Bar 1');
+    await press('Delete');
+    expect(textOf(app.root)).not.toContain('could not be saved');
+    await press('Done');
+    await press('Close');
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  test('keeps both tabs, and leaves lyrics out of the chords', async () => {
+    await makeBars();
+    await press('Chords');
+    expect(shapes()).toHaveLength(3);
+    await press('Read them as chords');
+    expect(textOf(app.root)).toContain('Not a chord: “one”');
+    await press('Sequences');
+    expect(bars()).toHaveLength(3);
+    // Once more, to go back to the list.
+    await openSequences();
+    expect(textOf(app.root)).toContain('3 bars in 4/4');
+  });
 });
