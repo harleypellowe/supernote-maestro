@@ -12,9 +12,14 @@ import {
   type Form,
   type LineRhyme,
 } from './forms';
-import {correctLine, type LyricLine} from './lines';
+import {linesOf} from './draft';
+import {planSheet} from './insertChart';
+import {InsertView} from './InsertView';
+import {correctLine, typedLines, type LyricLine} from './lines';
+import {isLoaded, loadDictionary} from './rhymes';
 import {inTurn, type SavedForms} from './savedForms';
 import {ALL_NOTES, saveSetting} from './settings';
+import {drawLyrics} from './sheet';
 import {
   countText,
   offBy,
@@ -24,12 +29,14 @@ import {
   type Target,
   type WordCount,
 } from './syllables';
-import {Button, close, Credits, message, styles} from './ui';
+import {afterRedraw, Button, close, Credits, message, styles} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
   | {name: 'lines'; problem?: string}
   | {name: 'edit'; index: number}
+  | {name: 'type'; text: string}
+  | {name: 'insert'}
   | {name: 'forms'; problem?: string}
   | {name: 'make'; problem?: string}
   | {name: 'delete'; form: Form}
@@ -38,20 +45,27 @@ type Screen =
 
 const NOTHING_TYPED = {name: '', pattern: '', rhyme: ''};
 
-/** The tab that counts the syllables in each line, and compares them with a form. */
+/**
+ * The tab with the lyrics. It counts the syllables in each line, and compares them with a form.
+ * If nothing is selected, the user can type the lyrics here.
+ */
 export function SyllablesView({
   lines,
   setLines,
   notePath,
+  isTyped,
   saved,
   home,
   timing,
   onReadAgain,
   onFindRhymes,
+  onWriting,
 }: {
   lines: LyricLine[];
   setLines: (lines: LyricLine[]) => void;
   notePath: string;
+  /** Whether the user types the lines, instead of selecting them. */
+  isTyped: boolean;
   saved: SavedForms;
   /** Goes back to the main screen when this goes up. */
   home: number;
@@ -60,6 +74,8 @@ export function SyllablesView({
   onReadAgain: () => void;
   /** Asks for rhymes for a word, to end this line with. */
   onFindRhymes: (word: string, line: number) => void;
+  /** Says when the lyrics are being written into the note. */
+  onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'lines',
@@ -77,11 +93,28 @@ export function SyllablesView({
 
   useEffect(() => {
     if (home > 0) {
-      setScreen(now => (now.name === 'working' ? now : {name: 'lines'}));
+      // What the user is typing stays.
+      setScreen(now =>
+        now.name === 'working' || now.name === 'type' ? now : {name: 'lines'},
+      );
     }
   }, [home]);
 
   const back = () => setScreen({name: 'lines'});
+
+  const applyText = async (text: string) => {
+    const texts = linesOf(text);
+    if (!isLoaded() && texts.length > 0) {
+      setScreen({
+        name: 'working',
+        text: 'Opening the dictionary. The first time takes a few seconds…',
+      });
+      await afterRedraw();
+    }
+    loadDictionary();
+    setLines(typedLines(texts, lines));
+    back();
+  };
 
   const edit = (index: number) => {
     setInput(lines[index].text ?? '');
@@ -177,6 +210,30 @@ export function SyllablesView({
     }
   };
 
+  if (screen.name === 'insert') {
+    return (
+      <InsertView
+        name="your lyrics"
+        what="lyrics"
+        hasChords={false}
+        planFor={where =>
+          planSheet(
+            (width, size) =>
+              drawLyrics(
+                lines.map(line => line.text ?? ''),
+                width,
+                size,
+              ),
+            where,
+            notePath,
+          )
+        }
+        onBack={back}
+        onWriting={onWriting}
+        onDone={close}
+      />
+    );
+  }
   return (
     <ScrollView
       style={styles.scroll}
@@ -218,6 +275,10 @@ export function SyllablesView({
             </View>
           </>
         );
+      case 'type':
+        return renderTyping(screen.text);
+      case 'insert':
+        return null;
       case 'forms':
         return renderForms(screen.problem);
       case 'make':
@@ -238,7 +299,9 @@ export function SyllablesView({
         return (
           <>
             <Text style={styles.text}>
-              Which line of the form does your selection start with?
+              {`Which line of the form ${
+                isTyped ? 'do your lyrics' : 'does your selection'
+              } start with?`}
             </Text>
             <View style={styles.keys}>
               {form?.lines.map((_, i) => (
@@ -268,8 +331,50 @@ export function SyllablesView({
       case 'credits':
         return <Credits onBack={back} />;
       case 'lines':
-        return renderLines(screen.problem);
+        return isTyped && lines.length === 0
+          ? renderTyping('', screen.problem)
+          : renderLines(screen.problem);
     }
+  }
+
+  function renderTyping(text: string, problem?: string) {
+    return (
+      <>
+        {problem && <Text style={styles.text}>{problem}</Text>}
+        <Text style={styles.text}>
+          Type your lyrics, with a new line for each line of the song and an
+          empty one between verses. Maestro keeps them with this note, and can
+          write them into it. For lyrics that are in the note already, lasso
+          them and open Maestro again.
+        </Text>
+        <TextInput
+          style={[styles.input, styles.area]}
+          accessibilityLabel="Lyrics"
+          value={text}
+          onChangeText={next => setScreen({name: 'type', text: next})}
+          multiline
+          autoCorrect={false}
+          cursorColor="#000000"
+        />
+        <View style={styles.buttons}>
+          <Button label="Use these lyrics" onPress={() => applyText(text)} />
+          {lines.length > 0 ? (
+            <Button label="Back" onPress={back} />
+          ) : (
+            <Button
+              label="Close"
+              onPress={async () => {
+                // Nothing that was typed gets lost.
+                if (text.trim()) {
+                  await applyText(text);
+                }
+                await close();
+              }}
+            />
+          )}
+        </View>
+      </>
+    );
   }
 
   function renderForms(problem?: string) {
@@ -406,7 +511,9 @@ export function SyllablesView({
             {usual === null
               ? counts.length > 1
                 ? 'The lines have different numbers of syllables.'
-                : 'Lasso several lines to compare them, or choose a form.'
+                : `${
+                    isTyped ? 'Type' : 'Lasso'
+                  } several lines to compare them, or choose a form.`
               : `Most lines have ${usual} ${
                   usual === 1 ? 'syllable' : 'syllables'
                 }. The others are marked.`}
@@ -419,57 +526,83 @@ export function SyllablesView({
               : ''
           } Tap a line to correct it. Leave out lines that are not sung, such as “Chorus”.`}
         </Text>
-        {lines.map((line, i) => (
-          <View key={i} style={styles.line}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Correct line ${i + 1}`}
-              style={styles.lineMain}
-              onPress={() => edit(i)}>
-              {rhymes[i] && (
-                <Text style={[styles.chord, styles.letter]}>
-                  {rhymes[i]!.letter}
+        {lines.map((line, i) =>
+          isTyped && line.text === '' ? (
+            <View key={i} style={styles.verseGap} />
+          ) : (
+            <View key={i} style={styles.line}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Correct line ${i + 1}`}
+                style={styles.lineMain}
+                onPress={() => edit(i)}>
+                {rhymes[i] && (
+                  <Text style={[styles.chord, styles.letter]}>
+                    {rhymes[i]!.letter}
+                  </Text>
+                )}
+                <Text style={[styles.chord, styles.count]}>
+                  {line.leftOut
+                    ? '–'
+                    : line.count
+                    ? countText(line.count)
+                    : '?'}
                 </Text>
-              )}
-              <Text style={[styles.chord, styles.count]}>
-                {line.leftOut ? '–' : line.count ? countText(line.count) : '?'}
-              </Text>
-              <View style={styles.lineText}>
-                <Text style={styles.text}>{lineText(line)}</Text>
-                {!line.leftOut &&
-                  line.count &&
-                  line.count.words.length > 0 &&
-                  (usual !== null
-                    ? offUsual(line.count, usual)
-                    : form &&
-                      targets[i] &&
-                      offTarget(line.count, targets[i]!, form))}
-                {rhymes[i] && rhymeNote(rhymes[i]!)}
+                <View style={styles.lineText}>
+                  <Text style={styles.text}>{lineText(line)}</Text>
+                  {!line.leftOut &&
+                    line.count &&
+                    line.count.words.length > 0 &&
+                    (usual !== null
+                      ? offUsual(line.count, usual)
+                      : form &&
+                        targets[i] &&
+                        offTarget(line.count, targets[i]!, form))}
+                  {rhymes[i] && rhymeNote(rhymes[i]!)}
+                </View>
+              </Pressable>
+              <View style={styles.group}>
+                <Button
+                  label={line.leftOut ? 'Put back' : 'Leave out'}
+                  name={`${line.leftOut ? 'Put back' : 'Leave out'} line ${
+                    i + 1
+                  }`}
+                  onPress={() =>
+                    change(i, old => ({...old, leftOut: !old.leftOut}))
+                  }
+                />
+                {rhymes[i]?.match?.kind === 'none' && (
+                  <Button
+                    label="Find rhymes"
+                    name={`Find rhymes for line ${i + 1}`}
+                    onPress={() => onFindRhymes(rhymes[i]!.match!.word, i)}
+                  />
+                )}
               </View>
-            </Pressable>
-            <View style={styles.group}>
+            </View>
+          ),
+        )}
+        {timing !== '' && <Text style={styles.text}>{timing}</Text>}
+        <View style={styles.buttons}>
+          {isTyped ? (
+            <>
               <Button
-                label={line.leftOut ? 'Put back' : 'Leave out'}
-                name={`${line.leftOut ? 'Put back' : 'Leave out'} line ${
-                  i + 1
-                }`}
+                label="Insert into the note"
+                onPress={() => setScreen({name: 'insert'})}
+              />
+              <Button
+                label="Edit all lyrics"
                 onPress={() =>
-                  change(i, old => ({...old, leftOut: !old.leftOut}))
+                  setScreen({
+                    name: 'type',
+                    text: lines.map(line => line.text ?? '').join('\n'),
+                  })
                 }
               />
-              {rhymes[i]?.match?.kind === 'none' && (
-                <Button
-                  label="Find rhymes"
-                  name={`Find rhymes for line ${i + 1}`}
-                  onPress={() => onFindRhymes(rhymes[i]!.match!.word, i)}
-                />
-              )}
-            </View>
-          </View>
-        ))}
-        <Text style={styles.text}>{timing}</Text>
-        <View style={styles.buttons}>
-          <Button label="Read again" onPress={onReadAgain} />
+            </>
+          ) : (
+            <Button label="Read again" onPress={onReadAgain} />
+          )}
           <Button
             label="Credits"
             onPress={() => setScreen({name: 'credits'})}
@@ -500,8 +633,12 @@ export function SyllablesView({
         {used > 0 && used < length && last <= length && (
           <Text style={styles.text}>
             {used === 1
-              ? `Your selection is line ${last} of ${length}.`
-              : `Your selection is lines ${start + 1}–${last} of ${length}.`}
+              ? `${
+                  isTyped ? 'You have' : 'Your selection is'
+                } line ${last} of ${length}.`
+              : `${isTyped ? 'You have' : 'Your selection is'} lines ${
+                  start + 1
+                }–${last} of ${length}.`}
           </Text>
         )}
       </View>

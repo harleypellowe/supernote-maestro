@@ -1,8 +1,10 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {replaceWord, writeWords} from './insert';
+import {planSheet, writeChart} from './insertChart';
 import {findWord, type ReadLines} from './lasso';
 import {
+  correctLine,
   wordsByLine,
   writtenWords,
   type LyricLine,
@@ -11,11 +13,13 @@ import {
 import {ensurePermission, FILE_WRITE} from './permissions';
 import {
   findRhymes,
+  isLoaded,
   wordsIn,
   type RhymeGroup,
   type Rhymes,
   type WordList,
 } from './rhymes';
+import {drawLyrics} from './sheet';
 import {
   afterRedraw,
   Button,
@@ -80,7 +84,7 @@ type Screen =
   | {
       name: 'rhymes';
       rhymes: Rhymes;
-      /** The line that should rhyme with this word, if Syllables asked for it. */
+      /** The line that should rhyme with this word, if the Lyrics tab asked for it. */
       line?: number;
       filter: Filter;
       /** True to show all words, not only the first ones. */
@@ -94,6 +98,8 @@ type Screen =
 /** The tab with rhymes. It starts with the word that was asked for, or else the last one. */
 export function RhymesView({
   lines: allLines,
+  setLines,
+  notePath,
   selection,
   asked,
   home,
@@ -101,7 +107,10 @@ export function RhymesView({
   onWriting,
 }: {
   lines: LyricLine[];
-  selection: ReadLines;
+  setLines: (lines: LyricLine[]) => void;
+  notePath: string;
+  /** Null if the user types the lines. */
+  selection: ReadLines | null;
   /** A word to look up. A new object looks it up again. */
   asked: Asked | null;
   /** Goes back to the main screen when this goes up. */
@@ -128,7 +137,9 @@ export function RhymesView({
     lastTry.current = [word, sound, line];
     setScreen({
       name: 'working',
-      text: `Looking for rhymes for “${word}”…`,
+      text: `Looking for rhymes for “${word}”…${
+        isLoaded() ? '' : ' The first time takes a few seconds.'
+      }`,
     });
     await afterRedraw();
     const start = Date.now();
@@ -156,19 +167,27 @@ export function RhymesView({
   const lines = wordsByLine(allLines);
   const words = lines.flat().map(word => wordsIn(word)[0]);
   // Lines rhyme at their end, so the last word is the likeliest.
-  const likeliest = useRef(words[words.length - 1]);
+  const likeliest = useRef<string | undefined>(undefined);
+  likeliest.current = words[words.length - 1];
+  const hasWords = words.length > 0;
+  const isTyped = !selection;
   useEffect(() => {
-    const word = asked?.word ?? likeliest.current;
-    if (word) {
-      show(wordsIn(word)[0] ?? word, 0, asked?.line);
+    if (asked) {
+      show(wordsIn(asked.word)[0] ?? asked.word, 0, asked.line);
+    } else if (last.current) {
+      // The user is working with the rhymes for a word already.
+    } else if (likeliest.current) {
+      show(likeliest.current);
     } else {
       setScreen({
         name: 'type',
-        problem:
-          'Maestro could not read a word in the selection. Type it here.',
+        problem: isTyped
+          ? undefined
+          : 'Maestro could not read a word in the selection. Type it here.',
       });
     }
-  }, [asked, show]);
+    // The lyrics can also be typed after this was opened.
+  }, [asked, show, hasWords, isTyped]);
 
   // So that a write that ends later does not close Maestro after it was opened again.
   useEffect(
@@ -191,6 +210,30 @@ export function RhymesView({
         : [...chosen, word],
     );
 
+  /** Replaces a word of the lyrics that were typed, so the note does not change. */
+  const replaceTyped = ({
+    word,
+    line,
+    position,
+    parts,
+    before,
+    after,
+  }: WrittenWord) => {
+    const text = parts
+      .map((part, i) => (i === position ? before + chosen[0] + after : part))
+      .join(' ');
+    setLines(
+      allLines.map((item, i) => (i === line ? correctLine(item, text) : item)),
+    );
+    setChosen([]);
+    setScreen({
+      ...last.current!,
+      problem: `Line ${line + 1} of your lyrics now has “${
+        chosen[0]
+      }” instead of “${word}”.`,
+    });
+  };
+
   /** Adds the chosen words to the note, or puts the one that is chosen in place of another. */
   const write = async (replaced?: WrittenWord) => {
     const id = ++task.current;
@@ -204,6 +247,23 @@ export function RhymesView({
     });
     await afterRedraw();
     try {
+      if (!selection) {
+        const plan = await planSheet(
+          (width, size) => drawLyrics([chosen.join(', ')], width, size),
+          'this',
+          notePath,
+        );
+        if (plan.isNew) {
+          throw new Error(
+            'This page has no free space for the words. Nothing was added.',
+          );
+        }
+        await writeChart(plan);
+        if (id === task.current) {
+          await close();
+        }
+        return;
+      }
       const {strokes, target} = selection;
       await ensurePermission(
         FILE_WRITE,
@@ -244,6 +304,8 @@ export function RhymesView({
     }
   };
 
+  // What the words come from.
+  const whole = selection ? 'your selection' : 'your lyrics';
   return (
     <>
       <ScrollView
@@ -287,15 +349,19 @@ export function RhymesView({
         {replaced && (
           <Text style={styles.text}>
             {replaced.copies > 1 &&
-              `“${replaced.word.word}” is in the selection ${replaced.copies} times. Only the last one is replaced. `}
-            Undo does not bring back a word that you replace.
+              `“${replaced.word.word}” is in ${whole} ${replaced.copies} times. Only the last one is replaced. `}
+            {selection
+              ? 'Undo does not bring back a word that you replace.'
+              : 'Replacing changes the lyrics that you typed, and not the note.'}
           </Text>
         )}
         <View style={styles.keys}>
           {replaced && (
             <Button
               label={`Replace “${replaced.word.word}”`}
-              onPress={() => write(replaced.word)}
+              onPress={() =>
+                selection ? write(replaced.word) : replaceTyped(replaced.word)
+              }
             />
           )}
           <Button label="Add to the note" onPress={() => write()} />
@@ -370,21 +436,21 @@ export function RhymesView({
     if (hidden > 0) {
       notes.push(
         hasAllWords
-          ? 'These are all the words of your selection, each shown once.'
-          : `To save space, these are only the last ${MAX_WORDS} different words of your selection, and the last word ` +
+          ? `These are all the words of ${whole}, each shown once.`
+          : `To save space, these are only the last ${MAX_WORDS} different words of ${whole}, and the last word ` +
               `of each line. ${hidden} more ${
                 hidden === 1 ? 'is' : 'are'
               } not shown.`,
       );
     }
-    if (allLines.some(line => line.leftOut)) {
+    if (allLines.some(line => line.leftOut && line.text !== '')) {
       notes.push(
-        'Lines that are left out in Syllables, such as chord names, are not included.',
+        'Lines that are left out on the Lyrics tab, such as chord names, are not included.',
       );
     }
     if (allLines.length > 1 && allLines.some(line => line.text === null)) {
       notes.push(
-        'Maestro could not read every line. You can type the missing ones in Syllables.',
+        'Maestro could not read every line. You can type the missing ones on the Lyrics tab.',
       );
     }
     return notes;
@@ -523,9 +589,9 @@ export function RhymesView({
           </>
         )}
         <Text style={styles.text}>
-          {`${timing} Looking up the rhymes took ${current.seconds.toFixed(
-            1,
-          )} s.`}
+          {`${
+            timing && `${timing} `
+          }Looking up the rhymes took ${current.seconds.toFixed(1)} s.`}
         </Text>
         <View style={styles.buttons}>
           <Button

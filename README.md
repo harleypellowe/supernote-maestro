@@ -28,22 +28,40 @@ yet.
 ### Open Maestro
 
 There is one **Maestro** button in the toolbar of the note, and one in the toolbar that appears when you lasso something. Both
-open the same screen. Its tabs depend on what is selected:
+open the same screen, with the same tabs:
 
-| Tab | What it is for | Needs a selection |
-| --- | --- | --- |
-| **Rhymes** | Rhymes for a word of your lyrics | Yes |
-| **Syllables** | Syllables in each line, and forms | Yes |
-| **Chords** | Diagrams, key, capo, transposing, tempo and more | Yes |
-| **Sequences** | Parts of a song, divided into bars | No |
-| **Songs** | Your sequences in order | No |
+| Tab | What it is for |
+| --- | --- |
+| **Lyrics** | Your lines, with their syllables and forms |
+| **Rhymes** | Rhymes for a word |
+| **Chords** | Diagrams, key, capo, transposing, tempo and more |
+| **Sequences** | Parts of a song, divided into bars |
+| **Songs** | Your sequences in order |
 
-Maestro reads the selection once, for all tabs. If it has chords, **Chords** opens first. One line of lyrics opens **Rhymes**,
-and several open **Syllables**. Without a selection, **Sequences** opens.
+* **To work on what is in the note,** lasso it and tap **Maestro** in the toolbar of the lasso. Maestro reads the selection once, for
+  all tabs. The button in the toolbar of the note removes the selection, so it can't be used for this.
+* **To start from nothing,** tap **Maestro** in the toolbar of the note, and type.
 
 You can switch between the tabs as you like, and each one stays as you left it. Tap the open tab again to go back to its main
-screen. **Maestro closes when it writes something into the note.** Sequences and songs are saved, but transposed chords and
-rhymes that you have not written into the note yet are lost. Write one thing, and then open Maestro again for the next.
+screen. **Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
+selected chords and rhymes that you have not written into the note yet are lost.
+
+### Type lyrics and chords
+
+Without a selection, you can type in Maestro instead of writing by hand first:
+
+* **Lyrics:** type your lines, with an empty line between verses. Maestro counts the syllables, and a rhyme can replace a word of
+  your lines.
+* **Rhymes:** type any word to see its rhymes.
+* **Chords:** type chords such as `C G Am F`, with a new line for each line of the song. **What comes next?** adds more with a tap.
+  Transposing, a capo and other chords work as for handwritten ones, but change only what you typed.
+* **Sequences:** **New from what you typed** puts the first line of chords over the first line of lyrics, and so on.
+
+**Insert into the note** writes your lyrics, or your chords with diagrams, where the page is free, or on a new page. What is written is
+a copy, so later changes in Maestro do not change it. To have chords over the lyrics, make a sequence and insert that.
+
+Maestro keeps what you typed for this note, until you change it. It is lost if you rename or move the note. When something is
+selected, Maestro shows only the selection.
 
 ### Chord diagrams
 
@@ -178,8 +196,8 @@ chord names.
 
 ### Lyrics
 
-Lasso a word, a line or a whole verse, and tap **Maestro**. The tabs for lyrics are **Rhymes** and **Syllables**. A line that you
-correct in Syllables is also corrected in Rhymes, but not in the other tabs.
+Lasso a word, a line or a whole verse, and tap **Maestro**. The **Lyrics** tab shows your lines, and **Rhymes** finds
+rhymes for their words. A line that you correct on the Lyrics tab is also corrected in Rhymes, but not in the other tabs.
 
 ### Rhymes
 
@@ -188,7 +206,7 @@ word, because lines usually rhyme at their end. Tap another word of the selectio
 **Type a word** if Maestro misread it.
 
 In a long selection, only the last 12 different words and the last word of each line are there at first. Tap **Show all
-words** for the others. Words that are not in the dictionary are there, too. Lines that are left out in Syllables are not.
+words** for the others. Words that are not in the dictionary are there, too. Lines that are left out on the Lyrics tab are not.
 
 Choose which rhymes to see with the two rows of options. Maestro keeps your choice for the next word, or takes the
 closest one that has rhymes.
@@ -223,7 +241,7 @@ dictionaries give it for American speech, so some rhymes may not work in your ac
 
 ### Syllables
 
-The **Syllables** tab shows the number of syllables in each line, with the number for each longer word, as in
+The **Lyrics** tab shows the number of syllables in each line, with the number for each longer word, as in
 `I walk alone (2) tonight (2)`. If more than half of the lines have the same count, the others are marked,
 such as **2 syllables fewer than most**, so that you can find the lines that do not scan.
 
@@ -345,7 +363,7 @@ Maestro has no internet permission. It passes the selected writing to the handwr
 the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
 diagrams, charts and rhymes, and for replacing names and words.
 
-The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

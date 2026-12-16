@@ -1,8 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {ScrollView, Text, View} from 'react-native';
 import type {Repeats} from './arrangement';
-import type {Diagrams, Section} from './chart';
-import {planChart, writeChart, type ChartPlan} from './insertChart';
+import type {Diagrams} from './chart';
+import {writeChart, type ChartPlan, type Where} from './insertChart';
 import {afterRedraw, Button, message, styles, Toggle} from './ui';
 
 type Screen =
@@ -26,21 +26,25 @@ const REPEATS: {label: string; value: Repeats}[] = [
 const secondsFor = ({pages}: ChartPlan) =>
   Math.ceil((2 * pages.length + pages.flat().length / 100) / 5) * 5;
 
-/** Asks how to draw a sequence or a song, and writes it into the note. */
+/** Asks where and how to write something, and writes it into the note. */
 export function InsertView(props: {
   name: string;
-  notePath: string;
+  what?: 'chart' | 'chords' | 'lyrics';
   hasChords: boolean;
   /** Whether a part of the song comes more than once. */
   hasRepeats?: boolean;
-  /** What to write. Can throw an error for the user. */
-  sectionsFor: (repeats: Repeats) => Section[];
+  /** Finds a place for it. Can throw an error for the user. */
+  planFor: (
+    where: Where,
+    diagrams: Diagrams,
+    repeats: Repeats,
+  ) => Promise<ChartPlan>;
   onBack: () => void;
   /** Says when nothing else should be started. */
   onWriting: (isWriting: boolean) => void;
   onDone: () => void;
 }): React.JSX.Element {
-  const {notePath, onWriting} = props;
+  const {what = 'chart', onWriting} = props;
   const [screen, setScreen] = useState<Screen>({name: 'options'});
   const [diagrams, setDiagrams] = useState<Diagrams>('first');
   const [repeats, setRepeats] = useState<Repeats>('name');
@@ -74,7 +78,9 @@ export function InsertView(props: {
   const write = async (plan: ChartPlan) => {
     setScreen({
       name: 'working',
-      text: `Writing the chart. This takes about ${secondsFor(plan)} seconds…`,
+      text: `Writing the ${what}. This takes about ${secondsFor(
+        plan,
+      )} seconds…`,
     });
     await afterRedraw();
     // Closing Maestro or opening it again stops what has not started yet.
@@ -87,14 +93,9 @@ export function InsertView(props: {
     }
   };
 
-  const start = (where: 'this' | 'new') =>
-    work('Finding a place for the chart…', async () => {
-      const plan = await planChart(
-        props.sectionsFor(repeats),
-        diagrams,
-        where,
-        notePath,
-      );
+  const start = (where: Where) =>
+    work(`Finding a place for the ${what}…`, async () => {
+      const plan = await props.planFor(where, diagrams, repeats);
       if (plan.isNew && (where === 'this' || plan.pages.length > 1)) {
         setScreen({name: 'newPages', plan, isFull: where === 'this'});
       } else {
@@ -118,9 +119,7 @@ export function InsertView(props: {
         return (
           <>
             <Text style={styles.text}>
-              Maestro writes the bars into your note, where nothing else is, or
-              on a new page after this one. Supernote cannot undo this, but the
-              chart stays selected so that you can move or delete it.
+              {`Maestro writes the ${what} into your note, where nothing else is, or on a new page after this one. Supernote cannot undo this, but what is new stays selected so that you can move or delete it.`}
             </Text>
             {props.hasChords && (
               <Toggle
@@ -161,13 +160,15 @@ export function InsertView(props: {
           <>
             <Text style={styles.text}>
               {screen.isFull
-                ? `This page does not have enough free space. The chart can go on ${pages} after this one.`
-                : `The chart needs ${pages}, after this one.`}
+                ? `This page does not have enough free space. The ${what} can go on ${pages} after this one.`
+                : `The ${what} ${
+                    what === 'chart' ? 'needs' : 'need'
+                  } ${pages}, after this one.`}
             </Text>
             <View style={styles.buttons}>
               <Button
                 label={`Add ${pages}`}
-                onPress={() => work('Adding the chart…', () => write(plan))}
+                onPress={() => work(`Adding the ${what}…`, () => write(plan))}
               />
               <Button
                 label="Back"

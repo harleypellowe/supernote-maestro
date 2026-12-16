@@ -1,14 +1,14 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 import {readSelection, type ReadLines} from './lasso';
-import {lineOf, type LyricLine} from './lines';
+import {lineOf, typedLines, type LyricLine} from './lines';
 import {isLoaded, loadDictionary} from './rhymes';
 import {RhymesView, type Asked} from './RhymesView';
 import {readForms, type SavedForms} from './savedForms';
 import {SyllablesView} from './SyllablesView';
 import {afterRedraw, Button, close, message, styles} from './ui';
 
-export const LYRIC_TABS = ['Rhymes', 'Syllables'] as const;
+export const LYRIC_TABS = ['Lyrics', 'Rhymes'] as const;
 export type LyricTab = (typeof LYRIC_TABS)[number];
 
 type Screen =
@@ -18,7 +18,8 @@ type Screen =
       name: 'tools';
       /** Goes up with every reading, so that the tools start over. */
       id: number;
-      read: ReadLines;
+      /** Null if the user types the lines. */
+      read: ReadLines | null;
       forms: SavedForms;
       timing: string;
     };
@@ -27,7 +28,10 @@ const inSeconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** The tabs for lyrics, which share their lines, so that a correction counts in both. */
 export function LyricsView({
+  notePath,
   selection,
+  typed,
+  onType,
   readingTime,
   tab,
   opened,
@@ -35,7 +39,13 @@ export function LyricsView({
   onShow,
   onWriting,
 }: {
-  selection: ReadLines;
+  notePath: string;
+  /** Null if nothing is selected. Then the user can type the lines. */
+  selection: ReadLines | null;
+  /** The lines that the user typed before. */
+  typed: string[];
+  /** Called with the new lines, to save them. */
+  onType: (lines: string[]) => void;
   /** How long reading the selection took, in milliseconds. */
   readingTime: number;
   /** The open tab, which may be one that is not for lyrics. */
@@ -50,18 +60,22 @@ export function LyricsView({
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({name: 'working', text: ''});
   const [lines, setLines] = useState<LyricLine[]>([]);
-  // The word that Syllables wants rhymes for. Always a new object, also for the same word.
+  // The word that the Lyrics tab wants rhymes for. Always a new object, also for the same word.
   const [asked, setAsked] = useState<Asked | null>(null);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
 
+  // Only those from before this was opened.
+  const firstTyped = useRef(typed);
+
   const prepare = useCallback(
-    async (read: ReadLines, ms: number, id: number) => {
-      const count = read.lines.length;
+    async (read: ReadLines | null, ms: number, id: number) => {
+      const count = read?.lines.length ?? 0;
       let timing = `Reading ${count} ${
         count === 1 ? 'line' : 'lines'
       } took ${inSeconds(ms)}`;
-      if (!isLoaded()) {
+      // Without any lines, it can wait until the user has typed some.
+      if (!isLoaded() && (read || firstTyped.current.length > 0)) {
         setScreen({
           name: 'working',
           text: 'Opening the dictionary. The first time takes a few seconds…',
@@ -73,14 +87,24 @@ export function LyricsView({
           Date.now() - loading,
         )}`;
       }
-      const forms = await readForms(read.target.notePath);
+      const forms = await readForms(notePath);
       if (id === task.current) {
-        setLines(read.lines.map(line => lineOf(line.text, line.isChords)));
+        setLines(
+          read
+            ? read.lines.map(line => lineOf(line.text, line.isChords))
+            : typedLines(firstTyped.current, []),
+        );
         setAsked(null);
-        setScreen({name: 'tools', id, read, forms, timing: `${timing}.`});
+        setScreen({
+          name: 'tools',
+          id,
+          read,
+          forms,
+          timing: read ? `${timing}.` : '',
+        });
       }
     },
-    [],
+    [notePath],
   );
 
   const open = useCallback(async () => {
@@ -112,6 +136,14 @@ export function LyricsView({
       if (id === task.current) {
         setScreen({name: 'failed', text: message(e)});
       }
+    }
+  };
+
+  const changeLines = (next: LyricLine[]) => {
+    setLines(next);
+    if (!selection) {
+      firstTyped.current = next.map(line => line.text ?? '');
+      onType(firstTyped.current);
     }
   };
 
@@ -149,6 +181,8 @@ export function LyricsView({
         <View key={`Rhymes ${id}`} style={pageStyle('Rhymes')}>
           <RhymesView
             lines={lines}
+            setLines={changeLines}
+            notePath={notePath}
             selection={read}
             asked={asked}
             home={home.Rhymes}
@@ -157,14 +191,16 @@ export function LyricsView({
           />
         </View>
       )}
-      {opened.includes('Syllables') && (
-        <View key={`Syllables ${id}`} style={pageStyle('Syllables')}>
+      {opened.includes('Lyrics') && (
+        <View key={`Lyrics ${id}`} style={pageStyle('Lyrics')}>
           <SyllablesView
             lines={lines}
-            setLines={setLines}
-            notePath={read.target.notePath}
+            setLines={changeLines}
+            notePath={notePath}
+            isTyped={!read}
             saved={forms}
-            home={home.Syllables}
+            home={home.Lyrics}
+            onWriting={onWriting}
             timing={timing}
             onReadAgain={readAgain}
             onFindRhymes={(word, line) => {

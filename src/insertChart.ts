@@ -12,6 +12,7 @@ import {
   move,
   type ChartRow,
   type Diagrams,
+  type Row,
   type Section,
 } from './chart';
 import {countStrokes, insert, readPage, recycle, selectOnly} from './insert';
@@ -34,7 +35,7 @@ const CHECKS = 10;
 
 type Size = {width: number; height: number};
 
-/** A chart that is ready to be written. */
+/** A chart, or something else in rows, that is ready to be written. */
 export interface ChartPlan {
   /** Where the user is now. */
   notePath: string;
@@ -46,30 +47,59 @@ export interface ChartPlan {
   pages: Point[][][];
 }
 
+export type Where = 'this' | 'new';
+
+/** Finds a place for a chart. */
+export const planChart = (
+  sections: Section[],
+  diagrams: Diagrams,
+  where: Where,
+  notePath: string,
+): Promise<ChartPlan> =>
+  planRows(
+    pageSize => layOutRows(sections, diagrams, pageSize),
+    where,
+    notePath,
+  );
+
+/** Finds a place for rows that `draw` makes for this width and height of a capital. */
+export const planSheet = (
+  draw: (width: number, size: number) => Row[],
+  where: Where,
+  notePath: string,
+): Promise<ChartPlan> =>
+  planRows(
+    ({width}) => draw(width * (1 - 2 * MARGIN), width * SIZE),
+    where,
+    notePath,
+  );
+
 /**
- * Finds a place for a chart: free space on the open page, or new pages. `isNew` in the
+ * Finds a place for rows: free space on the open page, or new pages. `isNew` in the
  * result is true if the page has no room, also if new pages were not asked for. This does
  * not change the note.
  */
-export async function planChart(
-  sections: Section[],
-  diagrams: Diagrams,
-  where: 'this' | 'new',
+async function planRows(
+  draw: (pageSize: Size) => Row[],
+  where: Where,
   notePath: string,
 ): Promise<ChartPlan> {
   await ensurePermission(FILE_READ, 'Maestro needs this to find free space.');
-  await ensurePermission(FILE_WRITE, 'Maestro needs this to add the chart.');
+  await ensurePermission(
+    FILE_WRITE,
+    'Maestro needs this to write into your note.',
+  );
   const {path, page} = await openPage();
   if (path !== notePath) {
     throw new Error(
-      'Another note is open now. Nothing was added. Please close Maestro and open the sequence again.',
+      'Another note is open now. Nothing was added. Please close Maestro and open it again.',
     );
   }
   const pageSize = unwrap<Size>(
     await PluginFileAPI.getPageSize(notePath, page),
     'Reading the page size',
   );
-  const rows = layOutRows(sections, diagrams, pageSize);
+  const rows = draw(pageSize);
   const plan = {notePath, page, pageSize};
   if (where === 'this') {
     // The file functions work on the saved note.
@@ -136,7 +166,7 @@ function layOutRows(
 const gapOf = (pageSize: Size) => ROW_GAP * SIZE * pageSize.width;
 
 /** Puts the rows under each other, from 0, 0. */
-function stack(rows: ChartRow[], pageSize: Size): Point[][] {
+function stack(rows: Row[], pageSize: Size): Point[][] {
   let top = 0;
   return rows.flatMap(({strokes, height, before = 0}, i) => {
     top += i > 0 ? before : 0;
@@ -147,9 +177,9 @@ function stack(rows: ChartRow[], pageSize: Size): Point[][] {
 }
 
 /** Divides the rows over as many pages as they need. */
-function paginate(rows: ChartRow[], pageSize: Size): ChartRow[][] {
+function paginate(rows: Row[], pageSize: Size): Row[][] {
   const height = pageSize.height - 2 * MARGIN * pageSize.width;
-  const pages: ChartRow[][] = [];
+  const pages: Row[][] = [];
   let free = 0;
   for (const row of rows) {
     const before = row.before ?? 0;
@@ -265,7 +295,7 @@ async function writePage(strokes: Point[][], target: Target): Promise<void> {
   );
   if (!isComplete) {
     throw new Error(
-      'The chart may be incomplete. Please look at the note before trying again.',
+      'What was added may be incomplete. Please look at the note before trying again.',
     );
   }
 }
@@ -332,7 +362,7 @@ async function addPages({notePath, page, pages}: ChartPlan): Promise<void> {
   }
   if (!isReady) {
     throw new Error(
-      `Adding pages did not go as expected, so the chart was not added. The note has ${added} more ${
+      `Adding pages did not go as expected, so nothing was written. The note has ${added} more ${
         added === 1 ? 'page' : 'pages'
       } now. ${problem}`.trim(),
     );

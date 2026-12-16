@@ -19,6 +19,7 @@ import {
   shiftPart,
   type Song,
 } from './arrangement';
+import {planChart} from './insertChart';
 import {InsertView} from './InsertView';
 import type {Sequence} from './sequence';
 import type {Settings} from './settings';
@@ -80,13 +81,17 @@ export function SongEditor(props: {
     return (
       <InsertView
         name={song.name}
-        notePath={props.notePath}
         hasChords={parts.some(id =>
           findPart(sequences, id)?.bars.some(bar => bar.chords.length > 0),
         )}
         hasRepeats={hasRepeats(song)}
-        sectionsFor={repeats =>
-          sectionsOf(song, sequences, props.settings, repeats)
+        planFor={async (where, diagrams, repeats) =>
+          planChart(
+            sectionsOf(song, sequences, props.settings, repeats),
+            diagrams,
+            where,
+            props.notePath,
+          )
         }
         onBack={() => setIsInserting(false)}
         onWriting={props.onWriting}

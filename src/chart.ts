@@ -42,15 +42,19 @@ export const chartOf = (
 /** Which chords get a diagram under their name. */
 export type Diagrams = 'all' | 'first' | 'none';
 
-/** A line of bars, with its top left corner at 0, 0. */
-export interface ChartRow {
-  bars: number;
+/** Something to write in a line of its own, with its top left corner at 0, 0. */
+export interface Row {
   height: number;
-  /** What the bars need. More than the width of the chart if a bar is too long for it. */
-  needed: number;
   /** More space over it, unless it is the first on the page. */
   before?: number;
   strokes: Point[][];
+}
+
+/** A line of bars. */
+export interface ChartRow extends Row {
+  bars: number;
+  /** What the bars need. More than the width of the chart if a bar is too long for it. */
+  needed: number;
 }
 
 // All relative to the height of a capital.

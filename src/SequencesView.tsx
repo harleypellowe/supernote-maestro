@@ -42,13 +42,15 @@ const nothing = () => {};
  */
 export function SequencesView({
   notePath,
-  selected,
+  found,
+  isTyped,
   home = 0,
   onWriting = nothing,
 }: {
   notePath: string;
-  /** The lines of the selection, or null if nothing is selected. */
-  selected: SongLine[] | null;
+  /** The lines of the selection, or those that the user typed. */
+  found: SongLine[];
+  isTyped: boolean;
   home?: number;
   /** Says when a sequence is being written into the note. */
   onWriting?: (isWriting: boolean) => void;
@@ -58,7 +60,7 @@ export function SequencesView({
     text: 'Opening the sequences…',
   });
   const [sequences, setSequences] = useState<Sequence[]>([]);
-  const [lines, setLines] = useState<SongLine[]>(selected ?? []);
+  const [lines, setLines] = useState<SongLine[]>(found);
   const [saveProblem, setSaveProblem] = useState<string>();
   const note = useRef({path: '', settings: new Map() as Settings});
   // Goes up with every new task, so that results of an earlier one are ignored.
@@ -97,6 +99,9 @@ export function SequencesView({
   useEffect(() => {
     open();
   }, [open, home]);
+
+  // What the user typed can change on the other tabs.
+  useEffect(() => setLines(found), [found]);
 
   const save = (sequence: Sequence) => {
     const result = sequenceStore.save(note.current.path, sequence).then(
@@ -299,9 +304,9 @@ export function SequencesView({
           {sequences.length > 0
             ? 'The sequences of this note. Tap one to open it.'
             : 'This note has no sequences yet. A sequence is a part of a song, divided into bars with chords, strumming and lyrics.'}
-          {selected
+          {lines.length > 0
             ? ''
-            : ' To work on lyrics or chords in the note, or to make a sequence from them, lasso them and open Maestro again.'}
+            : ' To make one from chords and lyrics, type them on the other tabs, or lasso them in the note and open Maestro again.'}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         {saveProblem && <Text style={styles.text}>{saveProblem}</Text>}
@@ -341,7 +346,9 @@ export function SequencesView({
         <View style={styles.buttons}>
           {lines.length > 0 && (
             <Button
-              label="New from the selection"
+              label={
+                isTyped ? 'New from what you typed' : 'New from the selection'
+              }
               onPress={() => setScreen({name: 'check'})}
             />
           )}
@@ -361,9 +368,9 @@ export function SequencesView({
     return (
       <>
         <Text style={styles.text}>
-          Check what Maestro read. Tap a line to correct it. If Maestro took
-          lyrics for chords, or the other way round, tap the button next to it.
-          A | is a bar line. If one is missing, you can type it.
+          {isTyped
+            ? 'Check that the chords are over the right lines. Tap a line to change it for this sequence. Type | for a bar line.'
+            : 'Check what Maestro read. Tap a line to correct it. If Maestro took lyrics for chords, or the other way round, tap the button next to it. A | is a bar line. If one is missing, you can type it.'}
         </Text>
         {lines.map((line, index) => (
           <View key={index} style={styles.row}>

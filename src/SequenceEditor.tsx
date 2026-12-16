@@ -13,6 +13,7 @@ import {parseChord} from './chord';
 import {startShape, TIME_SIGNATURES} from './defaults';
 import {chartOf} from './chart';
 import {DiagramView} from './DiagramView';
+import {planChart} from './insertChart';
 import {InsertView} from './InsertView';
 import {
   changeBar,
@@ -165,9 +166,15 @@ export function SequenceEditor(props: {
       return (
         <InsertView
           name={sequence.name}
-          notePath={props.notePath}
           hasChords={bars.some(bar => bar.chords.length > 0)}
-          sectionsFor={() => [{chart: chartOf(sequence, settings)}]}
+          planFor={(where, diagrams) =>
+            planChart(
+              [{chart: chartOf(sequence, settings)}],
+              diagrams,
+              where,
+              props.notePath,
+            )
+          }
           onBack={() => setScreen({name: 'bars'})}
           onWriting={props.onWriting}
           onDone={props.onInserted}

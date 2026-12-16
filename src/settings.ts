@@ -45,10 +45,13 @@ export async function saveSetting(
 // Android does not allow an asterisk in the name of a folder either.
 const encode = (text: string) => encodeURIComponent(text).replace(/\*/g, '%2A');
 
+/** What is kept for a note, each in its own folder. */
+export type Kind = 'settings' | 'sequences' | 'songs' | 'drafts';
+
 /** Where things are kept for a note, or for all notes. */
 export async function folderOf(
   notePath: string | typeof ALL_NOTES,
-  kind: 'settings' | 'sequences' | 'songs' = 'settings',
+  kind: Kind = 'settings',
 ): Promise<string> {
   const dir = await PluginManager.getPluginDirPath();
   if (!dir) {

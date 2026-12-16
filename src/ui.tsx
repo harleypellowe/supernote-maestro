@@ -225,6 +225,8 @@ export const styles = StyleSheet.create({
     minHeight: 56,
     color: '#000000',
   },
+  // For several lines of text.
+  area: {minHeight: 240, paddingVertical: 12, textAlignVertical: 'top'},
   number: {width: 120, textAlign: 'center'},
   cards: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
   card: {
@@ -275,6 +277,8 @@ export const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#000000',
   },
+  // Between two verses.
+  verseGap: {height: 12},
   count: {minWidth: 72},
   letter: {minWidth: 28},
   lineText: {flex: 1, gap: 4},

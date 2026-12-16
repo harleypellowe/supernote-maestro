@@ -13,11 +13,12 @@ export interface LyricLine {
 
 export const lineOf = (
   text: string | null,
-  isChords = text !== null && isChordLine(text),
+  // An empty line is only a gap between two verses.
+  isLeftOut = text === '' || (text !== null && isChordLine(text)),
 ): LyricLine => ({
   text,
   count: text === null ? null : countLine(text),
-  leftOut: isChords,
+  leftOut: isLeftOut,
 });
 
 /** The line with another text. */
@@ -26,6 +27,15 @@ export function correctLine(line: LyricLine, text: string): LyricLine {
   const wasChords = line.text !== null && isChordLine(line.text);
   // What the user chose stays, unless the line turned into chords or into lyrics.
   return next.leftOut === wasChords ? {...next, leftOut: line.leftOut} : next;
+}
+
+/** The lines that the user typed. Those that were there before stay as they were. */
+export function typedLines(texts: string[], old: LyricLine[]): LyricLine[] {
+  const left = [...old];
+  return texts.map(text => {
+    const index = left.findIndex(line => line.text === text);
+    return index < 0 ? lineOf(text) : left.splice(index, 1)[0];
+  });
 }
 
 /** A word of the selection that a rhyme can replace. */

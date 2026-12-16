@@ -1,5 +1,5 @@
 import {FileUtils} from 'sn-plugin-lib';
-import {folderOf, listFolder} from './settings';
+import {folderOf, listFolder, type Kind} from './settings';
 
 /**
  * Things that are saved for a note, such as sequences. As the SDK cannot write text, each is
@@ -21,9 +21,9 @@ interface Version {
 }
 
 /** What can be saved, and how to turn it into text. */
-interface Kind<T> {
+interface Storable<T> {
   /** Also the name of the folder. */
-  kind: 'sequences' | 'songs';
+  kind: Kind;
   /** For error messages, such as "the sequence". */
   thing: string;
   /** Only with characters that the name of a folder can have. */
@@ -59,7 +59,7 @@ export function createStore<T extends {id: string}>({
   thing,
   encode,
   decode,
-}: Kind<T>): Store<T> {
+}: Storable<T>): Store<T> {
   // What still has to be saved, by note and ID.
   const pending = new Map<string, T>();
   const keyOf = (notePath: string, id: string) => `${notePath}/${id}`;
@@ -153,10 +153,7 @@ export function createStore<T extends {id: string}>({
   };
 }
 
-async function readVersions(
-  notePath: string,
-  kind: 'sequences' | 'songs',
-): Promise<Version[]> {
+async function readVersions(notePath: string, kind: Kind): Promise<Version[]> {
   const versions = new Map<string, Version>();
   for (const path of await listFolder(await folderOf(notePath, kind))) {
     const match = NAME.exec(path);
