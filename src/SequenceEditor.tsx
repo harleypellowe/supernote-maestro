@@ -12,6 +12,7 @@ import {BarView, StrumMark} from './BarView';
 import {parseChord} from './chord';
 import {startShape, TIME_SIGNATURES} from './defaults';
 import {DiagramView} from './DiagramView';
+import {InsertView} from './InsertView';
 import {
   changeBar,
   chordNames,
@@ -45,7 +46,8 @@ type Screen =
   | ({name: 'bar'; note?: string} & OpenBar)
   | ({name: 'chord'; slot: number; input: string; problem?: string} & OpenBar)
   | {name: 'time'; selected: string}
-  | {name: 'rename'; input: string};
+  | {name: 'rename'; input: string}
+  | {name: 'insert'};
 
 const GAP = 12;
 const MARGIN = 40; // Of the container.
@@ -58,12 +60,16 @@ const count = (number: number, thing: string) =>
 /** Changes the bars of a sequence. Every change is passed on at once, to be saved. */
 export function SequenceEditor(props: {
   sequence: Sequence;
+  notePath: string;
   /** Of the note, for the diagrams. */
   settings: Settings;
   /** If saving does not work. */
   problem?: string;
   onChange: (sequence: Sequence) => void;
   onDone: () => void;
+  /** While the bars are written into the note. */
+  onWriting: (isWriting: boolean) => void;
+  onInserted: () => void;
 }): React.JSX.Element {
   const {sequence, settings} = props;
   const {bars, timeSignature} = sequence;
@@ -154,6 +160,17 @@ export function SequenceEditor(props: {
       return renderTime(screen.selected);
     case 'rename':
       return renderRename(screen.input);
+    case 'insert':
+      return (
+        <InsertView
+          sequence={sequence}
+          notePath={props.notePath}
+          settings={settings}
+          onBack={() => setScreen({name: 'bars'})}
+          onWriting={props.onWriting}
+          onDone={props.onInserted}
+        />
+      );
   }
 
   function renderBars() {
@@ -284,6 +301,12 @@ export function SequenceEditor(props: {
           {history.length > 0 && <Button label="Undo" onPress={undo} />}
           {!isOpen && (
             <>
+              {bars.length > 0 && cut === null && (
+                <Button
+                  label="Insert into the note"
+                  onPress={() => setScreen({name: 'insert'})}
+                />
+              )}
               <Button
                 label={`Time signature: ${timeSignature}`}
                 onPress={() =>

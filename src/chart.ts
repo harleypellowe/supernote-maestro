@@ -2,7 +2,10 @@ import type {Point} from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
 import {densify, diagramBox, drawDiagram} from './diagram';
 import {drawName} from './lettering';
-import {slotsOf, type Bar, type BarChord} from './sequence';
+import {parseChord} from './chord';
+import {startShape} from './defaults';
+import {slotsOf, type Bar, type BarChord, type Sequence} from './sequence';
+import type {Settings} from './settings';
 import type {Shape} from './shapes';
 
 /** A bar with the shapes to draw. A chord can have a strum in the same slot, under it. */
@@ -15,6 +18,21 @@ export interface Chart {
   bars: ChartBar[];
 }
 
+/** A sequence with the shapes that the note uses for its chords. */
+export const chartOf = (
+  {timeSignature, bars}: Sequence,
+  settings: Settings,
+): Chart => ({
+  timeSignature,
+  bars: bars.map(bar => ({
+    ...bar,
+    chords: bar.chords.map(chord => {
+      const parsed = parseChord(chord.name);
+      return {...chord, shape: parsed && startShape(parsed, settings)};
+    }),
+  })),
+});
+
 /** Which chords get a diagram under their name. */
 export type Diagrams = 'all' | 'first' | 'none';
 
@@ -22,6 +40,8 @@ export type Diagrams = 'all' | 'first' | 'none';
 export interface ChartRow {
   bars: number;
   height: number;
+  /** What the bars need. More than the width of the chart if a bar is too long for it. */
+  needed: number;
   strokes: Point[][];
 }
 
@@ -94,7 +114,10 @@ export function drawChart(
     const used = row.reduce((sum, item) => sum + item.width, left);
     const isShort = i === rows.length - 1 && used < width * SHORT;
     const extra = isShort ? 0 : Math.max(0, width - used) / row.length;
-    return drawRow(row, i === 0 ? timeSignature : null, extra, slots, size);
+    return {
+      ...drawRow(row, i === 0 ? timeSignature : null, extra, slots, size),
+      needed: used,
+    };
   });
 }
 
@@ -117,7 +140,7 @@ function drawRow(
   extra: number,
   slots: number,
   size: number,
-): ChartRow {
+): Omit<ChartRow, 'needed'> {
   const boxes = row
     .flatMap(({blocks}) => blocks)
     .flatMap(({shape}) => (shape ? [diagramBox(shape, UNIT * size)] : []));

@@ -269,11 +269,17 @@ is missing, tap the line and type it. The sequence starts with the time signatur
 Every change is saved right away. To open the sequences of a note again, tap **Sequences** in its toolbar. No selection is needed.
 Like the other settings, they are lost if you rename or move the note.
 
-Maestro cannot write a sequence into the note yet. Transposing the chords does not change sequences.
+**Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a
+diagram the first time, every time or not at all. The shapes are the usual ones of the note. The chart goes where the page is free,
+and never over your writing. If there is not enough space, Maestro asks before it adds new pages after this one. They get the same
+template where possible, and otherwise a white one. A verse of 16 bars takes about 7 seconds.
+
+The chart is a copy, so later changes to the sequence do not change it. Maestro can write Latin letters with the usual accents, but
+no other alphabets. Transposing the chords does not change sequences.
 
 ### Undo
 
-**Undo does not remove the diagrams or new names.** They stay selected where possible, so that you can delete them
+**Undo does not remove the diagrams, charts or new names.** They stay selected where possible, so that you can delete them
 right away. Otherwise, lasso them or use the eraser.
 
 ## Install
@@ -289,7 +295,7 @@ To update, install the new version over the old one.
 
 Maestro has no internet permission. It passes the selected writing to the handwriting recognition of
 the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
-diagrams and rhymes, and for replacing names and words.
+diagrams, charts and rhymes, and for replacing names and words.
 
 The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, and your sequences with their lyrics stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.

@@ -31,6 +31,8 @@ type Screen =
   | {name: 'duplicate' | 'delete'; sequence: Sequence}
   | {name: 'editor'; id: string};
 
+const nothing = () => {};
+
 /**
  * The sequences of a note. The lines of a selection can become a new one. Without a
  * selection, this looks which note is open. Starts again whenever `run` or `home` changes.
@@ -39,10 +41,13 @@ export function SequencesView({
   selection,
   run = 0,
   home = 0,
+  onWriting = nothing,
 }: {
   selection: {notePath: string; lines: SongLine[]} | null;
   run?: number;
   home?: number;
+  /** Says when a sequence is being written into the note. */
+  onWriting?: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'working',
@@ -157,6 +162,13 @@ export function SequencesView({
     await close();
   };
 
+  /** Closes Maestro, or shows the list if the sequence itself could not be saved. */
+  const finishInserting = async () => {
+    onWriting(false);
+    setScreen({name: 'list'});
+    await finish();
+  };
+
   const changeLine = (index: number, changes: Partial<SongLine>) =>
     setLines(lines.map((l, i) => (i === index ? {...l, ...changes} : l)));
 
@@ -165,10 +177,13 @@ export function SequencesView({
       <SequenceEditor
         key={screen.id}
         sequence={sequences.find(({id}) => id === screen.id)!}
+        notePath={note.current.path}
         settings={note.current.settings}
         problem={saveProblem}
         onChange={change}
         onDone={() => setScreen({name: 'list'})}
+        onWriting={onWriting}
+        onInserted={finishInserting}
       />
     );
   }

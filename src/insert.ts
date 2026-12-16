@@ -22,6 +22,8 @@ const MARKER = 11;
 // A thicker pen would fill the spaces of a diagram.
 const MAX_THICKNESS = 300;
 const CHECKS = 4;
+// Creating 20 strokes at once takes half the time of one after the other.
+const BATCH = 20;
 const CHECK_INTERVAL_MS = 300;
 // Less than the gap between a chord name and its diagram.
 const SELECTION_MARGIN = 6;
@@ -72,7 +74,7 @@ const WORD: Messages = {
   unsure: `The new word is in the note, but the old one may not have been removed correctly. ${LOOK}`,
 };
 
-interface NewStroke {
+export interface NewStroke {
   points: Point[];
   pen: Pen;
 }
@@ -257,15 +259,29 @@ async function prepare(target: Target, what: string): Promise<void> {
  * Adds the strokes to the page and shows them. Returns false if the page does not have
  * `after` strokes then: elements can be skipped without an error.
  */
-async function insert(
+export async function insert(
   strokes: NewStroke[],
   target: Target,
   after: number,
+  checks = CHECKS,
 ): Promise<boolean> {
   const elements: Element[] = [];
   try {
-    for (const stroke of strokes) {
-      elements.push(await createStroke(stroke, target));
+    for (let i = 0; i < strokes.length; i += BATCH) {
+      // Waits for all, also if one fails, so that every stroke gets released.
+      const results = await Promise.allSettled(
+        strokes.slice(i, i + BATCH).map(stroke => createStroke(stroke, target)),
+      );
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          elements.push(result.value);
+        }
+      }
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          throw result.reason;
+        }
+      }
     }
     unwrap(
       await PluginFileAPI.insertElements(
@@ -280,7 +296,7 @@ async function insert(
   }
   unwrap(await PluginCommAPI.reloadFile(), 'Showing the changes');
   // The page reads as before for a moment.
-  return check(target, current => countStrokes(current) >= after);
+  return check(target, current => countStrokes(current) >= after, checks);
 }
 
 // A marker needs its direction at each point, which drawn letters do not have.
@@ -444,8 +460,9 @@ const isSameStroke = (a: Point[], b: Point[]) =>
 async function check(
   target: Target,
   isAsExpected: (elements: Element[]) => boolean | Promise<boolean>,
+  checks = CHECKS,
 ): Promise<boolean> {
-  for (let i = 0; i < CHECKS; i++) {
+  for (let i = 0; i < checks; i++) {
     const current = await readPage(target);
     try {
       if (await isAsExpected(current)) {
@@ -460,11 +477,11 @@ async function check(
 }
 
 /** Selects the strokes, or nothing if that would also select something else. */
-async function selectOnly(
+export async function selectOnly(
   strokes: Point[][],
-  {pageSize}: Target,
+  {pageSize}: Pick<Target, 'pageSize'>,
 ): Promise<void> {
-  // The chords are already in the note, so a failure here is not worth reporting.
+  // The strokes are already in the note, so a failure here is not worth reporting.
   try {
     const {left, top, right, bottom} = boundsOf(strokes);
     const lassoed = await PluginCommAPI.lassoElements({
@@ -532,18 +549,25 @@ async function createStroke(
   return element;
 }
 
-async function readPage(target: Target): Promise<Element[]> {
-  return unwrap<Element[]>(
-    await PluginFileAPI.getElements(target.page, target.notePath),
-    'Reading the page',
-  );
+export async function readPage({
+  notePath,
+  page,
+}: Pick<Target, 'notePath' | 'page'>): Promise<Element[]> {
+  const response = (await PluginFileAPI.getElements(page, notePath)) as {
+    success?: boolean;
+    result?: Element[] | null;
+  } | null;
+  // An empty page may have no list at all.
+  return response?.success && !response.result
+    ? []
+    : unwrap<Element[]>(response, 'Reading the page');
 }
 
-function countStrokes(elements: Element[]): number {
+export function countStrokes(elements: Element[]): number {
   return elements.filter(e => e.type === Element.TYPE_STROKE).length;
 }
 
 // Point data lives in a native cache until it is released.
-function recycle(elements: Element[]) {
+export function recycle(elements: Element[]) {
   elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
 }

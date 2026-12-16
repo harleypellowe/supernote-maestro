@@ -211,6 +211,7 @@ function ChordTools({run}: {run: number}): React.JSX.Element {
               lines: read.selection.lines,
             }}
             home={home.Sequences}
+            onWriting={setIsWriting}
           />
         </View>
       )}

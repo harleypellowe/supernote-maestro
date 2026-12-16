@@ -5,6 +5,7 @@ import App from '../App';
 import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
 import {replaceWord, writeChords, writeTempo, writeWords} from '../src/insert';
+import {planChart, writeChart} from '../src/insertChart';
 import {isLoaded} from '../src/rhymes';
 
 let mockTexts: string[] = [];
@@ -57,6 +58,15 @@ jest.mock('../src/insert', () => ({
       throw new Error('There is no room for the words.');
     }
   }),
+}));
+// Whether the page has room for a chart.
+let mockHasRoom = true;
+jest.mock('../src/insertChart', () => ({
+  planChart: jest.fn(async (_chart, _diagrams, where) => ({
+    isNew: where === 'new' || !mockHasRoom,
+    pages: mockHasRoom ? [[]] : [[], []],
+  })),
+  writeChart: jest.fn(async () => {}),
 }));
 jest.mock('../src/lasso', () => ({
   openNotePath: async () => mockPath,
@@ -169,6 +179,7 @@ beforeEach(() => {
   mockButton = 300;
   mockWriteFails = false;
   mockLyrics = [];
+  mockHasRoom = true;
 });
 afterEach(() => act(() => app.unmount()));
 
@@ -1772,6 +1783,80 @@ describe('sequences', () => {
     await press('Done');
     await press('Close');
     expect(mockClose).toHaveBeenCalled();
+  });
+
+  test('inserts a sequence into the note, and closes', async () => {
+    await makeBars();
+    await press('Insert into the note');
+    await press('Every time');
+    await press('Insert on this page');
+    await act(wait);
+    const [chart, diagrams, where, path] = jest.mocked(planChart).mock.calls[0];
+    expect(chart.bars.map(bar => bar.chords[0].shape)).toEqual(
+      ['C', 'Am', 'F'].map(() => expect.any(Array)),
+    );
+    expect([diagrams, where, path]).toEqual(['all', 'this', mockPath]);
+    expect(writeChart).toHaveBeenCalledTimes(1);
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    expect(textOf(app.root)).toContain('3 bars in 4/4');
+  });
+
+  test('asks before adding pages', async () => {
+    mockHasRoom = false;
+    await makeBars();
+    await press('Insert into the note');
+    await press('Insert on this page');
+    expect(textOf(app.root)).toContain('can go on 2 new pages');
+    expect(writeChart).not.toHaveBeenCalled();
+    await press('Back');
+    await press('Insert on this page');
+    await press('Add 2 new pages');
+    await act(wait);
+    expect(writeChart).toHaveBeenCalledTimes(1);
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  test('shows why inserting failed, and keeps the changes that can be undone', async () => {
+    jest
+      .mocked(writeChart)
+      .mockRejectedValueOnce(new Error('Another page is open now.'));
+    await makeBars();
+    await pressNamed('Bar 1');
+    await press('Delete');
+    await press('Insert into the note');
+    await press('Insert on a new page');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Another page is open now.');
+    expect(mockClose).not.toHaveBeenCalled();
+    await press('Back');
+    await press('Back');
+    await press('Undo');
+    expect(bars()).toHaveLength(3);
+  });
+
+  test('hides the tabs while writing', async () => {
+    let finish = () => {};
+    jest.mocked(writeChart).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finish = resolve;
+        }),
+    );
+    const showsTabs = () =>
+      app.root.findAll(n => n.props.accessibilityRole === 'tab').length > 0;
+    await makeBars();
+    await press('Insert into the note');
+    expect(showsTabs()).toBe(true);
+    await press('Insert on this page');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Writing the chart');
+    expect(showsTabs()).toBe(false);
+    await act(async () => {
+      finish();
+      await wait();
+    });
+    expect(mockClose).toHaveBeenCalled();
+    expect(showsTabs()).toBe(true);
   });
 
   test('keeps both tabs, and leaves lyrics out of the chords', async () => {
