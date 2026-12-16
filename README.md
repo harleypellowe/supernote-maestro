@@ -253,8 +253,9 @@ A sequence is a part of a song, such as a verse, divided into bars. Lasso the ch
 **Chords**, and then the **Sequences** tab and **New from the selection**. Maestro shows which lines it read as chords and which as
 lyrics. Correct them if needed, and tap **Make the bars**.
 
-Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines between the chords,
-those divide the line instead. The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
+Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
+instead. Draw them between the chords, between the words or through both, upright or slanted. Maestro shows each one as `|`. If one
+is missing, tap the line and type it. The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
 
 * **Bars:** tap a bar to edit, copy, cut or delete it, or to add one after it. After **Copy** or **Cut**, tap another bar and then
   **Paste before** or **Paste after**. The chords, strumming and lyrics go along with the bar.

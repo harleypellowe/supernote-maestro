@@ -198,7 +198,32 @@ describe('chords and lyrics in one selection', () => {
     expect(lines[0].items).toHaveLength(2);
     const [short, long] = [...lines[0].barLines].sort((a, b) => a - b);
     expect(short).toBeCloseTo(500, -2);
-    expect(long).toBe(1000);
+    expect(long).toBeCloseTo(1000, -1);
+  });
+
+  test('finds bar lines among the lyrics, but not the word I', async () => {
+    writeNote(
+      ['|', 100, 500],
+      ['of', 200, 500],
+      ['|', 500, 500],
+      ['of', 700, 500],
+      ['|', 1000, 500],
+      ['of', 1200, 500],
+    );
+    // A slanted one, through the line.
+    const line = mockElement([
+      {x: 1560, y: 440},
+      {x: 1500, y: 740},
+    ]);
+    mockNote.elements = [...mockNote.elements, line];
+    mockNote.selected = mockNote.elements;
+    const {lines} = await read(
+      ...['/', 'Hey,', 'I', 'think', "you're"],
+      "/ Hey, I think/ you're",
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0].kind).toBe('lyrics');
+    expect(textOfLine(lines[0])).toBe("| Hey, I think | you're |");
   });
 });
 

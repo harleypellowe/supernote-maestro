@@ -8,11 +8,13 @@ export interface SongItem {
   right: number;
 }
 
+const BAR_LINE = '|';
+
 /** A line of handwriting, with chords or with lyrics. */
 export interface SongLine {
   kind: 'chords' | 'lyrics';
   items: SongItem[];
-  /** Where the user drew bar lines among the chords. */
+  /** Where the user drew bar lines, among the chords or the lyrics. */
   barLines: number[];
 }
 
@@ -75,8 +77,45 @@ export function placeItems(
   });
 }
 
+/** The words and the bar lines of a line, from left to right. */
+const withBarLines = ({items, barLines}: SongLine): SongItem[] =>
+  [...items, ...barLines.map(x => ({text: BAR_LINE, left: x, right: x}))].sort(
+    (a, b) => a.left - b.left,
+  );
+
+/** The text of a line, with a "|" for each bar line. */
 export const textOfLine = (line: SongLine) =>
-  line.items.map(item => item.text).join(' ');
+  withBarLines(line)
+    .map(item => item.text)
+    .join(' ');
+
+/**
+ * Makes a line from its text, in which "|" is a bar line, and so is a slash that is not
+ * inside a word. `boxes` are the words and the bar lines on the page.
+ */
+export function lineOf(
+  kind: SongLine['kind'],
+  text: string,
+  boxes: {left: number; right: number}[],
+): SongLine {
+  const spaced = text
+    .replace(/\|/g, ' | ')
+    .replace(/(^|\s)[/\\]+/g, '$1 | ')
+    .replace(/[/\\]+(?=\s|$)/g, ' | ')
+    .replace(/\|(\s*\|)+/g, BAR_LINE);
+  const placed = placeItems(spaced, boxes);
+  return {
+    kind,
+    items: placed.filter(item => item.text !== BAR_LINE),
+    barLines: placed
+      .filter(item => item.text === BAR_LINE)
+      .map(item => item.left),
+  };
+}
+
+/** The same line after the user corrected its text. */
+export const correctLine = (line: SongLine, text: string): SongLine =>
+  lineOf(line.kind, text, withBarLines(line));
 
 /** The chord names in a line that Maestro does not know. */
 export const unknownChords = (line: SongLine): string[] =>
@@ -91,8 +130,8 @@ interface PlacedBar extends Bar {
 }
 
 /**
- * Divides a song into bars: at the bar lines if the user drew some, and otherwise one for
- * each chord. A word goes to the bar of the chord that is over it or before it.
+ * Divides a song into bars: at the bar lines if the user drew some, among the chords or the
+ * lyrics under them, and otherwise one for each chord. A word goes to the bar of the chord that is over it or before it.
  */
 export function barsOf(lines: SongLine[], timeSignature: string): Bar[] {
   const bars: PlacedBar[] = [];
@@ -110,50 +149,90 @@ export function barsOf(lines: SongLine[], timeSignature: string): Bar[] {
   let row: PlacedBar[] = [];
   // Where words go that come before the first chord of that line.
   let before: PlacedBar | undefined;
-  for (const line of lines) {
+  lines.forEach((line, index) => {
     if (line.kind === 'chords') {
+      const next = lines[index + 1];
+      const sung = next?.kind === 'lyrics' ? next : undefined;
       before = bars[bars.length - 1];
       const first = bars.length;
-      for (const {left, names} of partsOf(line, slotsOf(timeSignature))) {
+      for (const {left, names} of partsOf(line, sung, slotsOf(timeSignature))) {
         add(left, placeChords(names, timeSignature));
       }
       row = bars.slice(first);
     } else if (row.length === 0) {
       // Lyrics without chords of their own, such as a second verse.
-      add(0, []).words = line.items.map(item => item.text);
+      for (const {left, words} of sungParts(line)) {
+        add(left, []).words = words;
+      }
     } else {
-      for (const {text, left, right} of line.items) {
-        const middle = (left + right) / 2;
+      for (const item of line.items) {
+        const middle = middleOf(item);
         const over = row.filter(bar => bar.left <= middle).pop();
-        (over ?? before ?? row[0]).words.push(text);
+        (over ?? before ?? row[0]).words.push(item.text);
       }
       row = [];
     }
-  }
+  });
   return bars.map(({chords, strums, words}) => ({chords, strums, words}));
 }
 
-/** The chords of each bar in a line, and where the bar starts. */
-function partsOf({items, barLines}: SongLine, slots: number) {
-  const chords = items.flatMap(({text, left}) => {
+const middleOf = ({left, right}: {left: number; right: number}) =>
+  (left + right) / 2;
+
+/** Divides things on a line at the bar lines. */
+function divide<T extends {left: number; right: number}>(
+  things: T[],
+  barLines: number[],
+) {
+  const edges = [-Infinity, ...[...barLines].sort((a, b) => a - b), Infinity];
+  return edges.slice(0, -1).map((left, i) => ({
+    left,
+    things: things.filter(
+      thing => middleOf(thing) >= left && middleOf(thing) < edges[i + 1],
+    ),
+  }));
+}
+
+/** The words of each bar in a line of lyrics without chords. */
+const sungParts = ({items, barLines}: SongLine) =>
+  divide(items, barLines)
+    .filter(part => part.things.length > 0)
+    .map(({left, things}) => ({left, words: things.map(item => item.text)}));
+
+/**
+ * The chords of each bar in a line, and where the bar starts. `sung` are the lyrics under
+ * them, where the user may have drawn the bar lines instead.
+ */
+function partsOf(line: SongLine, sung: SongLine | undefined, slots: number) {
+  const barLines =
+    sung && sung.barLines.length > line.barLines.length
+      ? sung.barLines
+      : line.barLines;
+  const chords = line.items.flatMap(({text, left, right}) => {
     const {chord} = readHandwritten(text);
-    return chord ? [{name: chord.name, left}] : [];
+    return chord ? [{name: chord.name, left, right}] : [];
   });
   if (barLines.length === 0 || chords.length === 0) {
     return chords.map(({name, left}) => ({left, names: [name]}));
   }
-  const edges = [-Infinity, ...[...barLines].sort((a, b) => a - b), Infinity];
-  const parts = edges.slice(0, -1).map((left, i) => ({
+  const words = divide(sung?.items ?? [], barLines);
+  const parts = divide(chords, barLines).map(({left, things}, i) => ({
     left,
-    names: chords
-      .filter(chord => chord.left >= left && chord.left < edges[i + 1])
-      .map(chord => chord.name),
+    names: things.map(chord => chord.name),
+    isSung: words[i].things.length > 0,
   }));
-  // A bar line at the start or the end of the line does not begin another bar.
-  while (parts[0].names.length === 0) {
+  // A bar line at the start or the end of the line does not begin another bar. Words before
+  // the first bar line are a pickup, which belongs to the bar before.
+  while (
+    parts[0].names.length === 0 &&
+    (parts[0].left === -Infinity || !parts[0].isSung)
+  ) {
     parts.shift();
   }
-  while (parts[parts.length - 1].names.length === 0) {
+  while (
+    parts[parts.length - 1].names.length === 0 &&
+    !parts[parts.length - 1].isSung
+  ) {
     parts.pop();
   }
   // More chords than fit into one bar, if a bar line was not read.

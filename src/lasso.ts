@@ -3,7 +3,7 @@ import {boundsOf, typicalHeight} from './bounds';
 import {readHandwritten, type Reading} from './chord';
 import {groupWords, joinMarks, rowsOf, type Group} from './groups';
 import {ensurePermission, FILE_READ} from './permissions';
-import {kindOf, placeItems, type SongLine} from './song';
+import {kindOf, lineOf, type SongLine} from './song';
 
 const READ_TIMEOUT_MS = 15000;
 // Bar lines, rhythm slashes and the like.
@@ -98,7 +98,9 @@ export async function readSelection(): Promise<Selection> {
     const isLongLine = (stroke: Point[]) => {
       const box = boundsOf([stroke]);
       return (
-        box.bottom - box.top > LONG_LINE * height && isUpright(stroke, 1 / 8)
+        box.bottom - box.top > LONG_LINE * height &&
+        (isUpright(stroke, 1 / 8) ||
+          (isUpright(stroke, 1 / 2) && isStraight(stroke)))
       );
     };
     const longLines = strokes
@@ -120,7 +122,8 @@ export async function readSelection(): Promise<Selection> {
       const bottom = Math.max(...row.map(group => group.box.bottom));
       const barLines = longLines
         .filter(box => box.top < bottom && box.bottom > top)
-        .map(box => box.left);
+        .map(box => (box.left + box.right) / 2);
+      const longOnes = [...barLines];
       let isSung = false;
       for (const group of row) {
         let raw: string | null = null;
@@ -179,8 +182,13 @@ export async function readSelection(): Promise<Selection> {
         } catch (e) {
           console.warn('Reading a line failed', e);
         }
-        const boxes = found.map(word => word.box);
-        lines.push({kind, items: placeItems(text, boxes), barLines});
+        // Only the whole line shows whether a short line is a bar line or the word "I".
+        const line = lineOf(
+          kind,
+          text,
+          row.map(group => group.box),
+        );
+        lines.push({...line, barLines: [...line.barLines, ...longOnes]});
       }
     }
     if (lines.length === 0) {
@@ -472,6 +480,15 @@ async function recognize(
 function isUpright(stroke: Point[], width: number): boolean {
   const {left, top, right, bottom} = boundsOf([stroke]);
   return right - left <= (bottom - top) * width;
+}
+
+/** True if the pen went from one end to the other without a detour. */
+function isStraight(stroke: Point[]): boolean {
+  const between = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+  const length = stroke
+    .slice(1)
+    .reduce((sum, point, i) => sum + between(stroke[i], point), 0);
+  return length < 1.15 * between(stroke[0], stroke[stroke.length - 1]);
 }
 
 /** True for a line, as opposed to a letter that was misread as one. */

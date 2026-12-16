@@ -13,7 +13,15 @@ import {
   slotsOf,
   type Bar,
 } from '../src/sequence';
-import {barsOf, kindOf, placeItems, type SongLine} from '../src/song';
+import {
+  barsOf,
+  correctLine,
+  kindOf,
+  lineOf,
+  placeItems,
+  textOfLine,
+  type SongLine,
+} from '../src/song';
 
 jest.mock('sn-plugin-lib', () => ({}));
 
@@ -206,6 +214,56 @@ describe('dividing a song into bars', () => {
       '0C 2G: ',
       '0F: ',
     ]);
+  });
+
+  test('uses bar lines among the lyrics', () => {
+    const boxes = [{left: 0, right: 1000}];
+    const sungLine = lineOf('lyrics', "/I'd like to be/ your mother", boxes);
+    expect(textOfLine(sungLine)).toBe("| I'd like to be | your mother");
+    expect(show([sungLine])).toEqual([": I'd like to be", ': your mother']);
+
+    // They divide the chords over them, also where a bar has no chord.
+    const words = line(
+      'lyrics',
+      [
+        ['one', 100],
+        ['two', 300],
+        ['three', 600],
+        ['four', 900],
+      ],
+      [50, 500, 800],
+    );
+    const chords = line('chords', [
+      ['C', 100],
+      ['G', 300],
+      // A little before the bar line.
+      ['F', 490],
+    ]);
+    expect(show([chords, words])).toEqual([
+      '0C 4G: one two',
+      '0F: three',
+      ': four',
+    ]);
+    expect(show([line('chords', [['F', 600]]), words])).toEqual([
+      ': one two',
+      '0F: three',
+      ': four',
+    ]);
+  });
+
+  test('keeps slashes inside chords and words, and takes typed bar lines', () => {
+    const chords = line('chords', [
+      ['C', 0],
+      ['G/B', 300],
+      ['F', 600],
+    ]);
+    const corrected = correctLine(chords, 'C G/B|F');
+    expect(corrected.barLines).toHaveLength(1);
+    expect(show([corrected])).toEqual(['0C 4G/B: ', '0F: ']);
+    expect(textOfLine(correctLine(corrected, 'C G/B F'))).toBe('C G/B F');
+    expect(textOfLine(lineOf('lyrics', 'and/or || so \\', []))).toBe(
+      'and/or | so |',
+    );
   });
 
   test('leaves out what is no chord, and makes bars from lyrics alone', () => {

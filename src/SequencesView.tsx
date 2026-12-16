@@ -15,7 +15,7 @@ import {deleteSequence, loadSequences, saveSequence} from './sequenceStore';
 import {readSettings, type Settings} from './settings';
 import {
   barsOf,
-  placeItems,
+  correctLine,
   textOfLine,
   unknownChords,
   type SongLine,
@@ -310,14 +310,13 @@ export function SequencesView({
 
   function renderCheck() {
     const unknown = lines.flatMap(unknownChords);
-    const hasBarLines = lines.some(
-      line => line.kind === 'chords' && line.barLines.length > 0,
-    );
+    const hasBarLines = lines.some(line => line.barLines.length > 0);
     return (
       <>
         <Text style={styles.text}>
           Check what Maestro read. Tap a line to correct it. If Maestro took
           lyrics for chords, or the other way round, tap the button next to it.
+          A | is a bar line. If one is missing, you can type it.
         </Text>
         {lines.map((line, index) => (
           <View key={index} style={styles.row}>
@@ -345,7 +344,7 @@ export function SequencesView({
         <Text style={styles.text}>
           {`The sequence is in ${usualTime()}. `}
           {hasBarLines
-            ? 'The bar lines you drew divide the chords into bars. In lines without them, each chord starts a new bar.'
+            ? 'The bar lines divide the song into bars. In lines without them, each chord starts a new bar.'
             : 'Each chord starts a new bar, with the words under it.'}
           {' You can change all of this next.'}
         </Text>
@@ -373,15 +372,15 @@ export function SequencesView({
   function renderCorrect(shown: Extract<Screen, {name: 'correct'}>) {
     const {index, input} = shown;
     const use = () => {
-      changeLine(index, {items: placeItems(input, lines[index].items)});
+      changeLine(index, correctLine(lines[index], input));
       setScreen({name: 'check'});
     };
     return (
       <>
         <Text style={styles.text}>
           {lines[index].kind === 'chords'
-            ? 'Correct the chords. Put a space between them.'
-            : 'Correct the lyrics in this line.'}
+            ? 'Correct the chords. Put a space between them, and type | for a bar line.'
+            : 'Correct the lyrics in this line. Type | for a bar line.'}
         </Text>
         <TextInput
           style={styles.input}
