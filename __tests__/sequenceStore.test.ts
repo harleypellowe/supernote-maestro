@@ -1,12 +1,8 @@
 import {FileUtils} from 'sn-plugin-lib';
 import {beatStrums, emptyBar, type Sequence} from '../src/sequence';
-import {
-  allSaved,
-  deleteSequence,
-  loadSequences,
-  saveSequence,
-} from '../src/sequenceStore';
+import {sequenceStore} from '../src/sequenceStore';
 import {readSettings, saveSetting} from '../src/settings';
+import {allSaved} from '../src/store';
 
 // Real folders, with the behavior of the SDK's RTNFileModule.java.
 jest.mock('sn-plugin-lib', () => {
@@ -54,11 +50,11 @@ const song = (id: string, name: string, count = 2): Sequence => ({
     words: i % 2 ? [] : ["don't", '100%~!', '(ça)', '歌*', 'a=b/c', "'"],
   })),
 });
-const load = async () => (await loadSequences(NOTE)).sequences;
+const load = async () => (await sequenceStore.load(NOTE)).items;
 
 afterEach(async () => {
   for (const {id} of await load()) {
-    await deleteSequence(NOTE, id);
+    await sequenceStore.remove(NOTE, id);
   }
   jest.restoreAllMocks();
 });
@@ -68,10 +64,10 @@ test('keeps everything, whatever the words are', async () => {
   const empty = {...song('c', 'Empty'), bars: [emptyBar('6/8')]};
   const none = {...song('d', 'None'), bars: []};
   for (const sequence of [none, long, empty, song('a', 'Verse')]) {
-    await saveSequence(NOTE, sequence);
+    await sequenceStore.save(NOTE, sequence);
   }
   expect(await load()).toEqual([song('a', 'Verse'), long, empty, none]);
-  expect((await loadSequences('/Note/c.note')).sequences).toEqual([]);
+  expect((await sequenceStore.load('/Note/c.note')).items).toEqual([]);
   // The settings are somewhere else.
   await saveSetting(NOTE, 'tempo', '96');
   expect([...(await readSettings(NOTE))]).toEqual([['tempo', '96']]);
@@ -80,9 +76,9 @@ test('keeps everything, whatever the words are', async () => {
 test('saves only the last of several changes', async () => {
   const make = jest.mocked(FileUtils.makeDir);
   make.mockClear();
-  saveSequence(NOTE, song('a', 'One'));
-  saveSequence(NOTE, song('a', 'Two'));
-  saveSequence(NOTE, song('a', 'Three'));
+  sequenceStore.save(NOTE, song('a', 'One'));
+  sequenceStore.save(NOTE, song('a', 'Two'));
+  sequenceStore.save(NOTE, song('a', 'Three'));
   await allSaved();
   expect((await load()).map(s => s.name)).toEqual(['Three']);
   const versions = make.mock.calls.map(([path]) => /a-(\d+)-/.exec(path)![1]);
@@ -91,35 +87,35 @@ test('saves only the last of several changes', async () => {
 
 test('keeps the old version if saving stops in the middle', async () => {
   const old = song('a', 'Old', 20);
-  await saveSequence(NOTE, old);
+  await sequenceStore.save(NOTE, old);
   jest
     .mocked(FileUtils.makeDir)
     .mockImplementationOnce(
       jest.mocked(FileUtils.makeDir).getMockImplementation()!,
     )
     .mockResolvedValueOnce(false);
-  await expect(saveSequence(NOTE, song('a', 'New', 20))).rejects.toThrow(
+  await expect(sequenceStore.save(NOTE, song('a', 'New', 20))).rejects.toThrow(
     'Saving the sequence failed',
   );
   expect(await load()).toEqual([old]);
   // The next change goes through.
-  await saveSequence(NOTE, song('a', 'Newer', 20));
+  await sequenceStore.save(NOTE, song('a', 'Newer', 20));
   expect((await load()).map(s => s.name)).toEqual(['Newer']);
 });
 
 test('a deleted sequence stays away, also one that is still being saved', async () => {
-  await saveSequence(NOTE, song('a', 'One'));
-  const saving = saveSequence(NOTE, song('a', 'Two'));
-  await deleteSequence(NOTE, 'a');
+  await sequenceStore.save(NOTE, song('a', 'One'));
+  const saving = sequenceStore.save(NOTE, song('a', 'Two'));
+  await sequenceStore.remove(NOTE, 'a');
   await saving;
   expect(await load()).toEqual([]);
 });
 
 test('counts sequences from a later version of Maestro', async () => {
   await FileUtils.makeDir(`${await dirOf()}/x-1-0-1=9~new~format`);
-  await saveSequence(NOTE, song('a', 'One'));
-  const {sequences, unreadable} = await loadSequences(NOTE);
-  expect([sequences.length, unreadable]).toEqual([1, 1]);
+  await sequenceStore.save(NOTE, song('a', 'One'));
+  const {items, unreadable} = await sequenceStore.load(NOTE);
+  expect([items.length, unreadable]).toEqual([1, 1]);
 });
 
 const dirOf = async () => {

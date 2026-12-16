@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import type {Song} from './arrangement';
 import {timeSignatureOf} from './defaults';
 import {openNotePath} from './lasso';
 import {
@@ -11,8 +12,9 @@ import {
   type Sequence,
 } from './sequence';
 import {SequenceEditor} from './SequenceEditor';
-import {deleteSequence, loadSequences, saveSequence} from './sequenceStore';
+import {sequenceStore} from './sequenceStore';
 import {readSettings, type Settings} from './settings';
+import {songStore} from './songStore';
 import {
   barsOf,
   correctLine,
@@ -28,23 +30,23 @@ type Screen =
   | {name: 'list'; problem?: string}
   | {name: 'check'}
   | {name: 'correct'; index: number; input: string}
-  | {name: 'duplicate' | 'delete'; sequence: Sequence}
+  | {name: 'duplicate'; sequence: Sequence}
+  // With the songs that it is a part of.
+  | {name: 'delete'; sequence: Sequence; songs: Song[]}
   | {name: 'editor'; id: string};
 
 const nothing = () => {};
 
 /**
  * The sequences of a note. The lines of a selection can become a new one. Without a
- * selection, this looks which note is open. Starts again whenever `run` or `home` changes.
+ * selection, this looks which note is open. Starts again whenever `home` changes.
  */
 export function SequencesView({
   selection,
-  run = 0,
   home = 0,
   onWriting = nothing,
 }: {
   selection: {notePath: string; lines: SongLine[]} | null;
-  run?: number;
   home?: number;
   /** Says when a sequence is being written into the note. */
   onWriting?: (isWriting: boolean) => void;
@@ -69,7 +71,7 @@ export function SequencesView({
     await afterRedraw();
     try {
       const path = notePath ?? (await openNotePath());
-      const {sequences: saved, unreadable} = await loadSequences(path);
+      const {items: saved, unreadable} = await sequenceStore.load(path);
       const settings = await readSettings(path);
       if (id === task.current) {
         note.current = {path, settings};
@@ -94,10 +96,10 @@ export function SequencesView({
 
   useEffect(() => {
     open();
-  }, [open, run, home]);
+  }, [open, home]);
 
   const save = (sequence: Sequence) => {
-    const result = saveSequence(note.current.path, sequence).then(
+    const result = sequenceStore.save(note.current.path, sequence).then(
       () => setSaveProblem(undefined),
       e => {
         console.warn('Saving a sequence failed', e);
@@ -132,15 +134,41 @@ export function SequencesView({
   const usualTime = () =>
     timeSignatureOf(note.current.settings) ?? DEFAULT_TIME_SIGNATURE;
 
-  const remove = async ({id, name}: Sequence) => {
+  const askToDelete = async (sequence: Sequence) => {
+    const id = ++task.current;
+    let songs: Song[] = [];
+    try {
+      const {items} = await songStore.load(note.current.path);
+      songs = items.filter(({parts}) => parts.includes(sequence.id));
+    } catch (e) {
+      // The songs then show that a sequence is missing.
+      console.warn('Reading the songs failed', e);
+    }
+    if (id === task.current) {
+      setScreen({name: 'delete', sequence, songs});
+    }
+  };
+
+  const remove = async ({id, name}: Sequence, songs: Song[]) => {
     const current = ++task.current;
     setScreen({name: 'working', text: `Deleting ${name}…`});
     let problem: string | undefined;
     try {
-      await deleteSequence(note.current.path, id);
+      await sequenceStore.remove(note.current.path, id);
     } catch (e) {
       console.warn('Deleting a sequence failed', e);
       problem = `${name} could not be deleted. Please try again.`;
+    }
+    if (!problem) {
+      try {
+        for (const song of songs) {
+          const parts = song.parts.filter(part => part !== id);
+          await songStore.save(note.current.path, {...song, parts});
+        }
+      } catch (e) {
+        // The songs show that it is missing, and it can be removed there.
+        console.warn('Changing a song failed', e);
+      }
     }
     if (current === task.current) {
       if (!problem) {
@@ -247,11 +275,15 @@ export function SequencesView({
           <>
             <Text style={styles.text}>
               {`Delete ${shown.sequence.name}? This cannot be undone. Your note does not change.`}
+              {shown.songs.length > 0 &&
+                ` It is also taken out of ${shown.songs
+                  .map(({name}) => name)
+                  .join(', ')}.`}
             </Text>
             <View style={styles.buttons}>
               <Button
                 label="Delete it"
-                onPress={() => remove(shown.sequence)}
+                onPress={() => remove(shown.sequence, shown.songs)}
               />
               <Button label="Back" onPress={() => setScreen({name: 'list'})} />
             </View>
@@ -301,7 +333,7 @@ export function SequencesView({
               <Button
                 label="Delete"
                 name={`Delete ${name}`}
-                onPress={() => setScreen({name: 'delete', sequence})}
+                onPress={() => askToDelete(sequence)}
               />
             </View>
           );

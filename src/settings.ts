@@ -48,7 +48,7 @@ const encode = (text: string) => encodeURIComponent(text).replace(/\*/g, '%2A');
 /** Where things are kept for a note, or for all notes. */
 export async function folderOf(
   notePath: string | typeof ALL_NOTES,
-  kind: 'settings' | 'sequences' = 'settings',
+  kind: 'settings' | 'sequences' | 'songs' = 'settings',
 ): Promise<string> {
   const dir = await PluginManager.getPluginDirPath();
   if (!dir) {

@@ -1,0 +1,190 @@
+import React, {useState} from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  describePart,
+  findPart,
+  insertPart,
+  lengthOf,
+  MISSING,
+  removePart,
+  shiftPart,
+  type Song,
+} from './arrangement';
+import type {Sequence} from './sequence';
+import {Button, styles} from './ui';
+
+/** Puts sequences in order. Every change is passed on at once, to be saved. */
+export function SongEditor(props: {
+  song: Song;
+  sequences: Sequence[];
+  /** If saving does not work. */
+  problem?: string;
+  onChange: (song: Song) => void;
+  onDone: () => void;
+}): React.JSX.Element {
+  const {song, sequences} = props;
+  const {parts} = song;
+  // How the song was before each change.
+  const [history, setHistory] = useState<Song[]>([]);
+  const [selectedPart, setSelected] = useState<number | null>(null);
+  // The new name while it is typed.
+  const [input, setInput] = useState<string | null>(null);
+  // Deleting a sequence can make the song shorter.
+  const selected =
+    selectedPart !== null && selectedPart < parts.length ? selectedPart : null;
+
+  const commit = (changes: Partial<Song>) => {
+    setHistory([...history, song]);
+    props.onChange({...song, ...changes});
+  };
+
+  const undo = () => {
+    props.onChange(history[history.length - 1]);
+    setHistory(history.slice(0, -1));
+    setSelected(null);
+  };
+
+  const add = (id: string) => {
+    const at = selected === null ? parts.length : selected + 1;
+    commit({parts: insertPart(parts, at, id)});
+    // So that the next one goes after this one. At the end, that happens anyway.
+    if (selected !== null) {
+      setSelected(at);
+    }
+  };
+
+  const shift = (index: number, by: -1 | 1) => {
+    commit({parts: shiftPart(parts, index, by)});
+    setSelected(index + by);
+  };
+
+  if (input !== null) {
+    return renderRename(input);
+  }
+  return (
+    <>
+      <Text style={styles.chord}>
+        {`${song.name}, ${lengthOf(song, sequences)}`}
+      </Text>
+      <ScrollView style={styles.scroll} contentContainerStyle={own.parts}>
+        {parts.map((id, i) => {
+          const sequence = findPart(sequences, id);
+          const name = sequence?.name ?? MISSING;
+          return (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={`Part ${i + 1}: ${name}`}
+              accessibilityState={{selected: i === selected}}
+              style={[styles.line, i === selected && own.selected]}
+              onPress={() => setSelected(i === selected ? null : i)}>
+              <Text style={[styles.chord, own.number]}>{i + 1}</Text>
+              <View style={styles.lineText}>
+                <Text style={styles.chord}>{name}</Text>
+                <Text style={styles.text}>
+                  {sequence
+                    ? describePart(sequence)
+                    : 'It was deleted or could not be read. You can remove it.'}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <View style={styles.footer}>
+        {props.problem && <Text style={styles.text}>{props.problem}</Text>}
+        {selected !== null && (
+          <View style={own.buttons}>
+            {selected > 0 && (
+              <Button label="Move up" onPress={() => shift(selected, -1)} />
+            )}
+            {selected < parts.length - 1 && (
+              <Button label="Move down" onPress={() => shift(selected, 1)} />
+            )}
+            <Button
+              label="Remove"
+              onPress={() => {
+                commit({parts: removePart(parts, selected)});
+                setSelected(null);
+              }}
+            />
+          </View>
+        )}
+        <Text style={styles.text}>
+          {sequences.length === 0
+            ? 'This note has no sequences. Make them on the Sequences tab first.'
+            : selected !== null
+            ? `Add after part ${selected + 1}:`
+            : parts.length > 0
+            ? 'Tap a part to move or remove it. Add to the end:'
+            : 'Tap your sequences in the order of the song. You can use one more than once.'}
+        </Text>
+        <ScrollView style={own.sequences}>
+          <View style={own.buttons}>
+            {sequences.map(({id, name}) => (
+              <Button
+                key={id}
+                label={name}
+                name={`Add ${name}`}
+                onPress={() => add(id)}
+              />
+            ))}
+          </View>
+        </ScrollView>
+        <View style={[own.buttons, own.actions]}>
+          {history.length > 0 && <Button label="Undo" onPress={undo} />}
+          <Button label="Rename" onPress={() => setInput(song.name)} />
+          <Button label="Done" onPress={props.onDone} />
+        </View>
+      </View>
+    </>
+  );
+
+  function renderRename(text: string) {
+    const rename = () => {
+      const name = text.trim();
+      if (name && name !== song.name) {
+        commit({name});
+      }
+      setInput(null);
+    };
+    return (
+      <>
+        <Text style={styles.text}>What is this song or version called?</Text>
+        <TextInput
+          style={styles.input}
+          accessibilityLabel="Name"
+          value={text}
+          onChangeText={setInput}
+          onSubmitEditing={rename}
+          maxLength={60}
+          autoFocus
+          selectTextOnFocus
+          cursorColor="#000000"
+        />
+        <View style={styles.buttons}>
+          <Button label="Use this name" onPress={rename} />
+          <Button label="Back" onPress={() => setInput(null)} />
+        </View>
+      </>
+    );
+  }
+}
+
+const own = StyleSheet.create({
+  parts: {gap: 12},
+  number: {minWidth: 36},
+  // The same size as a line, with the extra border taken from the padding.
+  selected: {borderWidth: 6, padding: 8},
+  buttons: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
+  // About four rows. With more sequences, this scrolls.
+  sequences: {flexGrow: 0, maxHeight: 248},
+  actions: {marginTop: 12},
+});

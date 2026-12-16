@@ -20,6 +20,7 @@ yet.
 * Remembers the tempo of the song in beats per minute (BPM) and its time signature, and writes them over the first chord.
 * Suggests chords that could come next, or that could replace one, and writes them into the note.
 * Divides a song into bars, with chords, strumming and lyrics in each, and keeps them with the note.
+* Puts those parts in order as a song, with several versions to compare.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
@@ -277,6 +278,23 @@ template where possible, and otherwise a white one. A verse of 16 bars takes abo
 The chart is a copy, so later changes to the sequence do not change it. Maestro can write Latin letters with the usual accents, but
 no other alphabets. Transposing the chords does not change sequences.
 
+### Songs
+
+The **Songs** tab, next to **Sequences**, puts your sequences in order, such as Intro, Verse, Chorus, Verse. Make the sequences
+first, and give them names with **Rename**. Then tap **New song**, and tap the sequences in the order of the song. You can use one as
+often as you like.
+
+* Tap a part to move it up or down, or to remove it. While it is selected, the next sequence that you tap goes after it.
+* **Undo** takes back your changes one by one, until you leave the song.
+* To try another order, go back to the list with **Done** and tap **Duplicate**. The list shows the order and the number of bars of
+  each song.
+
+A song does not copy the sequences. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
+different, duplicate the sequence and use both. Before you delete a sequence, Maestro says which songs it is taken out of.
+
+Songs are saved right away, and are lost if you rename or move the note. Maestro cannot write a whole song into the note yet, only
+one sequence at a time.
+
 ### Undo
 
 **Undo does not remove the diagrams, charts or new names.** They stay selected where possible, so that you can delete them
@@ -297,7 +315,7 @@ Maestro has no internet permission. It passes the selected writing to the handwr
 the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
 diagrams, charts and rhymes, and for replacing names and words.
 
-The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, and your sequences with their lyrics stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

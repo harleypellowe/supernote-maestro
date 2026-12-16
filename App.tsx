@@ -65,7 +65,8 @@ import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
 import {LyricsView} from './src/LyricsView';
 import {SequencesView} from './src/SequencesView';
-import {allSaved} from './src/sequenceStore';
+import {SongsView} from './src/SongsView';
+import {allSaved} from './src/store';
 import {
   INSTRUMENTS,
   isSameTuning,
@@ -136,12 +137,7 @@ function App(): React.JSX.Element {
     );
   }
   if (press.tool === 'sequences') {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.title}>Maestro</Text>
-        <SequencesView selection={null} run={press.count} />
-      </View>
-    );
+    return <SongTools key={press.count} />;
   }
   return press.tool === 'lyrics' ? (
     <LyricsView run={press.count} />
@@ -150,51 +146,84 @@ function App(): React.JSX.Element {
   );
 }
 
-const TABS = ['Chords', 'Sequences'] as const;
+const TABS = ['Chords', 'Sequences', 'Songs'] as const;
 type Tab = (typeof TABS)[number];
+
+/** Which tab is open, and which ones were opened before. */
+function useTabs(first: Tab) {
+  const [tab, setTab] = useState<Tab>(first);
+  // How often the user tapped the tab that was open, to go back to its main screen.
+  const [home, setHome] = useState({Chords: 0, Sequences: 0, Songs: 0});
+  // Tabs do no work until they are opened. After that they stay, so that nothing is lost.
+  const [opened, setOpened] = useState<readonly Tab[]>([first]);
+  const reset = useCallback(() => {
+    setTab(first);
+    setOpened([first]);
+  }, [first]);
+  const onPress = (name: Tab) => {
+    Keyboard.dismiss();
+    if (name === tab) {
+      setHome(old => ({...old, [name]: old[name] + 1}));
+    }
+    setTab(name);
+    setOpened(old => (old.includes(name) ? old : [...old, name]));
+  };
+  const pageStyle = (name: Tab) => (name === tab ? styles.page : styles.hidden);
+  return {tab, home, opened, reset, onPress, pageStyle};
+}
+
+/** The sequences and songs of the open note, without a selection. */
+function SongTools(): React.JSX.Element {
+  const {tab, home, opened, onPress, pageStyle} = useTabs('Sequences');
+  const [isWriting, setIsWriting] = useState(false);
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Maestro</Text>
+      {!isWriting && (
+        <Tabs names={TABS.slice(1)} selected={tab} onPress={onPress} />
+      )}
+      <View style={pageStyle('Sequences')}>
+        <SequencesView
+          selection={null}
+          home={home.Sequences}
+          onWriting={setIsWriting}
+        />
+      </View>
+      {opened.includes('Songs') && (
+        <View style={pageStyle('Songs')}>
+          <SongsView isShown={tab === 'Songs'} home={home.Songs} />
+        </View>
+      )}
+    </View>
+  );
+}
 
 /** The tools for lassoed chords, as tabs. Starts again whenever `run` changes. */
 function ChordTools({run}: {run: number}): React.JSX.Element {
-  const [tab, setTab] = useState<Tab>('Chords');
-  // What was read, for the sequences. The number goes up with every reading.
+  const {tab, home, opened, reset, onPress, pageStyle} = useTabs('Chords');
+  // What was read, for the other tabs. The number goes up with every reading.
   const [read, setRead] = useState<{id: number; selection: Selection} | null>(
     null,
   );
-  // The sequences do no work until their tab is opened.
-  const [isOpened, setIsOpened] = useState(false);
-  // How often the user tapped the tab that was open, to go back to its main screen.
-  const [home, setHome] = useState({Chords: 0, Sequences: 0});
   // Without tabs while writing, so that the same chords are not added twice.
   const [isWriting, setIsWriting] = useState(false);
   const readings = useRef(0);
 
-  useEffect(() => setTab('Chords'), [run]);
+  const onRead = useCallback(
+    (selection: Selection | null) => {
+      setRead(selection && {id: ++readings.current, selection});
+      reset();
+      setIsWriting(false);
+    },
+    [reset],
+  );
 
-  const onRead = useCallback((selection: Selection | null) => {
-    setRead(selection && {id: ++readings.current, selection});
-    setIsOpened(false);
-    setIsWriting(false);
-  }, []);
-
-  const pageStyle = (name: Tab) => (name === tab ? styles.page : styles.hidden);
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Maestro</Text>
       {read && !isWriting && (
-        <Tabs
-          names={TABS}
-          selected={tab}
-          onPress={name => {
-            Keyboard.dismiss();
-            if (name === tab) {
-              setHome(old => ({...old, [name]: old[name] + 1}));
-            }
-            setTab(name);
-            setIsOpened(isOpened || name === 'Sequences');
-          }}
-        />
+        <Tabs names={TABS} selected={tab} onPress={onPress} />
       )}
-      {/* Both stay there once opened, so that nothing is lost by switching. */}
       <View style={pageStyle('Chords')}>
         <Chords
           run={run}
@@ -203,8 +232,8 @@ function ChordTools({run}: {run: number}): React.JSX.Element {
           onWriting={setIsWriting}
         />
       </View>
-      {read && isOpened && (
-        <View key={read.id} style={pageStyle('Sequences')}>
+      {read && opened.includes('Sequences') && (
+        <View key={`sequences ${read.id}`} style={pageStyle('Sequences')}>
           <SequencesView
             selection={{
               notePath: read.selection.target.notePath,
@@ -212,6 +241,15 @@ function ChordTools({run}: {run: number}): React.JSX.Element {
             }}
             home={home.Sequences}
             onWriting={setIsWriting}
+          />
+        </View>
+      )}
+      {read && opened.includes('Songs') && (
+        <View key={`songs ${read.id}`} style={pageStyle('Songs')}>
+          <SongsView
+            notePath={read.selection.target.notePath}
+            isShown={tab === 'Songs'}
+            home={home.Songs}
           />
         </View>
       )}

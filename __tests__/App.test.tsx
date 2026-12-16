@@ -1859,6 +1859,121 @@ describe('sequences', () => {
     expect(showsTabs()).toBe(true);
   });
 
+  describe('songs', () => {
+    const openSongs = async () => {
+      await press('Songs');
+      await act(wait);
+    };
+    const parts = () =>
+      app.root
+        .findAllByType(Pressable)
+        .filter(b => isVisible(b))
+        .map(b => b.props.accessibilityLabel)
+        .filter(name => /^Part \d/.test(name ?? ''))
+        .map(name => name.replace('Part ', ''));
+    /** Sequence 1 with three bars, and Sequence 2 without lyrics. */
+    const makeTwo = async () => {
+      await makeBars();
+      await press('Done');
+      await press('Duplicate');
+      await press('Only the music');
+      await openSongs();
+    };
+
+    test('puts sequences in order, and finds the song again', async () => {
+      await makeTwo();
+      expect(textOf(app.root)).toContain('no songs yet');
+      await press('New song');
+      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Sequence 2');
+      await pressNamed('Add Sequence 1');
+      expect(parts()).toEqual([
+        '1: Sequence 1',
+        '2: Sequence 2',
+        '3: Sequence 1',
+      ]);
+      expect(textOf(app.root)).toContain('Song 1, 3 parts, 9 bars');
+      await pressNamed('Part 2: Sequence 2');
+      await press('Move up');
+      const moved = ['1: Sequence 2', '2: Sequence 1', '3: Sequence 1'];
+      expect(parts()).toEqual(moved);
+      expect(labels()).not.toContain('Move up');
+      // After the selected part.
+      await pressNamed('Add Sequence 2');
+      expect(parts()[1]).toBe('2: Sequence 2');
+      await press('Remove');
+      expect(parts()).toEqual(moved);
+      await press('Undo');
+      await press('Undo');
+      expect(parts()).toEqual(moved);
+      await press('Done');
+      act(() => app.unmount());
+
+      // From the toolbar, without a selection.
+      mockButton = 303;
+      await open();
+      await openSongs();
+      expect(textOf(app.root)).toContain(
+        'Sequence 2 → Sequence 1 → Sequence 1',
+      );
+    });
+
+    test('keeps versions of a song apart, and deletes one', async () => {
+      await makeTwo();
+      await press('New song');
+      await pressNamed('Add Sequence 1');
+      await press('Rename');
+      await type('Ballad');
+      await press('Use this name');
+      await press('Done');
+      await pressNamed('Duplicate Ballad');
+      await pressNamed('Add Sequence 2');
+      await press('Done');
+      expect(textOf(app.root)).toContain('1 part, 3 bars');
+      expect(textOf(app.root)).toContain('Sequence 1 → Sequence 2');
+      await pressNamed('Delete Ballad');
+      await press('Delete it');
+      expect(textOf(app.root)).not.toContain('Ballad');
+      expect(textOf(app.root)).toContain('Song 1');
+    });
+
+    test('follows changes to the sequences, and stays open', async () => {
+      await makeTwo();
+      await press('New song');
+      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Sequence 2');
+      await press('Sequences');
+      await press('Done');
+      await press('Sequence 1');
+      await pressNamed('Bar 1');
+      await press('Delete');
+      await openSongs();
+      expect(textOf(app.root)).toContain('Song 1, 2 parts, 5 bars');
+      await press('Sequences');
+      await press('Done');
+      await pressNamed('Delete Sequence 2');
+      expect(textOf(app.root)).toContain('also taken out of Song 1');
+      await press('Delete it');
+      await openSongs();
+      expect(parts()).toEqual(['1: Sequence 1']);
+    });
+
+    test('keeps a change that could not be saved', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      await makeTwo();
+      await press('New song');
+      mockFails = true;
+      await pressNamed('Add Sequence 1');
+      expect(textOf(app.root)).toContain('could not be saved');
+      await press('Sequences');
+      await openSongs();
+      expect(parts()).toEqual(['1: Sequence 1']);
+      mockFails = false;
+      await pressNamed('Add Sequence 2');
+      expect(textOf(app.root)).not.toContain('could not be saved');
+    });
+  });
+
   test('keeps both tabs, and leaves lyrics out of the chords', async () => {
     await makeBars();
     await press('Chords');

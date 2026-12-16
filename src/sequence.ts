@@ -163,17 +163,17 @@ export const chordNames = (bars: Bar[]): string[] => [
 ];
 
 /** "Sequence 1" or the next number that is free. */
-export function newName(sequences: Sequence[]): string {
-  const names = new Set(sequences.map(({name}) => name));
+export function newName(items: {name: string}[], kind = 'Sequence'): string {
+  const names = new Set(items.map(({name}) => name));
   let number = 1;
-  while (names.has(`Sequence ${number}`)) {
+  while (names.has(`${kind} ${number}`)) {
     number++;
   }
-  return `Sequence ${number}`;
+  return `${kind} ${number}`;
 }
 
-/** Sequences are listed in the order of their IDs, so these grow with time. */
-export function newId(sequences: Sequence[]): string {
-  const last = Math.max(0, ...sequences.map(({id}) => parseInt(id, 36)));
+/** Sequences and songs are listed in the order of their IDs, so these grow with time. */
+export function newId(items: {id: string}[]): string {
+  const last = Math.max(0, ...items.map(({id}) => parseInt(id, 36)));
   return Math.max(Date.now(), last + 1).toString(36);
 }
