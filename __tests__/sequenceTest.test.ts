@@ -7,6 +7,9 @@ const mockNote = {
   pending: [] as [any[], any[]][],
   page: 0,
   offset: 0,
+  template: {name: '', md5: ''},
+  // What insertNotePage accepts.
+  accepted: [] as string[],
   selected: 0,
   cache: new Set<string>(),
 };
@@ -31,7 +34,11 @@ const mockElement = (points: any[] = []) => {
 };
 jest.mock('sn-plugin-lib', () => ({
   Element: {TYPE_STROKE: 0},
-  PluginManager: {hasPermission: async () => 1},
+  FileUtils: {exists: async () => true, deleteFile: async () => true},
+  PluginManager: {
+    hasPermission: async () => 1,
+    getPluginDirPath: async () => '/plugin/',
+  },
   PluginNoteAPI: {saveCurrentNote: async () => mockOk(true)},
   PluginFileAPI: {
     getPageSize: async () => mockOk({width: 1920, height: 2560}),
@@ -40,8 +47,12 @@ jest.mock('sn-plugin-lib', () => ({
         ? mockOk(mockNote.pages[page])
         : {success: false, error: {message: 'no such page'}},
     getNoteTotalPageNum: async () => mockOk(mockNote.pages.length),
-    getNotePageTemplate: async () => mockOk({name: 'style_blank', md5: '0'}),
-    insertNotePage: jest.fn(async ({page}) => {
+    getNotePageTemplate: async () => mockOk(mockNote.template),
+    generateNoteTemplatePng: async () => mockOk(true),
+    insertNotePage: jest.fn(async ({page, template}) => {
+      if (!mockNote.accepted.includes(template)) {
+        return {success: false, error: {code: 802, message: 'no template'}};
+      }
       mockNote.pages.splice(page + mockNote.offset, 0, []);
       return mockOk(true);
     }),
@@ -58,6 +69,10 @@ jest.mock('sn-plugin-lib', () => ({
     getCurrentPageNum: async () => mockOk(mockNote.page),
     getLassoElements: async () =>
       mockOk(mockNote.pages[mockNote.page].slice(-mockNote.selected)),
+    getNoteSystemTemplates: async () => [
+      {name: 'style_white'},
+      {name: 'style_8mm_ruled_line'},
+    ],
     createElement: async () => mockOk(mockElement()),
     recycleElement: (uuid: string) => mockNote.cache.delete(uuid),
     reloadFile: async () => {
@@ -94,6 +109,8 @@ beforeEach(() => {
     pending: [],
     page: 1,
     offset: 0,
+    template: {name: 'style_8mm_ruled_line_a5x2', md5: '0'},
+    accepted: ['style_8mm_ruled_line', '/plugin/template.png', 'style_white'],
   });
   mockNote.cache.clear();
 });
@@ -122,6 +139,30 @@ test.each([
     expect(mockNote.pages.filter(p => p.length > 2)).toHaveLength(1);
   },
 );
+
+test.each([
+  ['system', 'style_8mm_ruled_line_a5x2', '0', 'style_8mm_ruled_line'],
+  ['custom', 'style_white_mine', 'ab12', '/plugin/template.png'],
+])('uses the %s template of the page', async (_, name, md5, expected) => {
+  mockNote.template = {name, md5};
+  await run({where: 'new'});
+  const calls = jest.mocked(PluginFileAPI.insertNotePage).mock.calls;
+  expect(calls.map(([{template}]) => template)).toEqual([expected]);
+});
+
+test('adds a white page if no other way works', async () => {
+  mockNote.accepted = ['style_white'];
+  const lines = await run({where: 'new'});
+  expect(lines.filter(l => l.startsWith('Not with'))).toHaveLength(2);
+  expect(mockNote.pages).toHaveLength(4);
+});
+
+test('writes nothing if no page can be added', async () => {
+  mockNote.accepted = [];
+  await expect(run({where: 'new'})).rejects.toThrow('No page could be added');
+  expect(mockNote.pages).toHaveLength(3);
+  expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+});
 
 test('writes nothing if the new page is somewhere else', async () => {
   mockNote.offset = 1;

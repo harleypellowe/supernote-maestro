@@ -2,8 +2,10 @@
 // whether a page can be added. Remove this file, SequenceTestView.tsx and testChart.ts
 // once the real tool replaces them.
 import {
+  FileUtils,
   PluginCommAPI,
   PluginFileAPI,
+  PluginManager,
   PluginNoteAPI,
   type Element,
   type Point,
@@ -202,14 +204,37 @@ async function addPage(
     } of ${pages} with ${content} elements`,
   );
 
-  unwrap(
-    await PluginFileAPI.insertNotePage({
-      notePath,
-      page: current + 1,
-      template: template.name,
-    }),
-    `Adding page number ${current + 1}`,
-  );
+  let isAdded = false;
+  for (const {label, find} of templatesFor(template, notePath, current)) {
+    try {
+      const name = await find();
+      if (!name) {
+        continue;
+      }
+      unwrap(
+        await PluginFileAPI.insertNotePage({
+          notePath,
+          page: current + 1,
+          template: name,
+        }),
+        'Adding the page',
+      );
+      report(`Added with ${label}: ${name}`);
+      isAdded = true;
+      break;
+    } catch (e) {
+      report(`Not with ${label}: ${message(e)}`);
+      // Never a second page, if this one was added in spite of the error.
+      if ((await total()) !== pages) {
+        throw new Error(
+          'A page was added, but with an error. No chart was added.',
+        );
+      }
+    }
+  }
+  if (!isAdded) {
+    throw new Error('No page could be added. Nothing was changed.');
+  }
   // Right away, so that the open note has the page as well, also if a later step fails.
   unwrap(await PluginCommAPI.reloadFile(), 'Showing the new page');
   const now = await total();
@@ -236,6 +261,59 @@ async function addPage(
     'A page was added, but it is not next to this one. No chart was added.',
   );
 }
+
+/**
+ * Ways to give a new page the template of this one, the best first. The Manta adds an ending
+ * to the names, such as style_8mm_ruled_line_a5x2, which insertNotePage does not accept.
+ */
+const templatesFor = (
+  {name, md5}: {name: string; md5: string},
+  notePath: string,
+  page: number,
+) => [
+  {
+    label: 'the system template',
+    find: async () => {
+      if (md5 !== '0') {
+        return null;
+      }
+      // The response is the list itself, although the documentation shows a result in it.
+      const response = await PluginCommAPI.getNoteSystemTemplates();
+      const list = (
+        Array.isArray(response)
+          ? response
+          : (response as {result?: unknown[]} | null)?.result ?? []
+      ) as {name: string}[];
+      return (
+        list
+          .map(template => template.name)
+          .filter(known => name === known || name.startsWith(`${known}_`))
+          .sort((a, b) => b.length - a.length)[0] ?? null
+      );
+    },
+  },
+  {
+    label: 'a picture of the template',
+    find: async () => {
+      const folder = await PluginManager.getPluginDirPath();
+      if (!folder) {
+        throw new Error('The plugin folder is not available.');
+      }
+      const path = `${folder.replace(/\/+$/, '')}/template.png`;
+      if (await FileUtils.exists(path)) {
+        await FileUtils.deleteFile(path);
+      }
+      unwrap(
+        await PluginFileAPI.generateNoteTemplatePng(notePath, page, path),
+        'Saving the template',
+      );
+      return path;
+    },
+  },
+  {label: 'a white page', find: async () => 'style_white'},
+];
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Moves the chart to the first free space from the top. Throws if there is none. */
 async function place(
