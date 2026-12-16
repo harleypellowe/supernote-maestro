@@ -1,8 +1,8 @@
 # Maestro: songwriting tools for Supernote
 
-Lasso handwritten chord names, tap **Chords**, and Maestro draws a chord diagram for each one
-into your note as pen strokes, for guitar, ukulele, banjo or mandolin. Lasso your lyrics and tap **Lyrics** to find rhymes and add them to the note, or
-to count the syllables in each line and compare them with a form such as common meter, a haiku or a limerick.
+Write lyrics and chord names by hand, lasso them and tap **Maestro**. It finds rhymes, counts syllables and compares your lines
+with a form such as common meter, a haiku or a limerick. It draws chord diagrams into your note as pen strokes, for guitar,
+ukulele, banjo or mandolin, and divides your song into bars.
 
 **This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
 yet.
@@ -25,7 +25,29 @@ yet.
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
 
-Maestro starts with one shape for each chord, usually the most common
+### Open Maestro
+
+There is one **Maestro** button in the toolbar of the note, and one in the toolbar that appears when you lasso something. Both
+open the same screen. Its tabs depend on what is selected:
+
+| Tab | What it is for | Needs a selection |
+| --- | --- | --- |
+| **Rhymes** | Rhymes for a word of your lyrics | Yes |
+| **Syllables** | Syllables in each line, and forms | Yes |
+| **Chords** | Diagrams, key, capo, transposing, tempo and more | Yes |
+| **Sequences** | Parts of a song, divided into bars | No |
+| **Songs** | Your sequences in order | No |
+
+Maestro reads the selection once, for all tabs. If it has chords, **Chords** opens first. One line of lyrics opens **Rhymes**,
+and several open **Syllables**. Without a selection, **Sequences** opens.
+
+You can switch between the tabs as you like, and each one stays as you left it. Tap the open tab again to go back to its main
+screen. **Maestro closes when it writes something into the note.** Sequences and songs are saved, but transposed chords and
+rhymes that you have not written into the note yet are lost. Write one thing, and then open Maestro again for the next.
+
+### Chord diagrams
+
+Lasso chord names and open the **Chords** tab. Maestro starts with one shape for each chord, usually the most common
 one. Tap the chord to pick from up to eight, such as an easier version or one further up the neck.
 Your choice applies to that one diagram, so the same chord can have different shapes in a song.
 
@@ -156,9 +178,8 @@ chord names.
 
 ### Lyrics
 
-Lasso a word, a line or a whole verse, and tap **Lyrics**. Maestro reads the handwriting one line at a time, and
-shows its tools for lyrics as tabs: **Rhymes** opens for one line, and **Syllables** for several. Tap the other tab
-to switch. Each tab stays as you left it, and a line that you correct in Syllables is also corrected in Rhymes.
+Lasso a word, a line or a whole verse, and tap **Maestro**. The tabs for lyrics are **Rhymes** and **Syllables**. A line that you
+correct in Syllables is also corrected in Rhymes, but not in the other tabs.
 
 ### Rhymes
 
@@ -255,7 +276,7 @@ stanza, or make your own form with `ABCB`, if yours are.
 ### Sequences
 
 A sequence is a part of a song, such as a verse, divided into bars. Lasso the chords together with the lyrics under them, tap
-**Chords**, and then the **Sequences** tab and **New from the selection**. Maestro shows which lines it read as chords and which as
+**Maestro**, and then the **Sequences** tab and **New from the selection**. Maestro shows which lines it read as chords and which as
 lyrics. Correct them if needed, and tap **Make the bars**.
 
 Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
@@ -271,7 +292,7 @@ is missing, tap the line and type it. The sequence starts with the time signatur
 * **Undo** takes back your changes one by one, until you leave the sequence.
 * **Duplicate** copies a sequence with its lyrics, or only the music for another verse.
 
-Every change is saved right away. To open the sequences of a note again, tap **Sequences** in its toolbar. No selection is needed.
+Every change is saved right away. To open the sequences of a note again, tap **Maestro** in its toolbar. No selection is needed.
 Like the other settings, they are lost if you rename or move the note.
 
 **Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a

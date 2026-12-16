@@ -54,19 +54,18 @@ import {
   type Key,
 } from './src/key';
 import {
+  openNotePath,
   readSelection,
   type Selection,
-  type Target,
   type Word,
 } from './src/lasso';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
-import {LyricsView} from './src/LyricsView';
+import {LYRIC_TABS, LyricsView} from './src/LyricsView';
 import {SequencesView} from './src/SequencesView';
 import {SongsView} from './src/SongsView';
-import {allSaved} from './src/store';
 import {
   INSTRUMENTS,
   isSameTuning,
@@ -77,50 +76,31 @@ import {
   type Instrument,
   type Tuning,
 } from './src/tuning';
-import {
-  afterRedraw,
-  Button,
-  close as closeNow,
-  message,
-  styles,
-  Tabs,
-} from './src/ui';
+import {afterRedraw, Button, close, message, styles, Tabs} from './src/ui';
 
-// The lasso button for lyrics is 301, and the one for chords is 300. Before version 0.13 there was
-// also 302, for syllables, which the Supernote may still show after an update.
-const LYRICS_BUTTONS = [301, 302];
-// In the toolbar of the note, so it needs no selection.
-const SEQUENCES_BUTTON = 303;
-// If the host sends no button press, Maestro shows chords, as it did before there were two.
+// The button in the toolbar of the note. Those in the lasso toolbar have other numbers.
+const TOOLBAR_BUTTON = 303;
+// If the host sends no button press, Maestro opens anyway.
 const PRESS_WAIT_MS = 1000;
 // Where the tempo starts, in beats per minute.
 const DEFAULT_TEMPO = 120;
 
-const close = async () => {
-  await allSaved();
-  await closeNow();
-};
-
-type Tool = 'chords' | 'lyrics' | 'sequences';
-
-const toolOf = (button: number): Tool =>
-  button === SEQUENCES_BUTTON
-    ? 'sequences'
-    : LYRICS_BUTTONS.includes(button)
-    ? 'lyrics'
-    : 'chords';
-
+/** Maestro looks the same for all buttons. What is selected decides which tabs there are. */
 function App(): React.JSX.Element {
-  const [press, setPress] = useState<{tool: Tool; count: number} | null>(null);
+  const [press, setPress] = useState<{
+    /** True if there has to be a selection. */
+    isFromLasso: boolean;
+    count: number;
+  } | null>(null);
   useEffect(() => {
     let count = 0;
     // The SDK passes on a press that came before the listener, so this also gets the first.
     const subscription = PluginManager.registerButtonListener({
       onButtonPress: event =>
-        setPress({tool: toolOf(event?.id), count: ++count}),
+        setPress({isFromLasso: event?.id !== TOOLBAR_BUTTON, count: ++count}),
     });
     const timer = setTimeout(
-      () => setPress(last => last ?? {tool: 'chords', count: ++count}),
+      () => setPress(last => last ?? {isFromLasso: false, count: ++count}),
       PRESS_WAIT_MS,
     );
     return () => {
@@ -129,136 +109,188 @@ function App(): React.JSX.Element {
     };
   }, []);
 
-  if (!press) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.title}>Maestro</Text>
-      </View>
-    );
-  }
-  if (press.tool === 'sequences') {
-    return <SongTools key={press.count} />;
-  }
-  return press.tool === 'lyrics' ? (
-    <LyricsView run={press.count} />
-  ) : (
-    <ChordTools run={press.count} />
-  );
-}
-
-const TABS = ['Chords', 'Sequences', 'Songs'] as const;
-type Tab = (typeof TABS)[number];
-
-/** Which tab is open, and which ones were opened before. */
-function useTabs(first: Tab) {
-  const [tab, setTab] = useState<Tab>(first);
-  // How often the user tapped the tab that was open, to go back to its main screen.
-  const [home, setHome] = useState({Chords: 0, Sequences: 0, Songs: 0});
-  // Tabs do no work until they are opened. After that they stay, so that nothing is lost.
-  const [opened, setOpened] = useState<readonly Tab[]>([first]);
-  const reset = useCallback(() => {
-    setTab(first);
-    setOpened([first]);
-  }, [first]);
-  const onPress = (name: Tab) => {
-    Keyboard.dismiss();
-    if (name === tab) {
-      setHome(old => ({...old, [name]: old[name] + 1}));
-    }
-    setTab(name);
-    setOpened(old => (old.includes(name) ? old : [...old, name]));
-  };
-  const pageStyle = (name: Tab) => (name === tab ? styles.page : styles.hidden);
-  return {tab, home, opened, reset, onPress, pageStyle};
-}
-
-/** The sequences and songs of the open note, without a selection. */
-function SongTools(): React.JSX.Element {
-  const {tab, home, opened, onPress, pageStyle} = useTabs('Sequences');
-  const [isWriting, setIsWriting] = useState(false);
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Maestro</Text>
-      {!isWriting && (
-        <Tabs names={TABS.slice(1)} selected={tab} onPress={onPress} />
-      )}
-      <View style={pageStyle('Sequences')}>
-        <SequencesView
-          selection={null}
-          home={home.Sequences}
-          onWriting={setIsWriting}
-        />
-      </View>
-      {opened.includes('Songs') && (
-        <View style={pageStyle('Songs')}>
-          <SongsView
-            isShown={tab === 'Songs'}
-            home={home.Songs}
-            onWriting={setIsWriting}
-          />
-        </View>
-      )}
+      {/* The view may stay mounted between uses, so start again on each press. */}
+      {press && <Tools key={press.count} isFromLasso={press.isFromLasso} />}
     </View>
   );
 }
 
-/** The tools for lassoed chords, as tabs. Starts again whenever `run` changes. */
-function ChordTools({run}: {run: number}): React.JSX.Element {
-  const {tab, home, opened, reset, onPress, pageStyle} = useTabs('Chords');
-  // What was read, for the other tabs. The number goes up with every reading.
-  const [read, setRead] = useState<{id: number; selection: Selection} | null>(
-    null,
-  );
-  // Without tabs while writing, so that the same chords are not added twice.
+// In the order of writing a song.
+const TABS = [...LYRIC_TABS, 'Chords', 'Sequences', 'Songs'] as const;
+// These need no selection.
+const NOTE_TABS = ['Sequences', 'Songs'] as const;
+type Tab = (typeof TABS)[number];
+
+/** The tab that suits the selection best. */
+function firstTab(selection: Selection | null): Tab {
+  if (!selection) {
+    return 'Sequences';
+  }
+  const {lines} = selection;
+  return lines.some(line => line.isChords)
+    ? 'Chords'
+    : lines.length === 1
+    ? 'Rhymes'
+    : 'Syllables';
+}
+
+type Opening =
+  | {name: 'working'}
+  | {name: 'failed'; text: string}
+  | {
+      name: 'tools';
+      notePath: string;
+      /** Null if nothing is selected. */
+      selection: Selection | null;
+      readingTime: number;
+    };
+
+/** Reads the selection once, for all tabs. */
+function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
+  const [opening, setOpening] = useState<Opening>({name: 'working'});
+  const [tab, setTab] = useState<Tab>('Sequences');
+  // Tabs do no work until they are opened. After that they stay, so that nothing is lost.
+  const [opened, setOpened] = useState<readonly Tab[]>([]);
+  // How often the user tapped the tab that was open, to go back to its main screen.
+  const [home, setHome] = useState<Record<Tab, number>>({
+    Rhymes: 0,
+    Syllables: 0,
+    Chords: 0,
+    Sequences: 0,
+    Songs: 0,
+  });
+  // Without tabs while writing, so that the same things are not added twice.
   const [isWriting, setIsWriting] = useState(false);
-  const readings = useRef(0);
+  // Goes up with every new task, so that results of an earlier one are ignored.
+  const task = useRef(0);
 
-  const onRead = useCallback(
-    (selection: Selection | null) => {
-      setRead(selection && {id: ++readings.current, selection});
-      reset();
-      setIsWriting(false);
+  const open = useCallback(async () => {
+    const id = ++task.current;
+    setOpening({name: 'working'});
+    await afterRedraw();
+    try {
+      const notePath = await openNotePath();
+      const start = Date.now();
+      const selection = await readSelection(isFromLasso);
+      if (id === task.current) {
+        const first = firstTab(selection);
+        setTab(first);
+        setOpened([first]);
+        setOpening({
+          name: 'tools',
+          notePath,
+          selection,
+          readingTime: Date.now() - start,
+        });
+      }
+    } catch (e) {
+      if (id === task.current) {
+        setOpening({name: 'failed', text: message(e)});
+      }
+    }
+  }, [isFromLasso]);
+
+  useEffect(() => {
+    open();
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      task.current++;
     },
-    [reset],
+    [],
   );
 
+  if (opening.name !== 'tools') {
+    return (
+      <>
+        <Text style={styles.text}>
+          {opening.name === 'failed'
+            ? opening.text
+            : isFromLasso
+            ? 'Reading your selection…'
+            : 'Opening…'}
+        </Text>
+        <View style={styles.buttons}>
+          {opening.name === 'failed' && (
+            <Button label="Try again" onPress={open} />
+          )}
+          <Button label="Close" onPress={close} />
+        </View>
+      </>
+    );
+  }
+
+  const show = (name: Tab) => {
+    Keyboard.dismiss();
+    setTab(name);
+    setOpened(old => (old.includes(name) ? old : [...old, name]));
+  };
+  const onPress = (name: Tab) => {
+    if (name === tab) {
+      setHome(old => ({...old, [name]: old[name] + 1}));
+    }
+    show(name);
+  };
+  const isLyricTab = (name: Tab) => LYRIC_TABS.some(other => other === name);
+  const pageStyle = (isShown: boolean) =>
+    isShown ? styles.page : styles.hidden;
+  const {notePath, selection, readingTime} = opening;
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Maestro</Text>
-      {read && !isWriting && (
-        <Tabs names={TABS} selected={tab} onPress={onPress} />
-      )}
-      <View style={pageStyle('Chords')}>
-        <Chords
-          run={run}
-          home={home.Chords}
-          onRead={onRead}
-          onWriting={setIsWriting}
+    <>
+      {!isWriting && (
+        <Tabs<Tab>
+          names={selection ? TABS : NOTE_TABS}
+          selected={tab}
+          onPress={onPress}
         />
-      </View>
-      {read && opened.includes('Sequences') && (
-        <View key={`sequences ${read.id}`} style={pageStyle('Sequences')}>
+      )}
+      {selection && opened.some(isLyricTab) && (
+        <View style={pageStyle(isLyricTab(tab))}>
+          <LyricsView
+            selection={selection}
+            readingTime={readingTime}
+            tab={tab}
+            opened={opened}
+            home={home}
+            onShow={show}
+            onWriting={setIsWriting}
+          />
+        </View>
+      )}
+      {selection && opened.includes('Chords') && (
+        <View style={pageStyle(tab === 'Chords')}>
+          <Chords
+            selection={selection}
+            home={home.Chords}
+            onWriting={setIsWriting}
+          />
+        </View>
+      )}
+      {opened.includes('Sequences') && (
+        <View style={pageStyle(tab === 'Sequences')}>
           <SequencesView
-            selection={{
-              notePath: read.selection.target.notePath,
-              lines: read.selection.lines,
-            }}
+            notePath={notePath}
+            selected={selection && selection.songLines}
             home={home.Sequences}
             onWriting={setIsWriting}
           />
         </View>
       )}
-      {read && opened.includes('Songs') && (
-        <View key={`songs ${read.id}`} style={pageStyle('Songs')}>
+      {opened.includes('Songs') && (
+        <View style={pageStyle(tab === 'Songs')}>
           <SongsView
-            notePath={read.selection.target.notePath}
+            notePath={notePath}
             isShown={tab === 'Songs'}
             home={home.Songs}
             onWriting={setIsWriting}
           />
         </View>
       )}
-    </View>
+    </>
   );
 }
 
@@ -288,7 +320,6 @@ interface IdeasScreen {
 
 type Screen =
   | {name: 'working'; text: string}
-  | {name: 'failed'; text: string}
   | {name: 'chords'; problem?: string}
   | {
       name: 'shapes';
@@ -335,89 +366,79 @@ const withUsualShape = (card: Card, steps: number, settings: Settings) => ({
   chord: card.chord,
 });
 
-/** Chord diagrams and other help with chords. Starts again whenever `run` changes. */
+/** Chord diagrams and other help with the chords in the selection. */
 function Chords({
-  run,
+  selection,
   home,
-  onRead,
   onWriting,
 }: {
-  run: number;
+  selection: Selection;
   /** Goes up to show all chords again. */
   home: number;
-  onRead: (selection: Selection | null) => void;
   onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'working',
-    text: 'Reading the chord names…',
+    text: 'Looking for ways to play the chords…',
   });
   const [cards, setCards] = useState<Card[]>([]);
   const [semitones, setSemitones] = useState(0);
   const [input, setInput] = useState('');
-  const selection = useRef<Selection | null>(null);
+  const {target, words, allWords} = selection;
   // Of the open note.
   const settings = useRef<Settings>(new Map());
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
 
-  const open = useCallback(async () => {
-    const id = ++task.current;
-    setScreen({name: 'working', text: 'Reading the chord names…'});
-    onRead(null);
-    await afterRedraw();
-    try {
-      const read = await readSelection();
+  useEffect(() => {
+    const open = async () => {
+      const id = ++task.current;
+      await afterRedraw();
       let saved: Settings = new Map();
       let problem: string | undefined;
       try {
-        saved = await readSettings(read.target.notePath);
+        saved = await readSettings(target.notePath);
       } catch (e) {
         console.warn('Reading the settings failed', e);
         problem =
           'The settings for this note, such as the instrument and the tuning, could not be read. These are the usual shapes for a guitar in standard tuning without a capo.';
       }
-      const next = read.words.map(word => ({
-        word,
-        ...withChord(word.chord, 0, saved),
-        unsure: word.unsure,
-        leftOut: false,
-      }));
       if (id === task.current) {
-        selection.current = read;
         settings.current = saved;
-        setCards(next);
-        setSemitones(0);
+        setCards(
+          words.map(word => ({
+            word,
+            ...withChord(word.chord, 0, saved),
+            unsure: word.unsure,
+            leftOut: false,
+          })),
+        );
         setScreen({name: 'chords', problem});
-        onRead(read);
       }
-    } catch (e) {
-      if (id === task.current) {
-        setScreen({name: 'failed', text: message(e)});
-      }
-    }
-  }, [onRead]);
-
-  // The view may stay mounted between uses, so start again on each press.
-  useEffect(() => {
+    };
     open();
-  }, [open, run]);
+  }, [target, words]);
+
+  // So that a write that ends later does not close Maestro after it was opened again.
+  useEffect(
+    () => () => {
+      task.current++;
+    },
+    [],
+  );
 
   useEffect(() => {
-    setScreen(old =>
-      old.name === 'working' || old.name === 'failed' ? old : {name: 'chords'},
-    );
+    setScreen(old => (old.name === 'working' ? old : {name: 'chords'}));
   }, [home]);
 
   // The words of lines that Maestro took for lyrics.
-  const lyrics =
-    selection.current?.allWords.filter(
-      word => !cards.some(card => card.word === word),
-    ) ?? [];
+  const lyrics = allWords.filter(
+    word => !cards.some(card => card.word === word),
+  );
 
   const readLyricsAsChords = () =>
     setCards(
-      selection.current!.allWords.map(
+      allWords.map(
         word =>
           cards.find(card => card.word === word) ?? {
             word,
@@ -463,12 +484,11 @@ function Chords({
 
   /** Runs something that writes into the note, and then closes Maestro. */
   const writeWith = async (
-    action: (target: Target) => Promise<void>,
+    action: () => Promise<void>,
     text: string,
     back: Extract<Screen, {problem?: string}>,
   ) => {
     const id = ++task.current;
-    const {target} = selection.current!;
     setScreen({name: 'working', text});
     onWriting(true);
     await afterRedraw();
@@ -477,7 +497,7 @@ function Chords({
         FILE_WRITE,
         'Maestro needs this to write into your note.',
       );
-      await action(target);
+      await action();
     } catch (e) {
       if (id === task.current) {
         setScreen({...back, problem: message(e)});
@@ -496,7 +516,7 @@ function Chords({
     back: Extract<Screen, {problem?: string}> = {name: 'chords'},
   ) =>
     writeWith(
-      async target => {
+      async () => {
         await writeChords(list, target);
         if (semitones !== 0 && chosen) {
           try {
@@ -565,7 +585,7 @@ function Chords({
     if (isDefault !== wasDefault) {
       try {
         next = await saveDefaultShape(
-          selection.current!.target.notePath,
+          target.notePath,
           chord,
           isDefault ? shape : null,
           next,
@@ -604,7 +624,7 @@ function Chords({
     }
     await changeShapes(
       'instrument',
-      () => saveInstrument(selection.current!.target.notePath, selected),
+      () => saveInstrument(target.notePath, selected),
       withInstrument(settings.current, selected),
     );
   };
@@ -616,12 +636,7 @@ function Chords({
     }
     await changeShapes(
       'tuning',
-      () =>
-        saveTuning(
-          selection.current!.target.notePath,
-          tuning,
-          settings.current,
-        ),
+      () => saveTuning(target.notePath, tuning, settings.current),
       withTuning(settings.current, tuning),
     );
   };
@@ -650,8 +665,7 @@ function Chords({
     }
     await changeShapes(
       'capo',
-      () =>
-        saveCapo(selection.current!.target.notePath, fret, settings.current),
+      () => saveCapo(target.notePath, fret, settings.current),
       withCapo(settings.current, fret),
     );
   };
@@ -706,7 +720,7 @@ function Chords({
     const key = selected && moveKey(selected, -semitones);
     let problem: string | undefined;
     try {
-      await saveKey(selection.current!.target.notePath, key);
+      await saveKey(target.notePath, key);
     } catch (e) {
       console.warn('Saving the key failed', e);
       problem =
@@ -736,7 +750,7 @@ function Chords({
     const id = ++task.current;
     let problem: string | undefined;
     try {
-      await saveTempo(selection.current!.target.notePath, selected);
+      await saveTempo(target.notePath, selected);
     } catch (e) {
       console.warn('Saving the tempo failed', e);
       problem =
@@ -753,7 +767,7 @@ function Chords({
     const id = ++task.current;
     let problem: string | undefined;
     try {
-      await saveTimeSignature(selection.current!.target.notePath, selected);
+      await saveTimeSignature(target.notePath, selected);
     } catch (e) {
       console.warn('Saving the time signature failed', e);
       problem =
@@ -771,7 +785,7 @@ function Chords({
   );
   const insertTempo = (entered: number) =>
     writeWith(
-      async target => {
+      async () => {
         await writeTempo(entered, timeSignature, chordsInNote, target);
         try {
           await saveTempo(target.notePath, entered);
@@ -861,16 +875,6 @@ function Chords({
           <>
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
-              <Button label="Close" onPress={close} />
-            </View>
-          </>
-        );
-      case 'failed':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button label="Try again" onPress={open} />
               <Button label="Close" onPress={close} />
             </View>
           </>

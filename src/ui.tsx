@@ -2,11 +2,16 @@ import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {CREDITS} from './notices';
+import {allSaved} from './store';
 
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : String(e);
 
-export const close = () => PluginManager.closePluginView();
+/** Closes Maestro once everything is saved, whichever tab it was changed on. */
+export const close = async () => {
+  await allSaved();
+  await PluginManager.closePluginView();
+};
 
 /** Gives the screen time to show what changed before slow work starts. */
 export const afterRedraw = () =>
@@ -139,6 +144,8 @@ export const styles = StyleSheet.create({
   hidden: {display: 'none'},
   tabs: {
     flexDirection: 'row',
+    // Only on a narrow screen.
+    flexWrap: 'wrap',
     gap: 8,
     paddingHorizontal: 16,
     borderBottomWidth: 2,
@@ -146,8 +153,9 @@ export const styles = StyleSheet.create({
   },
   tab: {
     minHeight: 56,
-    minWidth: 180,
-    paddingHorizontal: 24,
+    // All five have to fit next to each other.
+    minWidth: 120,
+    paddingHorizontal: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,

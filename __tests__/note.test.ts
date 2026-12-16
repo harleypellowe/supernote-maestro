@@ -9,7 +9,7 @@ import {
   writeWords,
   type NewChord,
 } from '../src/insert';
-import {findWord, readLines, readSelection} from '../src/lasso';
+import {findWord, readSelection} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
 import {textOfLine} from '../src/song';
 import {STANDARD} from '../src/tuning';
@@ -130,9 +130,9 @@ function writeNote(...words: [string, number, number][]) {
   mockNote.selected = mockNote.elements;
   mockNote.page = 2;
 }
-const read = (...texts: (string | Error)[]) => {
+const read = async (...texts: (string | Error)[]) => {
   mockNote.texts = texts;
-  return readSelection();
+  return (await readSelection())!;
 };
 const itemsOf = (words: Awaited<ReturnType<typeof read>>['words']) =>
   words.flatMap(({chord, box}): NewChord[] =>
@@ -172,9 +172,11 @@ describe('chords and lyrics in one selection', () => {
       ['i', 1100, 700],
     );
     // Three words are enough to know that the line has no chords.
-    const {words, allWords, lines} = await read(
-      ...['C', 'Am', 'oil', 'off', 'fig', 'oil of figs now'],
-    );
+    const {
+      words,
+      allWords,
+      songLines: lines,
+    } = await read(...['C', 'Am', 'oil', 'off', 'fig', 'oil of figs now']);
     expect(words.map(word => word.chord?.name)).toEqual(['C', 'Am']);
     expect(allWords).toHaveLength(6);
     expect(lines.map(line => [line.kind, textOfLine(line)])).toEqual([
@@ -194,7 +196,7 @@ describe('chords and lyrics in one selection', () => {
       ['of', 200, 700],
     );
     barLine(1000, 480, 780);
-    const {lines} = await read('C', 'l', 'Am', 'oil', 'oil');
+    const {songLines: lines} = await read('C', 'l', 'Am', 'oil', 'oil');
     expect(lines).toHaveLength(2);
     expect(lines[0].items).toHaveLength(2);
     const [short, long] = [...lines[0].barLines].sort((a, b) => a - b);
@@ -212,7 +214,11 @@ describe('chords and lyrics in one selection', () => {
     ['upright', UPRIGHT, '| C | F G | Em | C'],
   ])('finds %s bar lines in real handwriting', async (_, strokes, text) => {
     draw(strokes);
-    const {words, lines, target} = await read('C', 'F', 'G', 'Em', 'c');
+    const {
+      words,
+      songLines: lines,
+      target,
+    } = await read('C', 'F', 'G', 'Em', 'c');
     expect(words.map(word => word.chord?.name)).toEqual([
       'C',
       'F',
@@ -235,7 +241,7 @@ describe('chords and lyrics in one selection', () => {
         : stroke;
     };
     draw(SLANTED.map(shorten));
-    const {words, lines} = await read(
+    const {words, songLines: lines} = await read(
       ...['/', 'C', '/', 'F', 'G', '/Em', 'Em', '/', 'C', '/'],
     );
     expect(words.map(word => word.chord?.name)).toEqual([
@@ -264,7 +270,7 @@ describe('chords and lyrics in one selection', () => {
     ]);
     mockNote.elements = [...mockNote.elements, line];
     mockNote.selected = mockNote.elements;
-    const {lines} = await read(
+    const {songLines: lines} = await read(
       ...['/', 'Hey,', 'I', 'think', "you're"],
       "/ Hey, I think/ you're",
     );
@@ -618,8 +624,8 @@ describe('rhymes', () => {
   test('writes the chosen words under the selection, and selects only them', async () => {
     writeNote(['Cof', 200, 500]);
     const before = mockNote.elements;
-    mockNote.texts = ['night'];
-    const {target, strokes} = await readLines();
+    // Each word first, and then the line.
+    const {target, strokes} = await read('night', 'night');
     await writeWords(['light', 'fight'], strokes, target);
     const added = mockNote.elements.filter(e => !before.includes(e));
     expect(added.length).toBeGreaterThan(5);
@@ -639,8 +645,8 @@ describe('rhymes', () => {
 
   test('adds nothing if there is no room', async () => {
     writeNote(['Cof', 200, 500]);
-    mockNote.texts = ['night'];
-    const {target, strokes} = await readLines();
+    // Each word first, and then the line.
+    const {target, strokes} = await read('night', 'night');
     // Lines across the whole page, close together.
     for (let y = 10; y < 2560; y += 40) {
       mockNote.elements.push(
@@ -660,34 +666,74 @@ describe('rhymes', () => {
 describe('lyrics', () => {
   test('reads the selection line by line, from top to bottom', async () => {
     writeNote(
-      ['Cof', 200, 500],
-      ['fio', 600, 500],
+      ['om', 200, 500],
+      ['moom', 600, 500],
       ['DAG', 200, 700],
       ['Gm', 200, 900],
     );
-    mockNote.texts = ['all  night\n', new Error('busy'), 'long'];
-    jest.spyOn(console, 'warn').mockImplementationOnce(() => {});
-    const {lines, target, strokes} = await readLines();
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const {lines, target, strokes} = await read(
+      ...['all', 'night', 'all  night\n'],
+      new Error('busy'),
+      ...['long', 'long'],
+    );
     expect(target).toMatchObject({page: 2, layer: 1, notePath: '/n.note'});
     expect(strokes).toHaveLength(mockNote.elements.length);
     expect(lines.map(line => line.text)).toEqual(['all night', null, 'long']);
-    expect(lines[1].box).toMatchObject({left: 200, top: 700});
-    expect(lines[0].box.right).toBeGreaterThan(600);
+    expect(lines.map(line => line.words.length)).toEqual([2, 1, 1]);
+    expect(lines.some(line => line.isChords)).toBe(false);
     expect(mockNote.cache.size).toBe(0);
   });
 
-  test('says when there is no handwriting', async () => {
+  test('tells lines of chords from lyrics', async () => {
+    writeNote(
+      ['C', 200, 500],
+      ['|', 450, 500],
+      ['Am', 600, 500],
+      ['of', 200, 700],
+    );
+    const {lines} = await read('C', 'l', 'Am', 'oil', 'oil');
+    expect(lines.map(({text, isChords}) => [text, isChords])).toEqual([
+      ['C Am', true],
+      ['oil', false],
+    ]);
+  });
+
+  // They look like a bar line and a chord.
+  test.each([
+    ['I', '|'],
+    ['am', 'Am'],
+  ])('keeps the word "%s"', async (text, ink) => {
+    writeNote([ink, 200, 500]);
+    const {lines} = await read(text);
+    expect(lines).toMatchObject([{text, isChords: false}]);
+  });
+
+  test('returns null if nothing is selected', async () => {
     mockNote.elements = [];
     mockNote.selected = [];
-    await expect(readLines()).rejects.toThrow('There is no handwriting');
+    expect(await readSelection()).toBeNull();
+    expect(await readSelection(false)).toBeNull();
+  });
+
+  test('reports an error of the SDK only if there should be a selection', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    const failed = {success: false, error: {code: 1, message: 'no lasso'}};
+    jest
+      .spyOn(PluginCommAPI, 'getLassoElements')
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce(failed);
+    expect(await readSelection(false)).toBeNull();
+    await expect(readSelection(true)).rejects.toThrow('no lasso');
   });
 });
 
 describe('replacing a word', () => {
-  // The words that the recognition returns: first the line, then single words.
-  const open = async (...texts: (string | Error)[]) => {
-    mockNote.texts = texts;
-    const result = await readLines();
+  // What the recognition returns: first the line, then single words to find the right one.
+  const open = async (line: string, ...texts: string[]) => {
+    // Before the line, it reads up to three words to see that they are not chords.
+    const groups = {'of moom om': 3, 'moom moom': 3, moom: 1}[line]!;
+    const result = await read(...Array(groups).fill('oil'), line, ...texts);
     mockNote.elements.forEach(e => mockNote.cache.add(e.uuid));
     return result;
   };

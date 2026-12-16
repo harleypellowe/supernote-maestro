@@ -11,10 +11,13 @@ export interface LyricLine {
   leftOut: boolean;
 }
 
-export const lineOf = (text: string | null): LyricLine => ({
+export const lineOf = (
+  text: string | null,
+  isChords = text !== null && isChordLine(text),
+): LyricLine => ({
   text,
   count: text === null ? null : countLine(text),
-  leftOut: text !== null && isChordLine(text),
+  leftOut: isChords,
 });
 
 /** The line with another text. */

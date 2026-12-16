@@ -6,18 +6,21 @@ import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
 import {replaceWord, writeChords, writeTempo, writeWords} from '../src/insert';
 import {planChart, writeChart} from '../src/insertChart';
+import {readSelection} from '../src/lasso';
 import {isLoaded} from '../src/rhymes';
+import {kindOf} from '../src/song';
 
 let mockTexts: string[] = [];
 // A line under the chords that was read as lyrics.
 let mockLyrics: string[] = [];
 const mockRead = readHandwritten;
+const mockKindOf = kindOf;
 const mockClose = jest.fn();
 let mockPath = '/Note/Song.note';
 let mockFails = false;
-// The lasso button that was pressed: 300 for chords, 301 for lyrics, null for none.
+// The button that was pressed: 300 in the lasso toolbar, 303 in that of the note, null for none.
 let mockButton: number | null = 300;
-// The lines of a selection as they were read, null for one that could not be.
+// More lines of lyrics, or of chords that are only used as text. Null for one that could not be read.
 let mockLines: (string | null)[] = [];
 // The folders that exist on the device.
 const mockFolders = new Set<string>();
@@ -70,7 +73,7 @@ jest.mock('../src/insertChart', () => ({
 }));
 jest.mock('../src/lasso', () => ({
   openNotePath: async () => mockPath,
-  readSelection: async () => {
+  readSelection: jest.fn(async () => {
     const wordsOf = (texts: string[]) =>
       texts.map(raw => ({
         raw,
@@ -79,16 +82,30 @@ jest.mock('../src/lasso', () => ({
         ...mockRead(raw),
       }));
     const words = wordsOf(mockTexts);
+    const texts = [
+      ...[mockTexts, mockLyrics].filter(t => t.length).map(t => t.join(' ')),
+      ...mockLines,
+    ];
+    if (texts.length === 0) {
+      return null;
+    }
     return {
       target: {notePath: mockPath},
       words,
       allWords: [...words, ...wordsOf(mockLyrics)],
-      lines: [
+      strokes: [`strokes of ${texts.join(' / ')}`],
+      lines: texts.map(text => ({
+        text,
+        isChords:
+          mockKindOf(text?.split(' ') ?? []) === 'chords' &&
+          !!text?.split(' ').some(word => mockRead(word).chord),
+      })),
+      songLines: [
         ['chords', mockTexts] as const,
         ['lyrics', mockLyrics] as const,
-      ].map(([kind, texts]) => ({
+      ].map(([kind, items]) => ({
         kind,
-        items: texts.map((text, i) => ({
+        items: items.map((text, i) => ({
           text,
           left: i * 100,
           right: i * 100 + 50,
@@ -96,15 +113,10 @@ jest.mock('../src/lasso', () => ({
         barLines: [],
       })),
     };
-  },
+  }),
   findWord: async (line: {text: string}, {position}: {position: number}) => [
     `word ${position} of ${line.text}`,
   ],
-  readLines: async () => ({
-    target: {notePath: mockPath},
-    strokes: [`strokes of ${mockLines.join(' / ')}`],
-    lines: mockLines.map(text => ({text, box: {}})),
-  }),
 }));
 
 let app: ReactTestRenderer;
@@ -115,6 +127,12 @@ async function open(...texts: string[]) {
     app = renderer.create(<App />);
   });
   await act(wait);
+  // Each tab starts its work a moment after it opens.
+  await act(wait);
+  if (texts.length > 0 && !isOpen('Chords')) {
+    await press('Chords');
+    await act(wait);
+  }
 }
 // Not in a tab that is hidden.
 const isVisible = (node: renderer.ReactTestInstance | null): boolean =>
@@ -179,6 +197,8 @@ beforeEach(() => {
   mockButton = 300;
   mockWriteFails = false;
   mockLyrics = [];
+  mockLines = [];
+  mockTexts = [];
   mockHasRoom = true;
 });
 afterEach(() => act(() => app.unmount()));
@@ -1040,7 +1060,6 @@ const hasTabs = () =>
 
 describe('rhymes', () => {
   const rhymesFor = async (text: string) => {
-    mockButton = 301;
     mockLines = [text];
     await act(async () => {
       app = renderer.create(<App />);
@@ -1292,7 +1311,6 @@ describe('rhymes', () => {
 
 describe('syllables', () => {
   const countFor = async (...lines: (string | null)[]) => {
-    mockButton = 301;
     mockLines = lines;
     await act(async () => {
       app = renderer.create(<App />);
@@ -1300,9 +1318,10 @@ describe('syllables', () => {
     // Loading the dictionary takes a moment, but only the first time.
     const ms = isLoaded() ? 400 : 1500;
     await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
-    // A single line opens the rhymes.
+    // A single line opens the rhymes, and one with chords the chords.
     if (!isOpen('Syllables')) {
       await press('Syllables');
+      await act(wait);
     }
   };
   const lineButton = (n: number) =>
@@ -1545,30 +1564,32 @@ describe('lyrics', () => {
         .props.onPress(),
     );
   beforeEach(() => {
-    mockButton = 301;
     mockWriteFails = false;
   });
 
   test.each([
     ['Rhymes', ['the city sleeps']],
-    ['Rhymes', ['C G', 'the city sleeps']],
     ['Rhymes', [null]],
     ['Syllables', ['the city sleeps', 'tonight']],
-    ['Syllables', ['C G']],
+    ['Chords', ['C G']],
+    ['Chords', ['C G', 'the city sleeps']],
   ])('opens %s for %j', async (tab, lines) => {
     await openLyrics(...lines);
-    expect(isOpen(tab)).toBe(true);
-    expect(isOpen(tab === 'Rhymes' ? 'Syllables' : 'Rhymes')).toBe(false);
-  });
-
-  test('opens for the button that syllables had before', async () => {
-    mockButton = 302;
-    await openLyrics('the city sleeps', 'tonight');
-    expect(isOpen('Syllables')).toBe(true);
+    for (const name of [
+      'Rhymes',
+      'Syllables',
+      'Chords',
+      'Sequences',
+      'Songs',
+    ]) {
+      expect(isOpen(name)).toBe(name === tab);
+    }
   });
 
   test('keeps each tab as it was', async () => {
     await openLyrics('I walk at night', 'C G', 'the day');
+    await press('Syllables');
+    await act(wait);
     await press('Form');
     await press('Rhymes');
     await act(wait);
@@ -1643,17 +1664,102 @@ describe('lyrics', () => {
   });
 });
 
-test('shows chords if no button press arrives', async () => {
-  mockButton = null;
-  mockTexts = ['C'];
-  await act(async () => {
-    app = renderer.create(<App />);
+describe('one tool for everything', () => {
+  const tabs = () =>
+    app.root
+      .findAllByType(Pressable)
+      .filter(b => b.props.accessibilityRole === 'tab')
+      .map(textOf);
+  const ALL = ['Rhymes', 'Syllables', 'Chords', 'Sequences', 'Songs'];
+
+  // 301 and 302 are from earlier versions.
+  test.each([300, 301, 302, 303])(
+    'button %d shows all tabs for a selection',
+    async button => {
+      mockButton = button;
+      await open('C', 'G');
+      expect(tabs()).toEqual(ALL);
+      expect(isOpen('Chords')).toBe(true);
+      expect(readSelection).toHaveBeenCalledTimes(1);
+      // Only a lasso button can expect a selection.
+      expect(readSelection).toHaveBeenCalledWith(button !== 303);
+    },
+  );
+
+  test.each([300, 303])(
+    'button %d shows what needs no selection if there is none',
+    async button => {
+      mockButton = button;
+      await open();
+      expect(tabs()).toEqual(['Sequences', 'Songs']);
+      expect(textOf(app.root)).toContain('lasso them and open Maestro again');
+    },
+  );
+
+  test('opens if no button press arrives', async () => {
+    mockButton = null;
+    mockTexts = ['C'];
+    await act(async () => {
+      app = renderer.create(<App />);
+    });
+    expect(textOf(app.root)).toBe('Maestro');
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1100)));
+    await act(wait);
+    await act(wait);
+    expect(textOf(app.root)).toContain('Insert');
   });
-  expect(textOf(app.root)).not.toContain('Reading');
-  await act(() => new Promise<void>(resolve => setTimeout(resolve, 1100)));
-  // The chords start reading once the screen for them is there.
-  await act(wait);
-  expect(textOf(app.root)).toContain('Insert');
+
+  test('keeps lyrics, chords and sequences through changes of the tab', async () => {
+    mockLyrics = ['alone', 'tonight'];
+    await open('C', 'G');
+    await press('Transpose');
+    await press('+');
+    await press('Use these chords');
+    await press('Syllables');
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
+    expect(textOf(app.root)).toContain('C G (left out)');
+    expect(textOf(app.root)).toContain('alone (2) tonight (2)');
+    await press('Sequences');
+    await act(wait);
+    await press('New from the selection');
+    await press('Make the bars');
+    // Reading the lines again does not touch the other tabs.
+    await press('Syllables');
+    await press('Read again');
+    await act(wait);
+    await press('Chords');
+    expect(textOf(app.root)).toContain('C → Db');
+    await press('Sequences');
+    expect(textOf(app.root)).toContain('Sequence 1');
+    expect(readSelection).toHaveBeenCalledTimes(2);
+  });
+
+  test('saves a sequence before it closes from another tab', async () => {
+    await open('C');
+    await press('Sequences');
+    await act(wait);
+    await press('New empty sequence');
+    await press('Chords');
+    await press('Close');
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    expect([...mockFolders].some(f => f.includes('/sequences/'))).toBe(true);
+  });
+
+  test('says so if reading fails, and tries again', async () => {
+    jest
+      .mocked(readSelection)
+      .mockRejectedValueOnce(new Error('Reading the selection failed'));
+    mockTexts = ['C'];
+    await act(async () => {
+      app = renderer.create(<App />);
+    });
+    await act(wait);
+    expect(textOf(app.root)).toContain('Reading the selection failed');
+    expect(hasTabs()).toBe(false);
+    await press('Try again');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Insert');
+  });
 });
 
 describe('sequences', () => {
@@ -1703,6 +1809,7 @@ describe('sequences', () => {
 
     // From the toolbar, without a selection.
     mockButton = 303;
+    mockLyrics = [];
     await open();
     await press('Sequence 1');
     expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
@@ -1951,6 +2058,7 @@ describe('sequences', () => {
 
       // From the toolbar, without a selection.
       mockButton = 303;
+      mockLyrics = [];
       await open();
       await openSongs();
       expect(textOf(app.root)).toContain(

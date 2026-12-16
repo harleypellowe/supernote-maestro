@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, Text, View} from 'react-native';
 import {lengthOf, outline, type Song} from './arrangement';
-import {openNotePath} from './lasso';
 import {newId, newName, type Sequence} from './sequence';
 import {sequenceStore} from './sequenceStore';
 import {readSettings, type Settings} from './settings';
@@ -25,8 +24,7 @@ export function SongsView({
   home,
   onWriting,
 }: {
-  /** Without one, this looks which note is open. */
-  notePath?: string;
+  notePath: string;
   /** The sequences may have changed whenever this becomes true. */
   isShown: boolean;
   /** Goes up to show the list again. */
@@ -54,14 +52,13 @@ export function SongsView({
     setScreen(old => (old.name === 'failed' ? OPENING : old));
     await afterRedraw();
     try {
-      const note = notePath ?? (await openNotePath());
-      const saved = await songStore.load(note);
-      const {items} = await sequenceStore.load(note);
-      const settings = await readSettings(note);
+      const saved = await songStore.load(notePath);
+      const {items} = await sequenceStore.load(notePath);
+      const settings = await readSettings(notePath);
       if (id !== task.current) {
         return;
       }
-      openNote.current = {path: note, settings};
+      openNote.current = {path: notePath, settings};
       setSequences(items);
       if (before === changes.current && !isUnsaved.current) {
         setSongs(saved.items);

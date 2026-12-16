@@ -2,7 +2,6 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import type {Song} from './arrangement';
 import {timeSignatureOf} from './defaults';
-import {openNotePath} from './lasso';
 import {
   DEFAULT_TIME_SIGNATURE,
   emptyBar,
@@ -38,15 +37,18 @@ type Screen =
 const nothing = () => {};
 
 /**
- * The sequences of a note. The lines of a selection can become a new one. Without a
- * selection, this looks which note is open. Starts again whenever `home` changes.
+ * The sequences of a note. The lines of a selection can become a new one. Starts again
+ * whenever `home` changes.
  */
 export function SequencesView({
-  selection,
+  notePath,
+  selected,
   home = 0,
   onWriting = nothing,
 }: {
-  selection: {notePath: string; lines: SongLine[]} | null;
+  notePath: string;
+  /** The lines of the selection, or null if nothing is selected. */
+  selected: SongLine[] | null;
   home?: number;
   /** Says when a sequence is being written into the note. */
   onWriting?: (isWriting: boolean) => void;
@@ -56,25 +58,23 @@ export function SequencesView({
     text: 'Opening the sequences…',
   });
   const [sequences, setSequences] = useState<Sequence[]>([]);
-  const [lines, setLines] = useState<SongLine[]>(selection?.lines ?? []);
+  const [lines, setLines] = useState<SongLine[]>(selected ?? []);
   const [saveProblem, setSaveProblem] = useState<string>();
   const note = useRef({path: '', settings: new Map() as Settings});
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
   // The last change that is being saved.
   const saving = useRef<Promise<void>>(Promise.resolve());
-  const notePath = selection?.notePath;
 
   const open = useCallback(async () => {
     const id = ++task.current;
     setScreen({name: 'working', text: 'Opening the sequences…'});
     await afterRedraw();
     try {
-      const path = notePath ?? (await openNotePath());
-      const {items: saved, unreadable} = await sequenceStore.load(path);
-      const settings = await readSettings(path);
+      const {items: saved, unreadable} = await sequenceStore.load(notePath);
+      const settings = await readSettings(notePath);
       if (id === task.current) {
-        note.current = {path, settings};
+        note.current = {path: notePath, settings};
         setSequences(saved);
         setSaveProblem(undefined);
         setScreen({
@@ -299,9 +299,9 @@ export function SequencesView({
           {sequences.length > 0
             ? 'The sequences of this note. Tap one to open it.'
             : 'This note has no sequences yet. A sequence is a part of a song, divided into bars with chords, strumming and lyrics.'}
-          {selection
+          {selected
             ? ''
-            : ' To make one from your handwriting, lasso the chords and lyrics, and tap Chords and then Sequences.'}
+            : ' To work on lyrics or chords in the note, or to make a sequence from them, lasso them and open Maestro again.'}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         {saveProblem && <Text style={styles.text}>{saveProblem}</Text>}

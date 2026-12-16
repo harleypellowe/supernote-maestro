@@ -1,6 +1,6 @@
 import {Element, PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
 import {findBarLines, isLine, isUpright, splitAtLines} from './barLines';
-import {boundsOf, typicalHeight} from './bounds';
+import {boundsOf} from './bounds';
 import {readHandwritten, type Reading} from './chord';
 import {groupWords, joinMarks, rowsOf, type Group} from './groups';
 import {ensurePermission, FILE_READ} from './permissions';
@@ -34,18 +34,39 @@ export interface Word extends Reading {
   raw: string | null;
 }
 
-export interface Selection {
+/** A line of the selection, for the lyric tools. */
+export interface Line {
+  /** As the handwriting recognition read it, or null if that failed. */
+  text: string | null;
+  /** True for a line of chord names, which is not sung. */
+  isChords: boolean;
+  /** The strokes of each word, as far as the gaps show. */
+  words: Point[][][];
+}
+
+/** The selection as lines from top to bottom. */
+export interface ReadLines {
+  lines: Line[];
   target: Target;
+  /** Of all lines together. */
+  strokes: Point[][];
+}
+
+export interface Selection extends ReadLines {
   /** The chord names, without the words of lines with lyrics. */
   words: Word[];
   /** Also those of the lyrics, as far as they were read one by one. */
   allWords: Word[];
   /** The same lines as chords and lyrics, for a sequence. */
-  lines: SongLine[];
+  songLines: SongLine[];
 }
 
 // After this many words that are no chords, a line is read as a whole, which is faster.
 const ENOUGH_WORDS = 3;
+
+/** True for a chord name, as opposed to "a" and "am", which are words, too. */
+const isChordName = ({chord, raw}: Word) =>
+  chord !== null && !/^(a|am)$/.test(raw?.trim() ?? '');
 
 /** Returns the result of an SDK call, or throws with the SDK's error message. */
 export function unwrap<T>(response: unknown, action: string): T {
@@ -68,7 +89,7 @@ export function unwrap<T>(response: unknown, action: string): T {
 export async function openNotePath(): Promise<string> {
   await ensurePermission(
     FILE_READ,
-    'Maestro needs this to find the sequences of your note.',
+    'Maestro needs this to read your selection and to find the songs of your note.',
   );
   return unwrap<string>(
     await PluginCommAPI.getCurrentFilePath(),
@@ -78,19 +99,21 @@ export async function openNotePath(): Promise<string> {
 
 /**
  * Reads the lassoed handwriting with Supernote's own recognition: chord names word by word,
- * and lyrics line by line.
+ * and lyrics line by line. Returns null if no handwriting is selected. `isExpected` is for when
+ * there should be a selection: then it throws if the SDK cannot get one.
  */
-export async function readSelection(): Promise<Selection> {
+export async function readSelection(
+  isExpected = true,
+): Promise<Selection | null> {
   const {notePath, page, pageSize, elements} = await openLasso(
-    'Maestro needs this to read the chord names you select.',
+    'Maestro needs this to read the handwriting you select.',
+    isExpected,
   );
 
   try {
     const {written, strokes} = await strokesIn(elements);
     if (strokes.length === 0) {
-      throw new Error(
-        'There is no handwriting in the selection. Lasso the chord names and try again.',
-      );
+      return null;
     }
 
     const {isBarLine, height} = findBarLines(strokes);
@@ -135,7 +158,8 @@ export async function readSelection(): Promise<Selection> {
 
     const allWords: Word[] = [];
     const words: Word[] = [];
-    const lines: SongLine[] = [];
+    const lines: Line[] = [];
+    const songLines: SongLine[] = [];
     for (const row of rowsOf(joinMarks(groups, height))) {
       const found: Word[] = [];
       const top = Math.min(...row.map(group => group.box.top));
@@ -144,7 +168,10 @@ export async function readSelection(): Promise<Selection> {
         .filter(box => box.top < bottom && box.bottom > top)
         .map(box => (box.left + box.right) / 2);
       const longOnes = [...barLines];
+      const inkOfWords = row.map(group => group.strokes.map(i => strokes[i]));
       let isSung = false;
+      // What was read as a bar line, but could also be the word "I".
+      let letters = '';
       for (const group of row) {
         let raw: string | null = null;
         if (!isSung) {
@@ -184,8 +211,14 @@ export async function readSelection(): Promise<Selection> {
         } else if (own.every(s => isLine(s) || isUpright(s, 1 / 3))) {
           barLines.push(group.box.left);
         }
+        if (isSeparator && /[a-z]/i.test(raw!)) {
+          letters += raw!.trim();
+        }
       }
       if (found.length === 0) {
+        if (letters) {
+          lines.push({text: letters, isChords: false, words: inkOfWords});
+        }
         continue;
       }
       const raws = found.map(word => word.raw);
@@ -198,9 +231,15 @@ export async function readSelection(): Promise<Selection> {
           left: box.left,
           right: box.right,
         }));
-        lines.push({kind, items, barLines});
+        songLines.push({kind, items, barLines});
+        lines.push({
+          text: raws.includes(null) ? null : oneLine(raws.join(' ')),
+          isChords: found.some(isChordName),
+          words: inkOfWords,
+        });
       } else {
-        let text = raws.join(' ');
+        // Null if it was not read at all. The user can still type it.
+        let text = raws.includes(null) ? null : raws.join(' ');
         try {
           // The whole line is easier to read than its words.
           text = await recognize(
@@ -213,14 +252,19 @@ export async function readSelection(): Promise<Selection> {
         // Only the whole line shows whether a short line is a bar line or the word "I".
         const line = lineOf(
           kind,
-          text,
+          text ?? raws.map(raw => raw ?? '?').join(' '),
           row.map(group => group.box),
         );
-        lines.push({...line, barLines: [...line.barLines, ...longOnes]});
+        songLines.push({...line, barLines: [...line.barLines, ...longOnes]});
+        lines.push({
+          text: text === null ? null : oneLine(text),
+          isChords: false,
+          words: inkOfWords,
+        });
       }
     }
     if (lines.length === 0) {
-      throw new Error('There are no chord names in the selection.');
+      return null;
     }
 
     return {
@@ -228,6 +272,8 @@ export async function readSelection(): Promise<Selection> {
       words,
       allWords,
       lines,
+      songLines,
+      strokes,
     };
   } finally {
     // Not earlier, because recognition skips elements that are released.
@@ -235,73 +281,7 @@ export async function readSelection(): Promise<Selection> {
   }
 }
 
-export interface Line {
-  /** As the handwriting recognition read it, or null if that failed. */
-  text: string | null;
-  box: Group['box'];
-  /** The strokes of each word, as far as the gaps show. */
-  words: Point[][][];
-}
-
-export interface ReadLines {
-  lines: Line[];
-  target: Target;
-  /** Of all lines together. */
-  strokes: Point[][];
-}
-
-/** Reads the lassoed handwriting line by line, from top to bottom. */
-export async function readLines(): Promise<ReadLines> {
-  const {notePath, page, pageSize, elements} = await openLasso(
-    'Maestro needs this to read the lines you select.',
-  );
-  try {
-    const {written, strokes} = await strokesIn(elements);
-    if (written.length === 0) {
-      throw new Error(
-        'There is no handwriting in the selection. Lasso the lines and try again.',
-      );
-    }
-    const lines: Line[] = [];
-    // One line at a time, because recognition may not keep the lines apart.
-    for (const row of rowsOf(groupWords(strokes))) {
-      let text: string | null = null;
-      try {
-        text = await recognize(
-          row.flatMap(group => group.strokes).map(i => written[i]),
-          pageSize,
-        );
-      } catch (e) {
-        // The user can still type this one.
-        console.warn('Reading a line failed', e);
-      }
-      lines.push({
-        text: text?.replace(/\s+/g, ' ').trim() ?? null,
-        box: row.reduce(
-          (box, group) => ({
-            left: Math.min(box.left, group.box.left),
-            top: Math.min(box.top, group.box.top),
-            right: Math.max(box.right, group.box.right),
-            bottom: Math.max(box.bottom, group.box.bottom),
-          }),
-          row[0].box,
-        ),
-        words: row.map(group => group.strokes.map(i => strokes[i])),
-      });
-    }
-    return {
-      lines,
-      target: targetOf(
-        {notePath, page, pageSize},
-        written[0],
-        typicalHeight(strokes),
-      ),
-      strokes,
-    };
-  } finally {
-    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
-  }
-}
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 // A word may be read in up to this many pieces, around where it should be.
 const MAX_PIECES = 3;
@@ -401,7 +381,7 @@ export async function findWord(
 const unclear = (word: string) =>
   new Error(
     `Maestro could not tell which strokes are “${word}”. Nothing was changed. ` +
-      'Lasso only that word, tap Lyrics again and choose the rhyme there.',
+      'Lasso only that word, open Maestro again and choose the rhyme there.',
   );
 
 const lettersOf = (text: string) =>
@@ -447,7 +427,7 @@ function targetOf(
 }
 
 /** The open note and page, and what is selected on it. Release the elements when done. */
-async function openLasso(reason: string) {
+async function openLasso(reason: string, isExpected = true) {
   await ensurePermission(FILE_READ, reason);
   const notePath = unwrap<string>(
     await PluginCommAPI.getCurrentFilePath(),
@@ -461,10 +441,19 @@ async function openLasso(reason: string) {
     await PluginFileAPI.getPageSize(notePath, page),
     'Reading the page size',
   );
-  const elements = unwrap<Element[]>(
-    await PluginCommAPI.getLassoElements(),
-    'Reading the selection',
-  );
+  let elements: Element[] = [];
+  try {
+    elements = unwrap<Element[]>(
+      await PluginCommAPI.getLassoElements(),
+      'Reading the selection',
+    );
+  } catch (e) {
+    if (isExpected) {
+      throw e;
+    }
+    // The SDK does not say whether this is an error or just no selection.
+    console.log('Nothing is selected', e);
+  }
   return {notePath, page, pageSize, elements};
 }
 
