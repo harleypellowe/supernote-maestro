@@ -57,6 +57,7 @@ import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {transposeChords} from './src/transpose';
 import {LyricsView} from './src/LyricsView';
+import {SequenceTestView} from './src/SequenceTestView';
 import {
   INSTRUMENTS,
   isSameTuning,
@@ -72,12 +73,21 @@ import {afterRedraw, Button, close, message, styles} from './src/ui';
 // The lasso button for lyrics is 301, and the one for chords is 300. Before version 0.13 there was
 // also 302, for syllables, which the Supernote may still show after an update.
 const LYRICS_BUTTONS = [301, 302];
+// In the toolbar of the note, so it needs no selection.
+const SEQUENCES_BUTTON = 303;
 // If the host sends no button press, Maestro shows chords, as it did before there were two.
 const PRESS_WAIT_MS = 1000;
 // Where the tempo starts, in beats per minute.
 const DEFAULT_TEMPO = 120;
 
-type Tool = 'chords' | 'lyrics';
+type Tool = 'chords' | 'lyrics' | 'sequences';
+
+const toolOf = (button: number): Tool =>
+  button === SEQUENCES_BUTTON
+    ? 'sequences'
+    : LYRICS_BUTTONS.includes(button)
+    ? 'lyrics'
+    : 'chords';
 
 function App(): React.JSX.Element {
   const [press, setPress] = useState<{tool: Tool; count: number} | null>(null);
@@ -86,10 +96,7 @@ function App(): React.JSX.Element {
     // The SDK passes on a press that came before the listener, so this also gets the first.
     const subscription = PluginManager.registerButtonListener({
       onButtonPress: event =>
-        setPress({
-          tool: LYRICS_BUTTONS.includes(event?.id) ? 'lyrics' : 'chords',
-          count: ++count,
-        }),
+        setPress({tool: toolOf(event?.id), count: ++count}),
     });
     const timer = setTimeout(
       () => setPress(last => last ?? {tool: 'chords', count: ++count}),
@@ -107,6 +114,9 @@ function App(): React.JSX.Element {
         <Text style={styles.title}>Maestro</Text>
       </View>
     );
+  }
+  if (press.tool === 'sequences') {
+    return <SequenceTestView run={press.count} />;
   }
   return press.tool === 'lyrics' ? (
     <LyricsView run={press.count} />

@@ -1577,3 +1577,16 @@ test('shows chords if no button press arrives', async () => {
   await act(wait);
   expect(textOf(app.root)).toContain('Insert');
 });
+
+test('the toolbar button opens the test of sequences without a selection', async () => {
+  mockButton = 303;
+  try {
+    await open();
+    expect(textOf(app.root)).toContain('Sequences: device test');
+    await press('A new page');
+    await press('Close');
+    expect(mockClose).toHaveBeenCalled();
+  } finally {
+    mockButton = 300;
+  }
+});

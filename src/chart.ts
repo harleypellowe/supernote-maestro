@@ -1,0 +1,212 @@
+import type {Point} from 'sn-plugin-lib';
+import {boundsOf} from './bounds';
+import {densify, diagramBox, drawDiagram} from './diagram';
+import {drawName} from './lettering';
+import type {Shape} from './shapes';
+
+export type Strum = 'down' | 'up' | null;
+
+export interface Bar {
+  /** Each starts in a slot, from left to right, and counts as the strum of that slot. */
+  chords: {slot: number; name: string; shape: Shape | null}[];
+  /** One for each slot, which is an eighth note. */
+  strums: Strum[];
+  words: string[];
+}
+
+export interface Chart {
+  timeSignature: string;
+  bars: Bar[];
+}
+
+/** Which chords get a diagram under their name. */
+export type Diagrams = 'all' | 'first' | 'none';
+
+/** A line of bars, with its top left corner at 0, 0. */
+export interface ChartRow {
+  bars: number;
+  height: number;
+  strokes: Point[][];
+}
+
+/** The number of eighth notes in a bar, such as 8 in 4/4 and 6 in 6/8. */
+export function slotsOf(timeSignature: string): number {
+  const [beats, unit] = timeSignature.split('/').map(Number);
+  return (beats * 8) / unit;
+}
+
+// All relative to the height of a capital.
+const SLOT = 1.1;
+const PADDING = 0.5;
+const GAP = 0.35;
+const CHORD_GAP = 0.6;
+const UNIT = 0.5; // The distance between two strings.
+const STRUM = 1.1;
+const ARROW = 0.25;
+const DESCENDER = 0.35;
+const TIME = 1.4; // The width of the time signature.
+// A last line that is shorter than this part of the width is not stretched.
+const SHORT = 0.7;
+
+interface Block {
+  slot: number;
+  name: string;
+  shape: Shape | null;
+  width: number;
+}
+interface Measured {
+  bar: Bar;
+  blocks: Block[];
+  width: number;
+}
+
+/**
+ * Draws the chart as lines of bars. A bar is never split, and is as wide as its contents
+ * need. `size` is the height of a capital in pixels.
+ */
+export function drawChart(
+  {timeSignature, bars}: Chart,
+  diagrams: Diagrams,
+  width: number,
+  size: number,
+): ChartRow[] {
+  const slots = slotsOf(timeSignature);
+  const drawn = new Set<string>();
+  const measured = bars.map((bar): Measured => {
+    const blocks = bar.chords.map(({slot, name, shape}): Block => {
+      const isShown =
+        diagrams === 'all' || (diagrams === 'first' && !drawn.has(name));
+      drawn.add(name);
+      const shown = isShown ? shape : null;
+      const box = shown && diagramBox(shown, UNIT * size);
+      return {
+        slot,
+        name,
+        shape: shown,
+        width: Math.max(widthOf(name, size), box ? box.right - box.left : 0),
+      };
+    });
+    return {bar, blocks, width: barWidth(bar, blocks, slots, size)};
+  });
+
+  const rows: Measured[][] = [];
+  let free = 0;
+  for (const item of measured) {
+    if (rows.length === 0 || item.width > free) {
+      free = width - (rows.length === 0 ? TIME * size : 0);
+      rows.push([]);
+    }
+    rows[rows.length - 1].push(item);
+    free -= item.width;
+  }
+  return rows.map((row, i) => {
+    const left = i === 0 ? TIME * size : 0;
+    const used = row.reduce((sum, item) => sum + item.width, left);
+    const isShort = i === rows.length - 1 && used < width * SHORT;
+    const extra = isShort ? 0 : Math.max(0, width - used) / row.length;
+    return drawRow(row, i === 0 ? timeSignature : null, extra, slots, size);
+  });
+}
+
+function barWidth(bar: Bar, blocks: Block[], slots: number, size: number) {
+  // Wide enough that no chord reaches into the next one, or out of the bar.
+  const slotWidth = Math.max(
+    SLOT * size,
+    ...blocks.map(({slot, width}, i) => {
+      const next = blocks[i + 1]?.slot ?? slots;
+      return (width + CHORD_GAP * size) / (next - slot);
+    }),
+  );
+  const words = widthOf(bar.words.join(' '), size);
+  return Math.max(slotWidth * slots, words) + 2 * PADDING * size;
+}
+
+function drawRow(
+  row: Measured[],
+  timeSignature: string | null,
+  extra: number,
+  slots: number,
+  size: number,
+): ChartRow {
+  const boxes = row
+    .flatMap(({blocks}) => blocks)
+    .flatMap(({shape}) => (shape ? [diagramBox(shape, UNIT * size)] : []));
+  const diagramTop = (1 + GAP) * size;
+  // How far the marks of a diagram are over its grid, which is the same for all.
+  const above = boxes.length ? -boxes[0].top : 0;
+  const strumTop = boxes.length
+    ? diagramTop + above + Math.max(...boxes.map(b => b.bottom)) + GAP * size
+    : diagramTop;
+  const strumBottom = strumTop + STRUM * size;
+  const lyrics = strumBottom + (GAP + 1) * size;
+  const height = lyrics + DESCENDER * size;
+  const strokes: Point[][] = [];
+
+  let x = 0;
+  if (timeSignature) {
+    const middle = strumTop + (STRUM / 2) * size;
+    timeSignature.split('/').forEach((number, i) => {
+      const y = middle + (i === 0 ? -0.1 : 1.1) * size;
+      strokes.push(...move(drawName(number, size), 0, y));
+    });
+    x = TIME * size;
+  }
+  const line = (at: number) =>
+    strokes.push(
+      densify([
+        {x: at, y: 0},
+        {x: at, y: height},
+      ]),
+    );
+  line(x);
+  for (const {bar, blocks, width} of row) {
+    const left = x + PADDING * size;
+    const slotWidth = (width + extra - 2 * PADDING * size) / slots;
+    for (const {slot, name, shape} of blocks) {
+      const at = left + slot * slotWidth;
+      strokes.push(...move(drawName(name, size), at, size));
+      if (shape) {
+        const {left: edge} = diagramBox(shape, UNIT * size);
+        const diagram = drawDiagram(shape, UNIT * size);
+        strokes.push(...move(diagram, at - edge, diagramTop + above));
+      }
+    }
+    bar.strums.forEach((strum, slot) => {
+      if (strum) {
+        const at = left + slot * slotWidth + ARROW * size;
+        strokes.push(arrow(at, strumTop, strumBottom, strum, size));
+      }
+    });
+    const words = bar.words.join(' ');
+    strokes.push(...move(drawName(words, size), left, lyrics));
+    x += width + extra;
+    line(x);
+  }
+  return {bars: row.length, height, strokes};
+}
+
+/** In one stroke, because each one takes time to add. */
+function arrow(
+  x: number,
+  top: number,
+  bottom: number,
+  strum: 'down' | 'up',
+  size: number,
+): Point[] {
+  const [from, to] = strum === 'down' ? [top, bottom] : [bottom, top];
+  const wing = to + (strum === 'down' ? -1 : 1) * ARROW * 1.4 * size;
+  return densify([
+    {x, y: from},
+    {x, y: to},
+    {x: x - ARROW * size, y: wing},
+    {x, y: to},
+    {x: x + ARROW * size, y: wing},
+  ]);
+}
+
+function widthOf(text: string, size: number): number {
+  return text ? boundsOf(drawName(text, size)).right : 0;
+}
+
+export const move = (strokes: Point[][], x: number, y: number): Point[][] =>
+  strokes.map(stroke => stroke.map(p => ({x: p.x + x, y: p.y + y})));

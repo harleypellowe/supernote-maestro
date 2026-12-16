@@ -24,3 +24,10 @@ PluginManager.registerButton(2, ['NOTE'], {
   editDataTypes: [0],
   showType: 1,
 });
+// A button in the toolbar of the note (type 1), which needs no selection.
+PluginManager.registerButton(1, ['NOTE'], {
+  id: 303,
+  name: 'Sequences',
+  icon,
+  showType: 1,
+});
