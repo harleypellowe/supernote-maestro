@@ -1,8 +1,11 @@
 import {PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
+import {boundsOf} from '../src/bounds';
 import {parseChord} from '../src/chord';
+import {TIME_SIGNATURES} from '../src/defaults';
 import {
   replaceWord,
   writeChords,
+  writeTempo,
   writeWords,
   type NewChord,
 } from '../src/insert';
@@ -205,6 +208,88 @@ test('adds nothing if one chord has no room', async () => {
     'no room under or over C.',
   );
   expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+});
+
+describe('writing the tempo', () => {
+  const addTempo = async (time: string | null = null) => {
+    const {words, target} = await read('C', 'Am');
+    const before = mockNote.elements;
+    const items = itemsOf(words).map(item => ({...item, shape: item.shape!}));
+    await writeTempo(108, time, items, target);
+    const added = mockNote.elements.filter(e => !before.includes(e));
+    return {words, target, added, box: boundsOf(added.map(e => e.data))};
+  };
+  const addLine = (y: number) => {
+    const line = mockElement([
+      {x: 100, y},
+      {x: 1800, y},
+    ]);
+    mockNote.elements = [...mockNote.elements, line];
+  };
+
+  test('puts it over the first chord, like the handwriting', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    const old = mockNote.elements;
+    const {added, box} = await addTempo();
+    expect(Math.abs(box.left - 200)).toBeLessThan(10);
+    expect(box.bottom).toBeLessThan(490);
+    expect(box.bottom).toBeGreaterThan(430);
+    expect(added[0]).toMatchObject({
+      layerNum: 1,
+      thickness: 400,
+      stroke: {penType: 16, penColor: 0x9d},
+    });
+    expect(mockNote.selected).toEqual(added);
+    expect(old.every(e => mockNote.elements.includes(e))).toBe(true);
+    expect(PluginFileAPI.deleteElements).not.toHaveBeenCalled();
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('puts the time signature in front', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    const alone = (await addTempo()).box;
+    for (const time of TIME_SIGNATURES) {
+      writeNote(['C', 200, 500], ['Am', 600, 500]);
+      const {box} = await addTempo(time);
+      expect(Math.abs(box.left - alone.left)).toBeLessThan(10);
+      expect(box.right - alone.right).toBeGreaterThan(100);
+      expect(box.bottom).toBeLessThan(490);
+    }
+  });
+
+  test('is not taken for a chord when it is selected later', () => {
+    for (const text of [...TIME_SIGNATURES, '96 BPM', '6/8 96 BPM']) {
+      expect(parseChord(text)).toBeNull();
+    }
+  });
+
+  test('leaves room for diagrams that have to go over the names', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    addLine(620);
+    const {words, target, added, box} = await addTempo();
+    const before = mockNote.elements;
+    await writeChords(itemsOf(words), target);
+    const diagrams = boundsOf(
+      mockNote.elements.filter(e => !before.includes(e)).map(e => e.data),
+    );
+    expect(added.length).toBeGreaterThan(5);
+    expect(diagrams.bottom).toBeLessThan(500);
+    expect(diagrams.top).toBeGreaterThan(box.bottom);
+  });
+
+  test('stays on the page next to the right edge', async () => {
+    writeNote(['C', 1800, 500]);
+    expect((await addTempo()).box.right).toBeLessThan(1920);
+  });
+
+  test('adds nothing if there is no room', async () => {
+    writeNote(['C', 200, 500], ['Am', 600, 500]);
+    for (let y = 100; y < 500; y += 60) {
+      addLine(y);
+    }
+    await expect(addTempo()).rejects.toThrow('no room for the tempo');
+    expect(PluginFileAPI.insertElements).not.toHaveBeenCalled();
+  });
 });
 
 describe('adding a chord after the last one', () => {

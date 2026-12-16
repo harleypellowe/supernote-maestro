@@ -1,33 +1,150 @@
 import type {Chord} from './chord';
 import type {Key} from './key';
 import {saveSetting, type Settings} from './settings';
+import {shapeOnFour, shapesOnFour} from './fourStrings';
 import {chordKey, shapeOf, shapesOf, type Shape} from './shapes';
 import {transposeChords} from './transpose';
-import {isSameTuning, isValidTuning, STANDARD, type Tuning} from './tuning';
+import {
+  GUITAR,
+  INSTRUMENTS,
+  isSameTuning,
+  isValidTuning,
+  usualTuning,
+  type Instrument,
+  type Tuning,
+} from './tuning';
 
+const INSTRUMENT = 'instrument';
 const TUNING = 'tuning';
 const KEY = 'key';
 const CAPO = 'capo';
+const TEMPO = 'tempo';
+const TIME_SIGNATURE = 'time';
 const FORM = 'form';
 
 /** The highest fret for a capo. Further up, a guitar sounds thin and has little room. */
 export const MAX_CAPO = 7;
 
-/** The tuning of the guitar in this note. */
+/** In beats per minute. */
+export const MIN_TEMPO = 20;
+export const MAX_TEMPO = 300;
+
+/** The most usual ones first. */
+export const TIME_SIGNATURES = [
+  '4/4',
+  '3/4',
+  '6/8',
+  '2/4',
+  '2/2',
+  '12/8',
+  '9/8',
+  '5/4',
+  '6/4',
+  '7/4',
+  '7/8',
+];
+
+/** The instrument that the diagrams in this note are for. */
+export const instrumentOf = (settings: Settings): Instrument =>
+  INSTRUMENTS.find(({id}) => id === settings.get(INSTRUMENT)) ?? GUITAR;
+
+/** The settings with another instrument, which are not saved yet. */
+export const withInstrument = (
+  settings: Settings,
+  instrument: Instrument,
+): Settings => withSetting(settings, INSTRUMENT, instrumentValue(instrument));
+
+export const saveInstrument = (
+  notePath: string,
+  instrument: Instrument,
+): Promise<void> =>
+  saveSetting(notePath, INSTRUMENT, instrumentValue(instrument));
+
+const instrumentValue = (instrument: Instrument) =>
+  instrument === GUITAR ? null : instrument.id;
+
+// Each instrument has its own tuning and capo. Those for the guitar have the name from before
+// there were others.
+function ofInstrument(name: string, settings: Settings): string {
+  const instrument = instrumentOf(settings);
+  return instrument === GUITAR ? name : `${name}:${instrument.id}`;
+}
+
+/** The tuning of the instrument in this note. */
 export function tuningOf(settings: Settings): Tuning {
-  const tuning = settings.get(TUNING)?.split(',').map(Number);
-  return tuning && isValidTuning(tuning) ? tuning : STANDARD;
+  const instrument = instrumentOf(settings);
+  const tuning = settings
+    .get(ofInstrument(TUNING, settings))
+    ?.split(',')
+    .map(Number);
+  return tuning && isValidTuning(tuning, instrument)
+    ? tuning
+    : usualTuning(instrument);
 }
 
 /** The settings with another tuning, which are not saved yet. */
 export const withTuning = (settings: Settings, tuning: Tuning): Settings =>
-  withSetting(settings, TUNING, tuningValue(tuning));
+  withSetting(
+    settings,
+    ofInstrument(TUNING, settings),
+    tuningValue(tuning, settings),
+  );
 
-export const saveTuning = (notePath: string, tuning: Tuning): Promise<void> =>
-  saveSetting(notePath, TUNING, tuningValue(tuning));
+export const saveTuning = (
+  notePath: string,
+  tuning: Tuning,
+  settings: Settings,
+): Promise<void> =>
+  saveSetting(
+    notePath,
+    ofInstrument(TUNING, settings),
+    tuningValue(tuning, settings),
+  );
 
-const tuningValue = (tuning: Tuning) =>
-  isSameTuning(tuning, STANDARD) ? null : tuning.join();
+const tuningValue = (tuning: Tuning, settings: Settings) =>
+  isSameTuning(tuning, usualTuning(instrumentOf(settings)))
+    ? null
+    : tuning.join();
+
+/** The beats per minute of the song in this note, or null if the user has not set them. */
+export function tempoOf(settings: Settings): number | null {
+  const value = settings.get(TEMPO) ?? '';
+  return isTempo(value) ? Number(value) : null;
+}
+
+export const isTempo = (text: string) =>
+  /^\d{1,3}$/.test(text) &&
+  Number(text) >= MIN_TEMPO &&
+  Number(text) <= MAX_TEMPO;
+
+/** The settings with another tempo, or without one, which are not saved yet. */
+export const withTempo = (settings: Settings, tempo: number | null): Settings =>
+  withSetting(settings, TEMPO, tempoValue(tempo));
+
+export const saveTempo = (
+  notePath: string,
+  tempo: number | null,
+): Promise<void> => saveSetting(notePath, TEMPO, tempoValue(tempo));
+
+const tempoValue = (tempo: number | null) =>
+  tempo === null ? null : String(tempo);
+
+/** The time signature of the song in this note, or null if the user has not set it. */
+export function timeSignatureOf(settings: Settings): string | null {
+  const value = settings.get(TIME_SIGNATURE) ?? '';
+  return TIME_SIGNATURES.includes(value) ? value : null;
+}
+
+/** The settings with another time signature, or without one, which are not saved yet. */
+export const withTimeSignature = (
+  settings: Settings,
+  timeSignature: string | null,
+): Settings => withSetting(settings, TIME_SIGNATURE, timeSignature);
+
+export const saveTimeSignature = (
+  notePath: string,
+  timeSignature: string | null,
+): Promise<void> => saveSetting(notePath, TIME_SIGNATURE, timeSignature);
 
 /** The key that the user chose for this note, if any. It is for the chords as written. */
 export function chosenKey(settings: Settings): Key | null {
@@ -47,16 +164,20 @@ const keyValue = (key: Key | null) =>
 
 /** The fret of the capo in this note, or 0 without one. */
 export function capoOf(settings: Settings): number {
-  const value = settings.get(CAPO) ?? '';
+  const value = settings.get(ofInstrument(CAPO, settings)) ?? '';
   return /^\d$/.test(value) && Number(value) <= MAX_CAPO ? Number(value) : 0;
 }
 
 /** The settings with another capo, which are not saved yet. */
 export const withCapo = (settings: Settings, fret: number): Settings =>
-  withSetting(settings, CAPO, capoValue(fret));
+  withSetting(settings, ofInstrument(CAPO, settings), capoValue(fret));
 
-export const saveCapo = (notePath: string, fret: number): Promise<void> =>
-  saveSetting(notePath, CAPO, capoValue(fret));
+export const saveCapo = (
+  notePath: string,
+  fret: number,
+  settings: Settings,
+): Promise<void> =>
+  saveSetting(notePath, ofInstrument(CAPO, settings), capoValue(fret));
 
 const capoValue = (fret: number) => (fret === 0 ? null : String(fret));
 
@@ -76,33 +197,48 @@ export const playedChords = (
 const playedChord = (chord: Chord, settings: Settings): Chord =>
   playedChords([chord], settings)[0]!;
 
-// Each tuning has its own shapes. They are saved for the chord that is played, so that a
-// shape for G also counts for the Bb that sounds with a capo on fret 3. Those for standard
-// tuning have the name from before there were others.
+// Each instrument and tuning has its own shapes. They are saved for the chord that is played, so that a
+// shape for G also counts for the Bb that sounds with a capo on fret 3. Those for a guitar in
+// standard tuning have the name from before there were others.
 function nameOf(chord: Chord, settings: Settings): string {
-  const tuning = tuningValue(tuningOf(settings));
+  const instrument = instrumentOf(settings);
+  const tuning = tuningValue(tuningOf(settings), settings);
   return `shape:${chordKey(playedChord(chord, settings))}${
-    tuning === null ? '' : `@${tuning}`
-  }`;
+    instrument === GUITAR ? '' : `@${instrument.id}`
+  }${tuning === null ? '' : `@${tuning}`}`;
 }
 
-/** The shape that the user prefers for this chord in this note and tuning, if any. */
+/** The shape that the user prefers for this chord in this note, instrument and tuning, if any. */
 export function defaultShape(chord: Chord, settings: Settings): Shape | null {
   const frets = settings.get(nameOf(chord, settings))?.split(',').map(Number);
   const isValid =
-    frets?.length === 6 &&
+    frets?.length === tuningOf(settings).length &&
     frets.every(fret => Number.isInteger(fret) && fret >= -1 && fret <= 24);
   return isValid ? frets : null;
 }
 
 /** The shape to start with: the user's, or else the usual one. */
 export const startShape = (chord: Chord, settings: Settings): Shape | null =>
-  defaultShape(chord, settings) ??
-  shapeOf(playedChord(chord, settings), tuningOf(settings));
+  defaultShape(chord, settings) ?? usualShape(chord, settings);
+
+function usualShape(chord: Chord, settings: Settings): Shape | null {
+  const instrument = instrumentOf(settings);
+  const played = playedChord(chord, settings);
+  const tuning = tuningOf(settings);
+  return instrument === GUITAR
+    ? shapeOf(played, tuning)
+    : shapeOnFour(played, tuning, !!instrument.drone);
+}
 
 /** All shapes to choose from. */
-export const shapeChoices = (chord: Chord, settings: Settings): Shape[] =>
-  shapesOf(playedChord(chord, settings), tuningOf(settings));
+export function shapeChoices(chord: Chord, settings: Settings): Shape[] {
+  const instrument = instrumentOf(settings);
+  const played = playedChord(chord, settings);
+  const tuning = tuningOf(settings);
+  return instrument === GUITAR
+    ? shapesOf(played, tuning)
+    : shapesOnFour(played, tuning, !!instrument.drone);
+}
 
 /** Saves the preferred shape, or removes it. Returns the changed settings. */
 export async function saveDefaultShape(

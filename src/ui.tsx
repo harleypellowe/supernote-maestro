@@ -217,6 +217,7 @@ export const styles = StyleSheet.create({
     minHeight: 56,
     color: '#000000',
   },
+  number: {width: 120, textAlign: 'center'},
   cards: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
   card: {
     minWidth: 160,

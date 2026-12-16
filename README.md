@@ -1,7 +1,7 @@
 # Maestro: songwriting tools for Supernote
 
-Lasso handwritten chord names, tap **Chords**, and Maestro draws a guitar chord diagram for each one
-into your note as pen strokes. Lasso your lyrics and tap **Lyrics** to find rhymes and add them to the note, or
+Lasso handwritten chord names, tap **Chords**, and Maestro draws a chord diagram for each one
+into your note as pen strokes, for guitar, ukulele, banjo or mandolin. Lasso your lyrics and tap **Lyrics** to find rhymes and add them to the note, or
 to count the syllables in each line and compare them with a form such as common meter, a haiku or a limerick.
 
 **This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
@@ -13,9 +13,11 @@ yet.
   chords such as `G/B`. Chord names with `b` or `#` work, too.
 * Shows you every chord before it draws anything. Tap one to choose another shape,
   correct it or leave it out.
+* Draws the diagrams for the instrument you choose.
 * Transposes the chords, and replaces the handwritten names with the new ones.
 * Finds the key of the song and the role of each chord in it. You can choose another key.
 * Finds a capo position that makes the chords easier to play.
+* Remembers the tempo of the song in beats per minute (BPM) and its time signature, and writes them over the first chord.
 * Suggests chords that could come next, or that could replace one, and writes them into the note.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
@@ -31,15 +33,37 @@ the usual shape, remove the tick from your default. Maestro finds the defaults b
 the note, so **renaming or moving a note loses them**, and a new note with the same name in the same folder
 picks up the old ones. Two names for the same chord, such as `Db` and `C#`, share one default.
 
+### Instruments
+
+Diagrams are for a guitar at first. Tap **Instrument** to choose another one:
+
+| Instrument | Usual tuning | Other tunings to choose from |
+| --- | --- | --- |
+| Guitar | E A D G B E | Drop D, DADGAD, Open G and others |
+| Ukulele | G C E A, with a high G | Low G, D tuning, half step down |
+| Baritone ukulele | D G B E | C tuning |
+| Banjo (5 strings) | G D G B D | C tuning, Double C, Sawmill, Open D |
+| Tenor banjo (4 strings) | C G D A | Irish, Chicago |
+| Mandolin | G D A E | Cross A, GDAD, Open G |
+
+Maestro remembers the instrument for the note, in the same way as default shapes. Each instrument keeps its own tuning,
+capo and default shapes, so you can switch back and forth. Diagrams that are already in the note do not change, and they
+do not say which instrument they are for.
+
+* On the **5-string banjo**, the short string is on the left of the diagram. It is open (`o`) if its note is in the chord, and
+  otherwise marked as not played (`x`).
+* With only four strings, the lowest note can be any note of the chord. For a slash chord such as `G/B`, the B is in the
+  chord, but it is not always the lowest note. Chords with many notes can lose the fifth, or sometimes the root.
+
 ### Other tunings
 
-Diagrams are for standard tuning at first. Tap **Tuning** to choose another one, such as Drop D, DADGAD or
+Diagrams are for the usual tuning of the instrument at first. Tap **Tuning** to choose another one, such as Drop D, DADGAD or
 Open G, or to set each string yourself. The tuning applies to the whole note and is remembered for it, in the
-same way as default shapes. Each tuning has its own defaults. Diagrams that are already in the note do not
+same way as the instrument. Each tuning has its own defaults. Diagrams that are already in the note do not
 change, and they do not say which tuning they are for.
 
 Chord names are the notes that sound. With all strings a half step down, the usual G shape sounds as Gb, so
-Maestro draws it for `Gb`. If you still call it `G`, keep the standard tuning.
+Maestro draws it for `Gb`. If you still call it `G`, keep the usual tuning.
 
 ### Capo
 
@@ -53,6 +77,8 @@ the capo: under `Bb` goes the shape for G. The diagrams do not say where the cap
 Maestro remembers the capo for the note, in the same way as the tuning. Default shapes belong to the chord that you
 play, so your shape for G is also used for `Bb` with a capo on fret 3. Diagrams that are already in the note do not change.
 
+On a 5-string banjo, a capo does not reach the short string. Maestro assumes that you raise it by the same number of frets.
+
 ### The key
 
 The **Key** button shows the key that fits the chords best, such as `Key: probably G major`. Tap it to see other
@@ -65,6 +91,23 @@ Maestro remembers it for the note, in the same way as the tuning. **Let Maestro 
 
 There is one chosen key for each note. If a note has several songs in different keys, the guess works
 better. The key does not change your chords or diagrams, and Maestro does not write it into the note.
+
+### Tempo
+
+Tap **Set the tempo** to enter the beats per minute, from 20 to 300. Type a number, or tap **−** and **+**. Maestro remembers it
+for the note and shows it on the button, such as `Tempo: 96 BPM`. There is one tempo for each note. Maestro has no metronome.
+
+**Write it into the note** also writes `96 BPM`, after the time signature if you have set one, over the first chord you selected, with the pen and size of your handwriting.
+If there are lyrics under the chords, it leaves room for the diagrams, which then go over the names. The new tempo is selected,
+so you can move or delete it right away. Maestro does not remove an older tempo from the page, so erase that first.
+
+### Time signature
+
+Tap **Set the time signature** to choose one, such as `3/4` or `6/8`. Maestro remembers it for the note and shows it on the button.
+There is one time signature for each note. It does not change the chords or diagrams.
+
+To have it on the page, set it first, and then use **Write it into the note** on the tempo screen. That writes both, such as
+`6/8  96 BPM`.
 
 ### Ideas for chords
 
@@ -223,7 +266,7 @@ Maestro has no internet permission. It passes the selected writing to the handwr
 the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
 diagrams and rhymes, and for replacing names and words.
 
-The tuning, the capo, the key you choose and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The instrument, the tuning, the capo, the key, tempo and time signature you choose, and your default shapes stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development

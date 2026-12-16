@@ -9,8 +9,9 @@ import {
 import {boundsOf} from './bounds';
 import {unwrap, type Pen, type Target} from './lasso';
 import {canDraw} from './lettering';
-import {mapPage} from './pageMap';
+import {mapPage, type PageMap} from './pageMap';
 import {placeDiagrams, type Item} from './place';
+import {placeTempo} from './placeTempo';
 import {placeWords} from './placeWords';
 import {placeNames, placeNext, placeWord} from './rename';
 import type {Shape} from './shapes';
@@ -114,6 +115,38 @@ export async function replaceWord(
       throw new Error(
         `There is no room to write “${word}” there. Nothing was changed. ` +
           'Make space after the old word, or add the new one to the note instead.',
+      );
+    }
+    const pen = penForLetters(target.pen);
+    return strokes.map(points => ({points, pen}));
+  });
+}
+
+/**
+ * Writes the tempo, such as "96 BPM", over the first of these chords, after the time signature
+ * if there is one. It gets the pen and size of the handwriting, and is selected. Changes nothing if there is no room.
+ */
+export async function writeTempo(
+  tempo: number,
+  timeSignature: string | null,
+  chords: Item[],
+  target: Target,
+): Promise<void> {
+  const {pageSize, writingHeight} = target;
+  const {box} = chords[0];
+  const text = `${timeSignature ? `${timeSignature}  ` : ''}${tempo} BPM`;
+  await replace([], target, NAMES, async others => {
+    const place = (map: PageMap) =>
+      placeTempo(text, box, writingHeight, pageSize, map);
+    const map = await mapPage(others, pageSize, box);
+    // Diagrams go over the names if there are lyrics under them, so leave them that space.
+    const withDiagrams = await mapPage(others, pageSize, box);
+    placeDiagrams(chords, writingHeight, pageSize, withDiagrams);
+    const strokes = place(withDiagrams) ?? place(map);
+    if (!strokes) {
+      throw new Error(
+        'There is no room for the tempo over the first chord. Nothing was added. ' +
+          'Leave about 1 cm free there.',
       );
     }
     const pen = penForLetters(target.pen);

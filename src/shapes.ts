@@ -2,11 +2,11 @@
 import {QUALITIES, type Chord, type Quality} from './chord';
 import {isSameTuning, STANDARD, type Tuning} from './tuning';
 
-/** The fret for each string, from the low E to the high E. -1 is not played. */
+/** The fret for each string, from left to right in a diagram. -1 is not played. */
 export type Shape = number[];
 
 const STRINGS = STANDARD.length;
-const MUTED = -1;
+export const MUTED = -1;
 const LAST_FRET = 14;
 // In a row of frets, a hand reaches this many.
 const REACH = 4;
@@ -236,7 +236,7 @@ const LAST_WITH_OPEN = 5;
 
 const SHARPS = 'C C# D D# E F F# G G# A A# B'.split(' ');
 
-/** How to play a chord, or null if there is no playable shape. */
+/** How to play a chord on a guitar, or null if there is no playable shape. */
 export const shapeOf = (chord: Chord, tuning: Tuning): Shape | null =>
   usualShape(...simplest(chord, tuning));
 
@@ -251,7 +251,7 @@ function usualShape(chord: Chord, tuning: Tuning): Shape | null {
     : lowest(movable(chord, MOVABLE)) ?? search(chord, tuning).easiest;
 }
 
-/** Ways to play a chord: first the usual one, and then from the nut up the neck. */
+/** Ways to play a chord on a guitar: first the usual one, and then from the nut up the neck. */
 export function shapesOf(anyChord: Chord, anyTuning: Tuning): Shape[] {
   const [chord, tuning] = simplest(anyChord, anyTuning);
   const usual = usualShape(chord, tuning);
@@ -325,7 +325,7 @@ const isPartOf = (a: Shape, b: Shape) =>
   !isSame(a, b) && a.every((fret, s) => fret === MUTED || fret === b[s]);
 
 /** The lowest fret that is pressed, or 0 if all strings are open. */
-const positionOf = (shape: Shape) => {
+export const positionOf = (shape: Shape) => {
   const pressed = shape.filter(fret => fret > 0);
   return pressed.length ? Math.min(...pressed) : 0;
 };
@@ -334,7 +334,7 @@ const positionOf = (shape: Shape) => {
 export const chordKey = ({root, quality, bass}: Chord) =>
   SHARPS[root] + quality + (bass === null ? '' : `/${SHARPS[bass]}`);
 
-const parseShape = (text: string): Shape =>
+export const parseShape = (text: string): Shape =>
   Array.from(text, c => (c === 'x' ? MUTED : Number(c)));
 
 function movable({root, quality, bass}: Chord, forms: typeof MOVABLE): Shape[] {
@@ -460,13 +460,16 @@ function search(chord: Chord, tuning: Tuning): Found {
 
 export interface Barre {
   fret: number;
-  /** The first and last string, where 0 is the low E. */
+  /** The first and last string, where 0 is the one on the left. */
   from: number;
   to: number;
 }
 
 /** The strings that one finger has to hold down together, if any. */
 export function barreOf(shape: Shape): Barre | null {
+  if (shape.length < STRINGS) {
+    return barreOnFour(shape);
+  }
   if (shape.filter(fret => fret > 0).length <= FINGERS) {
     return null;
   }
@@ -485,6 +488,20 @@ export function barreOf(shape: Shape): Barre | null {
   }
   return top > 0 && start < STRINGS - 1
     ? {fret: top, from: start, to: STRINGS - 1}
+    : null;
+}
+
+/** With four strings, there are enough fingers for all, but a barre is easier. */
+function barreOnFour(shape: Shape): Barre | null {
+  // This leaves out the short string of a banjo, which is never pressed.
+  const pressed = shape.filter(fret => fret > 0);
+  const fret = Math.min(...pressed);
+  const from = shape.indexOf(fret);
+  const to = shape.lastIndexOf(fret);
+  const count = pressed.filter(f => f === fret).length;
+  // Two strings with another one between them get a finger each.
+  return pressed.length === 4 && count > 1 && (count > 2 || to - from === 1)
+    ? {fret, from, to}
     : null;
 }
 

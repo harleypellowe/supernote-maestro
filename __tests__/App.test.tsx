@@ -4,7 +4,7 @@ import renderer, {act, type ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
-import {replaceWord, writeChords, writeWords} from '../src/insert';
+import {replaceWord, writeChords, writeTempo, writeWords} from '../src/insert';
 import {isLoaded} from '../src/rhymes';
 
 let mockTexts: string[] = [];
@@ -48,6 +48,7 @@ jest.mock('../src/permissions', () => ({ensurePermission: async () => {}}));
 let mockWriteFails = false;
 jest.mock('../src/insert', () => ({
   writeChords: jest.fn(async () => {}),
+  writeTempo: jest.fn(async () => {}),
   replaceWord: jest.fn(async () => {}),
   writeWords: jest.fn(async () => {
     if (mockWriteFails) {
@@ -295,6 +296,167 @@ test('remembers the tuning of the note', async () => {
   await press('Use this tuning');
   expect(shapes()).toEqual(['-1,-1,0,2,3,2']);
   expect(mockFolders.size).toBe(0);
+});
+
+const labels = () => app.root.findAllByType(Pressable).map(textOf);
+
+test('remembers the instrument of the note, with its own shapes', async () => {
+  await open('C');
+  expect(labels()).toContain('Instrument: Guitar');
+  await press('Instrument');
+  await press('Ukulele');
+  await press('Back');
+  expect(shapes()).toEqual(['-1,3,2,0,1,0']);
+  await press('Instrument');
+  await press('Ukulele');
+  await press('Use this instrument');
+  expect(shapes()).toEqual(['0,0,0,3']);
+
+  await press('C');
+  await pick('5,4,3,3');
+  await press('Default for C');
+  await press('Use this shape');
+  await press('Tuning');
+  expect(textOf(app.root)).toContain('Ukulele: how is it tuned');
+  await press('D tuning');
+  await press('Use this tuning');
+
+  await reopen('C');
+  expect(labels()).toContain('Instrument: Ukulele');
+  expect(tuningButton()).toBe('Tuning: D tuning');
+  await press('Tuning');
+  await press('Standard');
+  await press('Use this tuning');
+  expect(shapes()).toEqual(['5,4,3,3']);
+  await press('Insert');
+  expect(
+    jest.mocked(writeChords).mock.calls[0][0].map(item => item.shape),
+  ).toEqual([[5, 4, 3, 3]]);
+
+  await reopen('C');
+  await press('Instrument');
+  await press('Guitar');
+  await press('Use this instrument');
+  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(shapes()).toEqual(['-1,3,2,0,1,0']);
+});
+
+test('remembers the tempo of the note', async () => {
+  await open('C');
+  await press('Set the tempo');
+  for (const wrong of ['', '5', '999']) {
+    await type(wrong);
+    await press('Use this tempo');
+    expect(textOf(app.root)).toContain('whole number from 20 to 300');
+  }
+  await type('96');
+  await press('+');
+  await press('Use this tempo');
+  expect(labels()).toContain('Tempo: 97 BPM');
+
+  await reopen('C');
+  await press('Tempo: 97 BPM');
+  await press('Remove the tempo');
+  expect(labels()).toContain('Set the tempo');
+  expect(mockFolders.size).toBe(0);
+});
+
+test('remembers the time signature of the note, for any instrument', async () => {
+  await open('C');
+  await press('Set the time signature');
+  await press('6/8');
+  await press('Back');
+  expect(labels()).toContain('Set the time signature');
+  await press('Set the time signature');
+  await press('6/8');
+  await press('Use this time signature');
+  expect(labels()).toContain('Time signature: 6/8');
+  await press('Instrument');
+  await press('Ukulele');
+  await press('Use this instrument');
+  expect(labels()).toContain('Time signature: 6/8');
+
+  mockPath = '/Note/Other.note';
+  await reopen('C');
+  expect(labels()).toContain('Set the time signature');
+  mockPath = '/Note/Song.note';
+  await reopen('C');
+  await press('Time signature: 6/8');
+  await press('Remove the time signature');
+  expect(labels()).toContain('Set the time signature');
+});
+
+test('says so if the time signature cannot be saved, and still shows it', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockFails = true;
+  await open('C');
+  await press('Set the time signature');
+  await press('3/4');
+  await press('Use this time signature');
+  expect(textOf(app.root)).toContain('time signature could not be saved');
+  expect(labels()).toContain('Time signature: 3/4');
+});
+
+test('writes the tempo over the first chord, and remembers it', async () => {
+  await open('hello', 'C', 'G');
+  await press('Set the tempo');
+  await type('5');
+  await press('Write it into the note');
+  expect(textOf(app.root)).toContain('whole number from 20 to 300');
+  expect(writeTempo).not.toHaveBeenCalled();
+
+  await type('96');
+  jest.mocked(writeTempo).mockRejectedValueOnce(new Error('No room.'));
+  await press('Write it into the note');
+  expect(textOf(app.root)).toContain('No room.');
+  expect(mockClose).not.toHaveBeenCalled();
+  expect(mockFolders.size).toBe(0);
+
+  await press('Write it into the note');
+  const [tempo, time, chords] = jest.mocked(writeTempo).mock.calls[1];
+  expect(tempo).toBe(96);
+  expect(time).toBeNull();
+  expect(chords.map(chord => chord.name)).toEqual(['C', 'G']);
+  expect(writeChords).not.toHaveBeenCalled();
+  expect(mockClose).toHaveBeenCalled();
+
+  await reopen('C');
+  expect(labels()).toContain('Tempo: 96 BPM');
+});
+
+test('writes the time signature with the tempo', async () => {
+  await open('C');
+  await press('Set the time signature');
+  await press('6/8');
+  await press('Use this time signature');
+  await press('Set the tempo');
+  expect(textOf(app.root)).toContain('6/8 and the tempo');
+  await press('Write it into the note');
+  expect(jest.mocked(writeTempo).mock.calls[0].slice(0, 2)).toEqual([
+    120,
+    '6/8',
+  ]);
+});
+
+test('does not write the tempo while transposing or without a chord', async () => {
+  await open('G');
+  await transpose('One semitone up', 2);
+  await press('Use these chords');
+  await press('Set the tempo');
+  expect(labels()).not.toContain('Write it into the note');
+  await reopen('hello');
+  await press('Set the tempo');
+  expect(labels()).not.toContain('Write it into the note');
+});
+
+test('says so if the tempo cannot be saved, and still shows it', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockFails = true;
+  await open('C');
+  await press('Set the tempo');
+  await press('Use this tempo');
+  expect(textOf(app.root)).toContain('The tempo could not be saved');
+  expect(labels()).toContain('Tempo: 120 BPM');
 });
 
 test('lets the user tune single strings, within limits', async () => {

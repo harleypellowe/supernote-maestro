@@ -1,7 +1,6 @@
 import type {Point, Rect} from 'sn-plugin-lib';
 import {barreOf, type Shape} from './shapes';
 
-const STRINGS = 6;
 const ROWS = 4;
 // The rest is relative to the distance between two strings.
 const FRET = 1.2;
@@ -54,7 +53,9 @@ export function diagramBox(shape: Shape, unit: number): Rect {
     // The same for all, so that diagrams next to each other line up.
     top: (MARK_HEIGHT - MARK) * unit,
     right:
-      (STRINGS - 1 + (firstFret > 1 ? LABEL_GAP + labelWidth(digits) : DOT)) *
+      (shape.length -
+        1 +
+        (firstFret > 1 ? LABEL_GAP + labelWidth(digits) : DOT)) *
       unit,
     bottom: rows * FRET * unit,
   };
@@ -68,14 +69,14 @@ const labelWidth = (digits: number) => (digits * 8 + 10) * (LABEL_HEIGHT / 10);
  */
 export function drawDiagram(shape: Shape, unit: number): Point[][] {
   const {firstFret, rows} = layoutOf(shape);
-  const width = (STRINGS - 1) * unit;
+  const width = (shape.length - 1) * unit;
   const height = rows * FRET * unit;
   const strokes: Point[][] = [];
 
   // One stroke for the strings and one for the frets, because each one takes time to add.
   // Between two lines, the pen follows the edge of the grid.
   strokes.push(
-    Array.from({length: STRINGS}, (_, s) => {
+    Array.from({length: shape.length}, (_, s) => {
       const line = [
         {x: s * unit, y: 0},
         {x: s * unit, y: height},

@@ -109,7 +109,9 @@ function spread(
   pageWidth: number,
 ): number[] | null {
   const ideal = row.map(
-    ({box}) => (box.left + box.right) / 2 - 2.5 * unit, // Half of the grid.
+    ({box, shape}) =>
+      // The last part is half of the grid.
+      (box.left + box.right) / 2 - ((shape.length - 1) / 2) * unit,
   );
   const lefts = [...ideal];
   // The part between the diagrams that has to stay empty.

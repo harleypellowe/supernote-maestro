@@ -6,7 +6,6 @@ import {barreOf, type Shape} from './shapes';
 const UNIT = 18; // Between two strings.
 const FRET = 22;
 const DOT = 14;
-const STRINGS = [0, 1, 2, 3, 4, 5];
 const LEFT = 12;
 const TOP = 24;
 
@@ -14,7 +13,7 @@ const TOP = 24;
 export function DiagramView({shape}: {shape: Shape}): React.JSX.Element {
   const {firstFret, rows} = layoutOf(shape);
   const barre = barreOf(shape);
-  const width = 5 * UNIT;
+  const width = (shape.length - 1) * UNIT;
   const height = rows * FRET;
   const yOf = (fret: number) => TOP + (fret - firstFret + 0.5) * FRET;
   const black = (key: string, style: ViewStyle) => (
@@ -22,7 +21,7 @@ export function DiagramView({shape}: {shape: Shape}): React.JSX.Element {
   );
   return (
     <View style={{width: LEFT + width + 36, height: TOP + height + 4}}>
-      {STRINGS.map(s =>
+      {shape.map((_, s) =>
         black(`string ${s}`, {
           left: LEFT + s * UNIT - 1,
           top: TOP,
