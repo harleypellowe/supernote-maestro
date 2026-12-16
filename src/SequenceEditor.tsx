@@ -11,6 +11,7 @@ import {
 import {BarView, StrumMark} from './BarView';
 import {parseChord} from './chord';
 import {startShape, TIME_SIGNATURES} from './defaults';
+import {chartOf} from './chart';
 import {DiagramView} from './DiagramView';
 import {InsertView} from './InsertView';
 import {
@@ -163,9 +164,10 @@ export function SequenceEditor(props: {
     case 'insert':
       return (
         <InsertView
-          sequence={sequence}
+          name={sequence.name}
           notePath={props.notePath}
-          settings={settings}
+          hasChords={bars.some(bar => bar.chords.length > 0)}
+          sectionsFor={() => [{chart: chartOf(sequence, settings)}]}
           onBack={() => setScreen({name: 'bars'})}
           onWriting={props.onWriting}
           onDone={props.onInserted}

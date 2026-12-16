@@ -190,7 +190,7 @@ export const styles = StyleSheet.create({
   },
   toggle: {flexDirection: 'row', alignItems: 'center', gap: 16},
   // As wide as the longest title, so that the rows line up.
-  toggleTitle: {width: 104},
+  toggleTitle: {minWidth: 104},
   options: {
     flexDirection: 'row',
     flexShrink: 1,

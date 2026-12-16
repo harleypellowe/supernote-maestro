@@ -10,24 +10,34 @@ import {
 import {
   describePart,
   findPart,
+  hasRepeats,
   insertPart,
   lengthOf,
   MISSING,
   removePart,
+  sectionsOf,
   shiftPart,
   type Song,
 } from './arrangement';
+import {InsertView} from './InsertView';
 import type {Sequence} from './sequence';
+import type {Settings} from './settings';
 import {Button, styles} from './ui';
 
 /** Puts sequences in order. Every change is passed on at once, to be saved. */
 export function SongEditor(props: {
   song: Song;
   sequences: Sequence[];
+  notePath: string;
+  /** Of the note, for the diagrams. */
+  settings: Settings;
   /** If saving does not work. */
   problem?: string;
   onChange: (song: Song) => void;
   onDone: () => void;
+  /** While the song is written into the note. */
+  onWriting: (isWriting: boolean) => void;
+  onInserted: () => void;
 }): React.JSX.Element {
   const {song, sequences} = props;
   const {parts} = song;
@@ -36,6 +46,7 @@ export function SongEditor(props: {
   const [selectedPart, setSelected] = useState<number | null>(null);
   // The new name while it is typed.
   const [input, setInput] = useState<string | null>(null);
+  const [isInserting, setIsInserting] = useState(false);
   // Deleting a sequence can make the song shorter.
   const selected =
     selectedPart !== null && selectedPart < parts.length ? selectedPart : null;
@@ -65,6 +76,24 @@ export function SongEditor(props: {
     setSelected(index + by);
   };
 
+  if (isInserting) {
+    return (
+      <InsertView
+        name={song.name}
+        notePath={props.notePath}
+        hasChords={parts.some(id =>
+          findPart(sequences, id)?.bars.some(bar => bar.chords.length > 0),
+        )}
+        hasRepeats={hasRepeats(song)}
+        sectionsFor={repeats =>
+          sectionsOf(song, sequences, props.settings, repeats)
+        }
+        onBack={() => setIsInserting(false)}
+        onWriting={props.onWriting}
+        onDone={props.onInserted}
+      />
+    );
+  }
   if (input !== null) {
     return renderRename(input);
   }
@@ -140,6 +169,12 @@ export function SongEditor(props: {
         </ScrollView>
         <View style={[own.buttons, own.actions]}>
           {history.length > 0 && <Button label="Undo" onPress={undo} />}
+          {parts.length > 0 && (
+            <Button
+              label="Insert into the note"
+              onPress={() => setIsInserting(true)}
+            />
+          )}
           <Button label="Rename" onPress={() => setInput(song.name)} />
           <Button label="Done" onPress={props.onDone} />
         </View>

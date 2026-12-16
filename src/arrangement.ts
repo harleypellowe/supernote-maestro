@@ -1,4 +1,6 @@
+import {chartOf, type Section} from './chart';
 import {chordNames, type Sequence} from './sequence';
+import type {Settings} from './settings';
 
 /** Sequences in the order in which they are played, saved for a note. */
 export interface Song {
@@ -32,6 +34,33 @@ export const findPart = (sequences: Sequence[], id: string) =>
 /** The order of the parts, such as "Intro → Verse → Chorus". */
 export const outline = ({parts}: Song, sequences: Sequence[]): string =>
   parts.map(id => findPart(sequences, id)?.name ?? MISSING).join(' → ');
+
+/** Whether a part that comes again is only a title, or has all its bars. */
+export type Repeats = 'name' | 'full';
+
+export const hasRepeats = ({parts}: Song) => new Set(parts).size < parts.length;
+
+/** The parts of the song, ready to be drawn. */
+export function sectionsOf(
+  {parts}: Song,
+  sequences: Sequence[],
+  settings: Settings,
+  repeats: Repeats,
+): Section[] {
+  return parts.map((id, i): Section => {
+    const sequence = findPart(sequences, id);
+    if (!sequence) {
+      throw new Error(
+        `Part ${
+          i + 1
+        } is missing. Nothing was added. Please go back and remove it from the song first.`,
+      );
+    }
+    return repeats === 'name' && parts.indexOf(id) < i
+      ? {title: sequence.name}
+      : {title: sequence.name, chart: chartOf(sequence, settings)};
+  });
+}
 
 const count = (number: number, thing: string) =>
   `${number} ${thing}${number === 1 ? '' : 's'}`;

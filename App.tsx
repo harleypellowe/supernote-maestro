@@ -191,7 +191,11 @@ function SongTools(): React.JSX.Element {
       </View>
       {opened.includes('Songs') && (
         <View style={pageStyle('Songs')}>
-          <SongsView isShown={tab === 'Songs'} home={home.Songs} />
+          <SongsView
+            isShown={tab === 'Songs'}
+            home={home.Songs}
+            onWriting={setIsWriting}
+          />
         </View>
       )}
     </View>
@@ -250,6 +254,7 @@ function ChordTools({run}: {run: number}): React.JSX.Element {
             notePath={read.selection.target.notePath}
             isShown={tab === 'Songs'}
             home={home.Songs}
+            onWriting={setIsWriting}
           />
         </View>
       )}

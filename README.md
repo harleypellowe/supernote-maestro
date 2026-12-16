@@ -272,7 +272,8 @@ Like the other settings, they are lost if you rename or move the note.
 
 **Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a
 diagram the first time, every time or not at all. The shapes are the usual ones of the note. The chart goes where the page is free,
-and never over your writing. If there is not enough space, Maestro asks before it adds new pages after this one. They get the same
+and never over your writing. If there is not enough space, Maestro asks before it adds new pages after this one. It also asks if the
+chart needs more than one new page. They get the same
 template where possible, and otherwise a white one. A verse of 16 bars takes about 7 seconds.
 
 The chart is a copy, so later changes to the sequence do not change it. Maestro can write Latin letters with the usual accents, but
@@ -292,8 +293,12 @@ often as you like.
 A song does not copy the sequences. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
 different, duplicate the sequence and use both. Before you delete a sequence, Maestro says which songs it is taken out of.
 
-Songs are saved right away, and are lost if you rename or move the note. Maestro cannot write a whole song into the note yet, only
-one sequence at a time.
+**Insert into the note** writes the whole song as a chart, with the name of each sequence over its bars. It works as for a single
+sequence. If a part comes more than once, choose how to write it the next times: **Only the name**, which is shorter and faster, or
+**In full**. The time signature is only written where it changes. A long song needs several pages, and Maestro asks before it adds
+them.
+
+Songs are saved right away, and are lost if you rename or move the note.
 
 ### Undo
 

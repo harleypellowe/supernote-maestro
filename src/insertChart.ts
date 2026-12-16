@@ -8,11 +8,11 @@ import {
 } from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
 import {
-  drawChart,
+  drawSections,
   move,
-  type Chart,
   type ChartRow,
   type Diagrams,
+  type Section,
 } from './chart';
 import {countStrokes, insert, readPage, recycle, selectOnly} from './insert';
 import {unwrap, type Target} from './lasso';
@@ -52,7 +52,7 @@ export interface ChartPlan {
  * not change the note.
  */
 export async function planChart(
-  chart: Chart,
+  sections: Section[],
   diagrams: Diagrams,
   where: 'this' | 'new',
   notePath: string,
@@ -69,7 +69,7 @@ export async function planChart(
     await PluginFileAPI.getPageSize(notePath, page),
     'Reading the page size',
   );
-  const rows = layOutRows(chart, diagrams, pageSize);
+  const rows = layOutRows(sections, diagrams, pageSize);
   const plan = {notePath, page, pageSize};
   if (where === 'this') {
     // The file functions work on the saved note.
@@ -91,11 +91,18 @@ export async function planChart(
 
 /** Draws the rows of the chart, smaller if a bar would not fit otherwise. */
 function layOutRows(
-  chart: Chart,
+  sections: Section[],
   diagrams: Diagrams,
   pageSize: Size,
 ): ChartRow[] {
-  const unknown = chart.bars
+  const title = sections.map(s => s.title ?? '').find(name => !canDraw(name));
+  if (title) {
+    throw new Error(
+      `Maestro does not have all letters to write the name “${title}”. Nothing was added. Please rename that sequence.`,
+    );
+  }
+  const unknown = sections
+    .flatMap(({chart}) => chart?.bars ?? [])
     .flatMap(({chords, words}) => [...chords.map(({name}) => name), ...words])
     .filter(word => !canDraw(word));
   if (unknown.length > 0) {
@@ -106,18 +113,22 @@ function layOutRows(
     );
   }
   const width = pageSize.width * (1 - 2 * MARGIN);
-  let tooLong = 0;
+  let tooLong = '';
   for (const scale of SIZES) {
     const size = pageSize.width * SIZE * scale;
-    const rows = drawChart(chart, diagrams, width, size);
-    const index = rows.findIndex(row => row.needed > width);
-    if (index < 0) {
-      return rows;
+    const parts = drawSections(sections, diagrams, width, size);
+    const part = parts.findIndex(rows => rows.some(r => r.needed > width));
+    if (part < 0) {
+      return parts.flat();
     }
-    tooLong = rows.slice(0, index).reduce((sum, row) => sum + row.bars, 1);
+    const rows = parts[part];
+    const index = rows.findIndex(row => row.needed > width);
+    const bar = rows.slice(0, index).reduce((sum, row) => sum + row.bars, 1);
+    const {title: name} = sections[part];
+    tooLong = name ? `Bar ${bar} of ${name}` : `Bar ${bar}`;
   }
   throw new Error(
-    `Bar ${tooLong} is too long for the page. Nothing was added. ` +
+    `${tooLong} is too long for the page. Nothing was added. ` +
       'Please move some of its lyrics or chords to another bar.',
   );
 }

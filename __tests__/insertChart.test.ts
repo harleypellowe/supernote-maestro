@@ -112,7 +112,7 @@ const plan = (
   where: 'this' | 'new',
   chart = testChart(),
   diagrams: Diagrams = 'first',
-) => planChart(chart, diagrams, where, '/n.note');
+) => planChart([{chart}], diagrams, where, '/n.note');
 const counts = () => mockNote.pages.map(page => page.length);
 const templates = () =>
   jest
@@ -224,9 +224,29 @@ test('writes nothing into another page or note', async () => {
   mockNote.page = 0;
   await expect(writeChart(found)).rejects.toThrow('Another page is open');
   await expect(
-    planChart(testChart(), 'all', 'this', '/other.note'),
+    planChart([{chart: testChart()}], 'all', 'this', '/other.note'),
   ).rejects.toThrow('Another note is open');
   expect(counts()).toEqual([1, 2, 1]);
+});
+
+test('writes a song, and names the part with a bar that is too long', async () => {
+  const song = [
+    {title: 'Verse', chart: testChart()},
+    {title: 'Chorus', chart: testChart()},
+    {title: 'Verse'},
+  ];
+  const found = await planChart(song, 'all', 'new', '/n.note');
+  await writeChart(found);
+  expect(counts()).toEqual([1, 2, ...found.pages.map(p => p.length), 1]);
+
+  const chart = testChart();
+  chart.bars[2] = {...chart.bars[2], words: Array(60).fill('word')};
+  await expect(
+    planChart([song[0], {title: 'Bridge', chart}], 'all', 'new', '/n.note'),
+  ).rejects.toThrow('Bar 3 of Bridge is too long');
+  await expect(
+    planChart([{title: '副歌'}], 'all', 'new', '/n.note'),
+  ).rejects.toThrow('rename that sequence');
 });
 
 describe('what does not fit', () => {

@@ -1,4 +1,4 @@
-import {outline, shiftPart} from '../src/arrangement';
+import {outline, sectionsOf, shiftPart} from '../src/arrangement';
 import {songStore} from '../src/songStore';
 
 const mockFolders = new Set<string>();
@@ -45,4 +45,12 @@ test('moves parts, and shows those that are missing', () => {
   expect(outline({id: 's', name: '', parts: ['a', 'x']}, [verse])).toBe(
     'Verse → Missing sequence',
   );
+  expect(() =>
+    sectionsOf(
+      {id: 's', name: '', parts: ['a', 'x']},
+      [verse],
+      new Map(),
+      'name',
+    ),
+  ).toThrow('Part 2 is missing');
 });

@@ -4,6 +4,7 @@ import {lengthOf, outline, type Song} from './arrangement';
 import {openNotePath} from './lasso';
 import {newId, newName, type Sequence} from './sequence';
 import {sequenceStore} from './sequenceStore';
+import {readSettings, type Settings} from './settings';
 import {SongEditor} from './SongEditor';
 import {songStore} from './songStore';
 import {afterRedraw, Button, close, message, styles} from './ui';
@@ -22,6 +23,7 @@ export function SongsView({
   notePath,
   isShown,
   home,
+  onWriting,
 }: {
   /** Without one, this looks which note is open. */
   notePath?: string;
@@ -29,12 +31,14 @@ export function SongsView({
   isShown: boolean;
   /** Goes up to show the list again. */
   home: number;
+  /** Says when a song is being written into the note. */
+  onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>(OPENING);
   const [songs, setSongs] = useState<Song[]>([]);
   const [sequences, setSequences] = useState<Sequence[]>([]);
   const [saveProblem, setSaveProblem] = useState<string>();
-  const path = useRef('');
+  const openNote = useRef({path: '', settings: new Map() as Settings});
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
   // Goes up with every change here, which is newer than what is being read.
@@ -53,10 +57,11 @@ export function SongsView({
       const note = notePath ?? (await openNotePath());
       const saved = await songStore.load(note);
       const {items} = await sequenceStore.load(note);
+      const settings = await readSettings(note);
       if (id !== task.current) {
         return;
       }
-      path.current = note;
+      openNote.current = {path: note, settings};
       setSequences(items);
       if (before === changes.current && !isUnsaved.current) {
         setSongs(saved.items);
@@ -92,7 +97,7 @@ export function SongsView({
 
   const save = (song: Song) => {
     changes.current++;
-    const result = songStore.save(path.current, song).then(
+    const result = songStore.save(openNote.current.path, song).then(
       () => {
         isUnsaved.current = false;
         setSaveProblem(undefined);
@@ -124,7 +129,7 @@ export function SongsView({
     setScreen({name: 'working', text: `Deleting ${name}…`});
     let problem: string | undefined;
     try {
-      await songStore.remove(path.current, id);
+      await songStore.remove(openNote.current.path, id);
       setSongs(old => old.filter(song => song.id !== id));
     } catch (e) {
       console.warn('Deleting a song failed', e);
@@ -147,6 +152,13 @@ export function SongsView({
     await close();
   };
 
+  /** Closes Maestro, or shows the list if the song itself could not be saved. */
+  const finishInserting = async () => {
+    onWriting(false);
+    setScreen({name: 'list'});
+    await finish();
+  };
+
   const opened =
     screen.name === 'editor' && songs.find(({id}) => id === screen.id);
   if (opened) {
@@ -155,12 +167,16 @@ export function SongsView({
         key={opened.id}
         song={opened}
         sequences={sequences}
+        notePath={openNote.current.path}
+        settings={openNote.current.settings}
         problem={saveProblem}
         onChange={song => {
           setSongs(old => old.map(s => (s.id === song.id ? song : s)));
           save(song);
         }}
         onDone={() => setScreen({name: 'list'})}
+        onWriting={onWriting}
+        onInserted={finishInserting}
       />
     );
   }

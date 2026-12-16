@@ -1,5 +1,5 @@
 import {boundsOf} from '../src/bounds';
-import {drawChart, type Diagrams} from '../src/chart';
+import {drawChart, drawSections, type Diagrams} from '../src/chart';
 import {TIME_SIGNATURES} from '../src/defaults';
 import {canDraw} from '../src/lettering';
 import {emptyBar, slotsOf} from '../src/sequence';
@@ -51,6 +51,30 @@ test('a chord has a strum under its diagram', () => {
   const size = (c: typeof chart) =>
     drawChart(c, 'all', WIDTH, SIZE).flatMap(row => row.strokes).length;
   expect(size(chart) - size(without)).toBe(16);
+});
+
+test('draws the parts of a song, each with its title', () => {
+  const chart = testChart();
+  const song = [
+    {title: 'Verse', chart},
+    {title: 'Chorus', chart},
+    {title: 'Verse'},
+    {title: 'Bridge', chart: {...chart, timeSignature: '3/4', bars: []}},
+  ];
+  const parts = drawSections(song, 'first', WIDTH, SIZE);
+  const strokes = parts.map(rows => rows.flatMap(row => row.strokes).length);
+  // The same bars, but the diagrams and the time signature are there already.
+  expect(strokes[1]).toBeLessThan(strokes[0]);
+  expect(parts[2]).toHaveLength(1);
+  expect(parts[2][0].strokes.length).toBeLessThan(20);
+  expect(parts[3]).toHaveLength(1);
+  for (const row of parts.flat()) {
+    const box = boundsOf(row.strokes);
+    expect(box.right).toBeLessThanOrEqual(WIDTH + 1);
+    expect(box.bottom).toBeLessThanOrEqual(row.height + 1);
+  }
+  const [[long]] = drawSections([{title: 'W'.repeat(60)}], 'all', WIDTH, SIZE);
+  expect(boundsOf(long.strokes).right).toBeLessThanOrEqual(WIDTH + 1);
 });
 
 test('an empty bar is fine', () => {

@@ -18,6 +18,12 @@ export interface Chart {
   bars: ChartBar[];
 }
 
+/** A part of a song. With only a title, the part was written out before. */
+export interface Section {
+  title?: string;
+  chart?: Chart;
+}
+
 /** A sequence with the shapes that the note uses for its chords. */
 export const chartOf = (
   {timeSignature, bars}: Sequence,
@@ -55,6 +61,8 @@ const STRUM = 1.1;
 const ARROW = 0.25;
 const DESCENDER = 0.35;
 const TIME = 1.4; // The width of the time signature.
+const TITLE = 1.3;
+const UNDERLINE = 0.45; // How far it is under the title.
 // A last line that is shorter than this part of the width is not stretched.
 const SHORT = 0.7;
 
@@ -72,16 +80,18 @@ interface Measured {
 
 /**
  * Draws the chart as lines of bars. A bar is never split, and is as wide as its contents
- * need. `size` is the height of a capital in pixels.
+ * need. `size` is the height of a capital in pixels. `drawn` has the chords that had a
+ * diagram already, and gets the ones of this chart.
  */
 export function drawChart(
   {timeSignature, bars}: Chart,
   diagrams: Diagrams,
   width: number,
   size: number,
+  {drawn = new Set<string>(), showsTime = true} = {},
 ): ChartRow[] {
   const slots = slotsOf(timeSignature);
-  const drawn = new Set<string>();
+  const timeWidth = showsTime ? TIME * size : 0;
   const measured = bars.map((bar): Measured => {
     const blocks = bar.chords.map(({slot, name, shape}): Block => {
       const isShown =
@@ -103,22 +113,87 @@ export function drawChart(
   let free = 0;
   for (const item of measured) {
     if (rows.length === 0 || item.width > free) {
-      free = width - (rows.length === 0 ? TIME * size : 0);
+      free = width - (rows.length === 0 ? timeWidth : 0);
       rows.push([]);
     }
     rows[rows.length - 1].push(item);
     free -= item.width;
   }
   return rows.map((row, i) => {
-    const left = i === 0 ? TIME * size : 0;
+    const left = i === 0 ? timeWidth : 0;
     const used = row.reduce((sum, item) => sum + item.width, left);
     const isShort = i === rows.length - 1 && used < width * SHORT;
     const extra = isShort ? 0 : Math.max(0, width - used) / row.length;
     return {
-      ...drawRow(row, i === 0 ? timeSignature : null, extra, slots, size),
+      ...drawRow(
+        row,
+        i === 0 && showsTime ? timeSignature : null,
+        extra,
+        slots,
+        size,
+      ),
       needed: used,
     };
   });
+}
+
+/**
+ * Draws the parts of a song under each other, each with its title. A title is in one row with
+ * the first bars under it, so that they stay together. The time signature is only there when
+ * it changes. Returns the rows of each part.
+ */
+export function drawSections(
+  sections: Section[],
+  diagrams: Diagrams,
+  width: number,
+  size: number,
+): ChartRow[][] {
+  const drawn = new Set<string>();
+  let time = '';
+  return sections.map(({title, chart}) => {
+    let rows: ChartRow[] = [];
+    if (chart && chart.bars.length > 0) {
+      const showsTime = chart.timeSignature !== time;
+      time = chart.timeSignature;
+      rows = drawChart(chart, diagrams, width, size, {drawn, showsTime});
+    }
+    if (!title) {
+      return rows;
+    }
+    const heading = drawTitle(title, width, size);
+    const [first, ...others] = rows;
+    return first
+      ? [
+          {
+            ...first,
+            height: heading.height + GAP * size + first.height,
+            strokes: [
+              ...heading.strokes,
+              ...move(first.strokes, 0, heading.height + GAP * size),
+            ],
+          },
+          ...others,
+        ]
+      : [heading];
+  });
+}
+
+/** An underlined title, which is narrower if it would not fit otherwise. */
+function drawTitle(title: string, width: number, size: number): ChartRow {
+  const height = TITLE * size;
+  const stretch = Math.min(1, width / widthOf(title, height));
+  const letters = drawName(title, height, stretch);
+  const y = height + UNDERLINE * size;
+  const underline = densify([
+    {x: 0, y},
+    {x: boundsOf(letters).right, y},
+  ]);
+  return {
+    bars: 0,
+    height: y,
+    needed: 0,
+    strokes: [...move(letters, 0, height), underline],
+  };
 }
 
 function barWidth(bar: ChartBar, blocks: Block[], slots: number, size: number) {

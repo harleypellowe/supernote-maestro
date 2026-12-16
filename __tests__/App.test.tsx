@@ -1791,8 +1791,9 @@ describe('sequences', () => {
     await press('Every time');
     await press('Insert on this page');
     await act(wait);
-    const [chart, diagrams, where, path] = jest.mocked(planChart).mock.calls[0];
-    expect(chart.bars.map(bar => bar.chords[0].shape)).toEqual(
+    const [sections, diagrams, where, path] =
+      jest.mocked(planChart).mock.calls[0];
+    expect(sections[0].chart!.bars.map(bar => bar.chords[0].shape)).toEqual(
       ['C', 'Am', 'F'].map(() => expect.any(Array)),
     );
     expect([diagrams, where, path]).toEqual(['all', 'this', mockPath]);
@@ -1956,6 +1957,43 @@ describe('sequences', () => {
       await press('Delete it');
       await openSongs();
       expect(parts()).toEqual(['1: Sequence 1']);
+    });
+
+    test('inserts a song, with repeated parts by name or in full', async () => {
+      await makeTwo();
+      await press('New song');
+      expect(labels()).not.toContain('Insert into the note');
+      await pressNamed('Add Sequence 1');
+      await press('Insert into the note');
+      expect(textOf(app.root)).not.toContain('Repeated parts');
+      await press('Back');
+      await pressNamed('Add Sequence 2');
+      await pressNamed('Add Sequence 1');
+      mockHasRoom = false;
+      await press('Insert into the note');
+      await press('Insert on a new page');
+      const sectionsIn = (call: number) =>
+        jest
+          .mocked(planChart)
+          .mock.calls[call][0].map(({title, chart}) => [
+            title,
+            chart?.bars.length,
+          ]);
+      expect(sectionsIn(0)).toEqual([
+        ['Sequence 1', 3],
+        ['Sequence 2', 3],
+        ['Sequence 1', undefined],
+      ]);
+      // More than one page, so it asks first.
+      expect(textOf(app.root)).toContain('The chart needs 2 new pages');
+      await press('Back');
+      await press('In full');
+      await press('Insert on a new page');
+      expect(sectionsIn(1)[2]).toEqual(['Sequence 1', 3]);
+      await press('Add 2 new pages');
+      await act(wait);
+      expect(writeChart).toHaveBeenCalledTimes(1);
+      expect(mockClose).toHaveBeenCalledTimes(1);
     });
 
     test('keeps a change that could not be saved', async () => {

@@ -1,15 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {ScrollView, Text, View} from 'react-native';
-import {chartOf, type Diagrams} from './chart';
+import type {Repeats} from './arrangement';
+import type {Diagrams, Section} from './chart';
 import {planChart, writeChart, type ChartPlan} from './insertChart';
-import type {Sequence} from './sequence';
-import type {Settings} from './settings';
 import {afterRedraw, Button, message, styles, Toggle} from './ui';
 
 type Screen =
   | {name: 'options'}
   | {name: 'working'; text: string}
-  | {name: 'noRoom'; plan: ChartPlan}
+  | {name: 'newPages'; plan: ChartPlan; isFull: boolean}
   | {name: 'failed'; text: string};
 
 const DIAGRAMS: {label: string; value: Diagrams}[] = [
@@ -18,23 +17,33 @@ const DIAGRAMS: {label: string; value: Diagrams}[] = [
   {label: 'None', value: 'none'},
 ];
 
-/** Measured on a Manta: about 100 strokes in a second, and a little more. */
-const secondsFor = ({pages}: ChartPlan) =>
-  Math.ceil((2 + pages.flat().length / 100) / 5) * 5;
+const REPEATS: {label: string; value: Repeats}[] = [
+  {label: 'Only the name', value: 'name'},
+  {label: 'In full', value: 'full'},
+];
 
-/** Asks how to draw a sequence, and writes it into the note. */
+/** Measured on a Manta: about 100 strokes in a second, and 2 seconds more for a page. */
+const secondsFor = ({pages}: ChartPlan) =>
+  Math.ceil((2 * pages.length + pages.flat().length / 100) / 5) * 5;
+
+/** Asks how to draw a sequence or a song, and writes it into the note. */
 export function InsertView(props: {
-  sequence: Sequence;
+  name: string;
   notePath: string;
-  settings: Settings;
+  hasChords: boolean;
+  /** Whether a part of the song comes more than once. */
+  hasRepeats?: boolean;
+  /** What to write. Can throw an error for the user. */
+  sectionsFor: (repeats: Repeats) => Section[];
   onBack: () => void;
   /** Says when nothing else should be started. */
   onWriting: (isWriting: boolean) => void;
   onDone: () => void;
 }): React.JSX.Element {
-  const {sequence, notePath, settings, onWriting} = props;
+  const {notePath, onWriting} = props;
   const [screen, setScreen] = useState<Screen>({name: 'options'});
   const [diagrams, setDiagrams] = useState<Diagrams>('first');
+  const [repeats, setRepeats] = useState<Repeats>('name');
   // False once the user has opened something else.
   const isOpen = useRef(true);
   useEffect(() => {
@@ -81,13 +90,13 @@ export function InsertView(props: {
   const start = (where: 'this' | 'new') =>
     work('Finding a place for the chart…', async () => {
       const plan = await planChart(
-        chartOf(sequence, settings),
+        props.sectionsFor(repeats),
         diagrams,
         where,
         notePath,
       );
-      if (plan.isNew && where === 'this') {
-        setScreen({name: 'noRoom', plan});
+      if (plan.isNew && (where === 'this' || plan.pages.length > 1)) {
+        setScreen({name: 'newPages', plan, isFull: where === 'this'});
       } else {
         await write(plan);
       }
@@ -98,7 +107,7 @@ export function InsertView(props: {
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
-      <Text style={styles.chord}>{`Insert ${sequence.name}`}</Text>
+      <Text style={styles.chord}>{`Insert ${props.name}`}</Text>
       {renderScreen()}
     </ScrollView>
   );
@@ -113,12 +122,20 @@ export function InsertView(props: {
               on a new page after this one. Supernote cannot undo this, but the
               chart stays selected so that you can move or delete it.
             </Text>
-            {sequence.bars.some(bar => bar.chords.length > 0) && (
+            {props.hasChords && (
               <Toggle
                 title="Chord diagrams"
                 options={DIAGRAMS}
                 selected={diagrams}
                 onSelect={setDiagrams}
+              />
+            )}
+            {props.hasRepeats && (
+              <Toggle
+                title="Repeated parts"
+                options={REPEATS}
+                selected={repeats}
+                onSelect={setRepeats}
               />
             )}
             <View style={styles.buttons}>
@@ -136,14 +153,16 @@ export function InsertView(props: {
         );
       case 'working':
         return <Text style={styles.text}>{screen.text}</Text>;
-      case 'noRoom': {
+      case 'newPages': {
         const {plan} = screen;
         const count = plan.pages.length;
         const pages = count === 1 ? 'a new page' : `${count} new pages`;
         return (
           <>
             <Text style={styles.text}>
-              {`This page does not have enough free space. The chart can go on ${pages} after this one.`}
+              {screen.isFull
+                ? `This page does not have enough free space. The chart can go on ${pages} after this one.`
+                : `The chart needs ${pages}, after this one.`}
             </Text>
             <View style={styles.buttons}>
               <Button
