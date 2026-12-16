@@ -14,12 +14,17 @@ export interface Group {
   box: Rect;
 }
 
-/** Splits handwriting into words, from left to right and from top to bottom. */
-export function groupWords(strokes: Point[][]): Group[] {
+/**
+ * Splits handwriting into words, from left to right and from top to bottom. `height` is the
+ * height of the writing.
+ */
+export function groupWords(
+  strokes: Point[][],
+  height = typicalHeight(strokes),
+): Group[] {
   if (strokes.length === 0) {
     return [];
   }
-  const height = typicalHeight(strokes);
   let groups: Group[] = [];
   strokes.forEach((stroke, i) => {
     let merged: Group = {strokes: [i], box: boundsOf([stroke])};

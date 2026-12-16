@@ -48,6 +48,8 @@ export interface ChartRow {
   height: number;
   /** What the bars need. More than the width of the chart if a bar is too long for it. */
   needed: number;
+  /** More space over it, unless it is the first on the page. */
+  before?: number;
   strokes: Point[][];
 }
 
@@ -62,6 +64,7 @@ const ARROW = 0.25;
 const DESCENDER = 0.35;
 const TIME = 1.4; // The width of the time signature.
 const TITLE = 1.3;
+const SECTION_GAP = 1.6; // Between two parts of a song.
 const UNDERLINE = 0.45; // How far it is under the title.
 // A last line that is shorter than this part of the width is not stretched.
 const SHORT = 0.7;
@@ -161,11 +164,13 @@ export function drawSections(
       return rows;
     }
     const heading = drawTitle(title, width, size);
+    heading.before = SECTION_GAP * size;
     const [first, ...others] = rows;
     return first
       ? [
           {
             ...first,
+            before: heading.before,
             height: heading.height + GAP * size + first.height,
             strokes: [
               ...heading.strokes,

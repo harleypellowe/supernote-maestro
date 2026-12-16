@@ -13,6 +13,7 @@ import {findWord, readLines, readSelection} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
 import {textOfLine} from '../src/song';
 import {STANDARD} from '../src/tuning';
+import {SLANTED, UPRIGHT} from './handwriting';
 import {write} from './writing';
 
 // A note that behaves like the one on the device, as far as we know.
@@ -199,6 +200,52 @@ describe('chords and lyrics in one selection', () => {
     const [short, long] = [...lines[0].barLines].sort((a, b) => a - b);
     expect(short).toBeCloseTo(500, -2);
     expect(long).toBeCloseTo(1000, -1);
+  });
+
+  const draw = (strokes: Point[][]) => {
+    mockNote.elements = strokes.map(points => mockElement(points));
+    mockNote.selected = mockNote.elements;
+  };
+
+  test.each([
+    ['slanted', SLANTED, '| C | F G | Em | C |'],
+    ['upright', UPRIGHT, '| C | F G | Em | C'],
+  ])('finds %s bar lines in real handwriting', async (_, strokes, text) => {
+    draw(strokes);
+    const {words, lines, target} = await read('C', 'F', 'G', 'Em', 'c');
+    expect(words.map(word => word.chord?.name)).toEqual([
+      'C',
+      'F',
+      'G',
+      'Em',
+      'C',
+    ]);
+    expect(lines.map(textOfLine)).toEqual([text]);
+    // Of the letters, for the size of what Maestro writes.
+    expect(target.writingHeight).toBeLessThan(85);
+    expect(mockNote.texts).toHaveLength(0);
+  });
+
+  test('finds short bar lines that were read together with a chord', async () => {
+    // Only a little higher than the letters.
+    const shorten = (stroke: Point[]) => {
+      const {top, bottom} = boundsOf([stroke]);
+      return bottom - top > 120
+        ? stroke.filter(p => p.y > 715 && p.y < 825)
+        : stroke;
+    };
+    draw(SLANTED.map(shorten));
+    const {words, lines} = await read(
+      ...['/', 'C', '/', 'F', 'G', '/Em', 'Em', '/', 'C', '/'],
+    );
+    expect(words.map(word => word.chord?.name)).toEqual([
+      'C',
+      'F',
+      'G',
+      'Em',
+      'C',
+    ]);
+    expect(lines.map(textOfLine)).toEqual(['| C | F G | Em | C |']);
   });
 
   test('finds bar lines among the lyrics, but not the word I', async () => {

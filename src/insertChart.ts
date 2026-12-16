@@ -138,7 +138,8 @@ const gapOf = (pageSize: Size) => ROW_GAP * SIZE * pageSize.width;
 /** Puts the rows under each other, from 0, 0. */
 function stack(rows: ChartRow[], pageSize: Size): Point[][] {
   let top = 0;
-  return rows.flatMap(({strokes, height}) => {
+  return rows.flatMap(({strokes, height, before = 0}, i) => {
+    top += i > 0 ? before : 0;
     const moved = move(strokes, 0, top);
     top += height + gapOf(pageSize);
     return moved;
@@ -151,7 +152,10 @@ function paginate(rows: ChartRow[], pageSize: Size): ChartRow[][] {
   const pages: ChartRow[][] = [];
   let free = 0;
   for (const row of rows) {
-    if (pages.length === 0 || row.height > free) {
+    const before = row.before ?? 0;
+    if (pages.length > 0 && before + row.height <= free) {
+      free -= before;
+    } else {
       pages.push([]);
       free = height;
     }

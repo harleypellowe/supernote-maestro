@@ -1,4 +1,5 @@
 import {Element, PluginCommAPI, PluginFileAPI, type Point} from 'sn-plugin-lib';
+import {findBarLines, isLine, isUpright, splitAtLines} from './barLines';
 import {boundsOf, typicalHeight} from './bounds';
 import {readHandwritten, type Reading} from './chord';
 import {groupWords, joinMarks, rowsOf, type Group} from './groups';
@@ -43,8 +44,6 @@ export interface Selection {
   lines: SongLine[];
 }
 
-// Relative to the height of the writing. A bar line can go through the chords and the lyrics.
-const LONG_LINE = 2.2;
 // After this many words that are no chords, a line is read as a whole, which is faster.
 const ENOUGH_WORDS = 3;
 
@@ -94,24 +93,45 @@ export async function readSelection(): Promise<Selection> {
       );
     }
 
-    const height = typicalHeight(strokes);
-    const isLongLine = (stroke: Point[]) => {
-      const box = boundsOf([stroke]);
-      return (
-        box.bottom - box.top > LONG_LINE * height &&
-        (isUpright(stroke, 1 / 8) ||
-          (isUpright(stroke, 1 / 2) && isStraight(stroke)))
-      );
-    };
+    const {isBarLine, height} = findBarLines(strokes);
     const longLines = strokes
-      .filter(isLongLine)
+      .filter((_, i) => isBarLine[i])
       .map(stroke => boundsOf([stroke]));
     // Without those lines, which would join the chords and the lyrics.
-    const rest = strokes.flatMap((stroke, i) => (isLongLine(stroke) ? [] : i));
-    const groups = groupWords(rest.map(i => strokes[i])).map(group => ({
+    const rest = strokes.flatMap((_, i) => (isBarLine[i] ? [] : i));
+    const groups = groupWords(
+      rest.map(i => strokes[i]),
+      height,
+    ).map(group => ({
       box: group.box,
       strokes: group.strokes.map(i => rest[i]),
     }));
+
+    /** The chords in a group that also has bar lines, or null if it is something else. */
+    const readBetweenLines = async (group: Group) => {
+      const split = splitAtLines(
+        group.strokes.map(i => strokes[i]),
+        height,
+      );
+      if (!split) {
+        return null;
+      }
+      const found: Word[] = [];
+      for (const part of split.parts) {
+        const positions = part.map(i => group.strokes[i]);
+        const raw = await recognize(
+          positions.map(i => written[i]),
+          pageSize,
+        );
+        const reading = readHandwritten(raw);
+        if (!reading.chord) {
+          return null;
+        }
+        const own = positions.map(i => strokes[i]);
+        found.push({box: boundsOf(own), strokes: own, raw, ...reading});
+      }
+      return found.length > 0 ? {found, lines: split.lines} : null;
+    };
 
     const allWords: Word[] = [];
     const words: Word[] = [];
@@ -145,15 +165,23 @@ export async function readSelection(): Promise<Selection> {
           SEPARATOR.test(raw.replace(/\s/g, '')) &&
           isThin(own);
         if (!isSeparator) {
-          found.push({
-            box: group.box,
-            strokes: own,
-            raw,
-            ...readHandwritten(raw ?? ''),
-          });
+          const reading = readHandwritten(raw ?? '');
+          if (raw !== null && !reading.chord) {
+            try {
+              const split = await readBetweenLines(group);
+              if (split) {
+                found.push(...split.found);
+                barLines.push(...split.lines);
+                continue;
+              }
+            } catch (e) {
+              console.warn('Reading a part of a word failed', e);
+            }
+          }
+          found.push({box: group.box, strokes: own, raw, ...reading});
           const raws = found.map(word => word.raw);
           isSung ||= raws.length >= ENOUGH_WORDS && kindOf(raws) === 'lyrics';
-        } else if (own.length === 1 && isUpright(own[0], 1 / 3)) {
+        } else if (own.every(s => isLine(s) || isUpright(s, 1 / 3))) {
           barLines.push(group.box.left);
         }
       }
@@ -196,7 +224,7 @@ export async function readSelection(): Promise<Selection> {
     }
 
     return {
-      target: targetOf({notePath, page, pageSize}, written[0], strokes),
+      target: targetOf({notePath, page, pageSize}, written[0], height),
       words,
       allWords,
       lines,
@@ -263,7 +291,11 @@ export async function readLines(): Promise<ReadLines> {
     }
     return {
       lines,
-      target: targetOf({notePath, page, pageSize}, written[0], strokes),
+      target: targetOf(
+        {notePath, page, pageSize},
+        written[0],
+        typicalHeight(strokes),
+      ),
       strokes,
     };
   } finally {
@@ -400,7 +432,7 @@ function isAlike(a: string, b: string): boolean {
 function targetOf(
   place: Pick<Target, 'notePath' | 'page' | 'pageSize'>,
   first: Element,
-  strokes: Point[][],
+  writingHeight: number,
 ): Target {
   return {
     ...place,
@@ -410,7 +442,7 @@ function targetOf(
       color: first.stroke!.penColor,
       thickness: first.thickness,
     },
-    writingHeight: typicalHeight(strokes),
+    writingHeight,
   };
 }
 
@@ -474,21 +506,6 @@ async function recognize(
   } finally {
     clearTimeout(timer!);
   }
-}
-
-/** True for a straight line from top to bottom, up to this wide for its height. */
-function isUpright(stroke: Point[], width: number): boolean {
-  const {left, top, right, bottom} = boundsOf([stroke]);
-  return right - left <= (bottom - top) * width;
-}
-
-/** True if the pen went from one end to the other without a detour. */
-function isStraight(stroke: Point[]): boolean {
-  const between = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-  const length = stroke
-    .slice(1)
-    .reduce((sum, point, i) => sum + between(stroke[i], point), 0);
-  return length < 1.15 * between(stroke[0], stroke[stroke.length - 1]);
 }
 
 /** True for a line, as opposed to a letter that was misread as one. */
