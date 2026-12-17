@@ -94,6 +94,16 @@ the usual shape, remove the tick from your default. Maestro finds the defaults b
 the note, so **renaming or moving a note loses them**, and a new note with the same name in the same folder
 picks up the old ones. Two names for the same chord, such as `Db` and `C#`, share one default.
 
+### Chords that are misread
+
+The handwriting recognition of the Supernote sometimes reads a chord as something else, such as an `A` as `n`. Tap the chord, or
+the line in Sequences, and correct it. For a name that it can't read, Maestro offers chords to tap: first those that came after the
+chord before it elsewhere in the song, then the other chords of the song, and then chords of its key.
+
+**Maestro learns from your corrections.** The next time it reads `n`, in any note, it takes it for `A` and asks **Is this right?**
+Correct it again to change what it learned. It only learns from readings that are not chord names already, and not from
+what looks like a word, so that your lyrics stay as they are.
+
 ### Instruments
 
 Diagrams are for a guitar at first. Tap **Instrument** in Song settings to choose another one:
@@ -443,7 +453,7 @@ the Supernote, and looks up rhymes and other words in dictionaries inside the pl
 diagrams, charts and words, and for replacing names and words.
 
 The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
-note they belong to.
+note they belong to. The chords that you corrected, with what the recognition read, are kept there too, for all notes.
 
 ## Development
 

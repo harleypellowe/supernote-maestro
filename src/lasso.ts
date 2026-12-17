@@ -416,8 +416,9 @@ async function readAll({
           text: chord?.name ?? (raw?.replace(/\s/g, '') || '?'),
           left: box.left,
           right: box.right,
+          ...(raw ? {raw: raw.replace(/\s/g, '')} : {}),
         }));
-        songLines.push({kind, items, barLines});
+        songLines.push({kind, items, barLines, isRead: true});
         lines.push({
           text: raws.includes(null) ? null : oneLine(raws.join(' ')),
           isChords: found.some(isChordName),
@@ -451,7 +452,11 @@ async function readAll({
           joined?.rest ?? text ?? raws.map(raw => raw ?? '?').join(' '),
           row.map(group => group.box),
         );
-        songLines.push({...line, barLines: [...line.barLines, ...longOnes]});
+        songLines.push({
+          ...line,
+          barLines: [...line.barLines, ...longOnes],
+          isRead: true,
+        });
         lines.push({
           text: text === null ? null : oneLine(text),
           isChords: false,

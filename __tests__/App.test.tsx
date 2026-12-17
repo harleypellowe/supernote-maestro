@@ -1111,6 +1111,31 @@ test('corrects a name from the shapes', async () => {
   expect(inserted()).toEqual(['Cm']);
 });
 
+test('suggests chords for a misread name, and remembers the correction', async () => {
+  await open('n', 'C');
+  await press('?');
+  expect(textOf(app.root)).toContain('Read as “n”');
+  expect(textOf(app.root)).toContain('Is it one of these?');
+  expect(labels()).toEqual(expect.arrayContaining(['C', 'F', 'G']));
+  await type('A');
+  await press('Use this chord');
+  expect(textOf(app.root)).toContain('A');
+  act(() => app.unmount());
+
+  // The next time, and also in another note.
+  mockPath = '/Note/Other.note';
+  await open('n', 'C');
+  expect(textOf(app.root)).toContain('Is this right?');
+  await press('A');
+  expect(textOf(app.root)).toContain('because you corrected it before');
+  await press('F');
+  await press('Insert');
+  expect(inserted()).toEqual(['F', 'C']);
+  act(() => app.unmount());
+  await open('n');
+  expect(textOf(app.root)).toContain('F');
+});
+
 test('leaves chords out', async () => {
   await open('C', 'G');
   await press('C');
@@ -2602,6 +2627,28 @@ describe('sequences', () => {
       await press('Cancel');
       await press('Create 2 sequences');
       expect(textOf(app.root)).toContain('Chorus 1 bar in 4/4: three four');
+    });
+
+    test('suggests chords for names it cannot read, and learns them', async () => {
+      mockLyrics = ['one'];
+      mockSongLines = [
+        {...lineOf('chords', 'n C', []), isRead: true},
+        lineOf('lyrics', 'one two', []),
+      ];
+      await open('C');
+      await openSequences();
+      await press('New from the selection');
+      expect(textOf(app.root)).toContain('does not know “n”');
+      await pressNamed('G for “n” in line 1');
+      expect(textOf(app.root)).not.toContain('does not know');
+      expect(textOf(app.root)).toContain('G C');
+      await press('Make the bars');
+      expect(bars()).toEqual(['1 G one', '2 C two']);
+      act(() => app.unmount());
+
+      await open('n');
+      expect(textOf(app.root)).toContain('G');
+      expect(textOf(app.root)).toContain('Is this right?');
     });
 
     test('leaves the names out of a single sequence', async () => {

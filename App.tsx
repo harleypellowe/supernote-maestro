@@ -43,6 +43,7 @@ import {LYRIC_TOOLS, LyricsView} from './src/LyricsView';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {sequenceStore} from './src/sequenceStore';
 import {SequencesView} from './src/SequencesView';
+import {learnMisread, loadMisreads, suggestChords} from './src/misreads';
 import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {drawChords} from './src/sheet';
@@ -301,6 +302,7 @@ function Tools({
     await afterRedraw();
     try {
       const notePath = await openNotePath();
+      await loadMisreads();
       const start = Date.now();
       const selection = await readSelection(isFromLasso);
       const readingTime = Date.now() - start;
@@ -1144,12 +1146,13 @@ function Chords({
     setScreen({name: 'correct', index});
   };
 
-  const correct = (index: number) => {
+  const correct = (index: number, text = input) => {
     const chord = parseChord(
-      input.trim().charAt(0).toUpperCase() + input.trim().slice(1),
+      text.trim().charAt(0).toUpperCase() + text.trim().slice(1),
     );
     const changes = withChord(chord, semitones, settings.current);
     if (changes.shape) {
+      learnMisread(cards[index].word.raw, chord!.name);
       change(index, {
         ...changes,
         instead: undefined,
@@ -1517,10 +1520,23 @@ function Chords({
       case 'correct': {
         const {index, problem} = screen;
         const {word} = cards[index];
+        const ideas =
+          word.chord && !word.learned
+            ? []
+            : suggestChords(
+                cards.map(card => card.chord?.name ?? null),
+                cards
+                  .slice(0, index)
+                  .reverse()
+                  .find(card => card.chord)?.chord?.name ?? null,
+              );
         return (
           <>
             <Text style={styles.text}>
               {word.raw ? `Read as “${word.raw.trim()}”. ` : ''}
+              {word.learned
+                ? 'Maestro took it for this chord because you corrected it before. '
+                : ''}
               {semitones === 0
                 ? 'Which chord is it?'
                 : 'Which chord is it in the note, before transposing?'}
@@ -1536,6 +1552,24 @@ function Chords({
               cursorColor="#000000"
             />
             {problem && <Text style={styles.text}>{problem}</Text>}
+            {ideas.length > 0 && (
+              <View style={styles.group}>
+                <Text style={styles.text}>
+                  Is it one of these? Maestro remembers your choice for your
+                  handwriting.
+                </Text>
+                <View style={styles.keys}>
+                  {ideas.map(name => (
+                    <Button
+                      key={name}
+                      label={name}
+                      narrow
+                      onPress={() => correct(index, name)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
             <View style={styles.buttons}>
               <Button label="Use this chord" onPress={() => correct(index)} />
               <Button

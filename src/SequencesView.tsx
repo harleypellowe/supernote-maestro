@@ -11,7 +11,9 @@ import {
   type Bar,
   type Sequence,
 } from './sequence';
+import {learnedName, readHandwritten} from './chord';
 import {findSectionNames, readPageLines} from './lasso';
+import {learnFromLine, learnMisread, suggestChords} from './misreads';
 import {
   joinLines,
   namesIn,
@@ -358,6 +360,25 @@ export function SequencesView({
       ...old.slice(index + replaced),
     ]);
 
+  /** Puts a chord in place of a name that could not be read, and remembers it. */
+  const pickChord = (
+    isBySection: boolean,
+    index: number,
+    item: number,
+    name: string,
+  ) => {
+    const line = linesFor(isBySection)[index];
+    if (line.isRead) {
+      learnMisread(line.items[item].raw ?? line.items[item].text, name);
+    }
+    changeLine(isBySection, index, {
+      items: line.items.map((other, i) =>
+        // Chosen now, not before.
+        i === item ? {...other, text: name, raw: undefined} : other,
+      ),
+    });
+  };
+
   /** From chords to lyrics, to the name of a section, and back. */
   const changeKind = (isBySection: boolean, index: number) => {
     const line = linesFor(isBySection)[index];
@@ -574,6 +595,36 @@ export function SequencesView({
     const unknown = song.flatMap(unknownChords);
     const sections = sectionsIn(lines).length;
     const hasBarLines = lines.some(line => line.barLines.length > 0);
+    const chordItems = lines.flatMap((line, index) =>
+      line.kind === 'chords' && !line.isName
+        ? line.items.map((item, i) => ({
+            index,
+            item: i,
+            text: item.text,
+            raw: line.isRead ? item.raw : undefined,
+            chord: readHandwritten(item.text).chord?.name ?? null,
+          }))
+        : [],
+    );
+    const played = chordItems.map(({chord}) => chord);
+    // Names that could not be read, with chords that they may be.
+    const unread = chordItems.flatMap(({chord, ...rest}, i) =>
+      chord
+        ? []
+        : {
+            ...rest,
+            ideas: suggestChords(
+              played,
+              played
+                .slice(0, i)
+                .reverse()
+                .find(name => name !== null) ?? null,
+            ),
+          },
+    );
+    const learned = chordItems.filter(
+      ({raw, text}) => raw && raw !== text && learnedName(raw) === text,
+    ) as {raw: string; text: string}[];
     return (
       <>
         <Text style={styles.text}>
@@ -628,13 +679,38 @@ export function SequencesView({
             : 'Each chord starts a new bar, with the words under it.'}
           {' You can change all of this next.'}
         </Text>
+        {learned.length > 0 && (
+          <Text style={styles.text}>
+            {`Maestro read ${listOf(
+              learned.map(({raw, text}) => `“${raw}” as ${text}`),
+            )}, as you corrected it before. If that is wrong, tap the line and correct it again.`}
+          </Text>
+        )}
         {unknown.length > 0 && (
           <Text style={styles.text}>
             {`Maestro does not know ${unknown
               .map(name => `“${name}”`)
-              .join(', ')}. Correct it, or it will be left out.`}
+              .join(
+                ', ',
+              )}. Tap a chord below, or the line to correct it, or it will be left out. Maestro remembers your choice for your handwriting.`}
           </Text>
         )}
+        {unread.map(({index, item, text, ideas}) => (
+          <View key={`${index} ${item}`} style={styles.labelled}>
+            <Text style={[styles.chord, styles.label]}>{`“${text}”`}</Text>
+            <View style={[styles.keys, styles.lineText]}>
+              {ideas.map(name => (
+                <Button
+                  key={name}
+                  label={name}
+                  name={`${name} for “${text}” in line ${index + 1}`}
+                  narrow
+                  onPress={() => pickChord(isBySection, index, item, name)}
+                />
+              ))}
+            </View>
+          </View>
+        ))}
         <View style={styles.buttons}>
           {!isBySection && (
             <Button
@@ -674,11 +750,14 @@ export function SequencesView({
         input.trim() || !line.isName
         ? [{...line, ...correctLine(line, input)}]
         : [line];
+    const learn = () => learnFromLine(line, input.replace(/\n/g, ' '));
     const use = () => {
+      learn();
       replaceLines(isBySection, index, 1, corrected());
       goBack();
     };
     const join = () => {
+      learn();
       const typed = corrected();
       replaceLines(isBySection, index, 2, [
         ...typed.slice(0, -1),

@@ -6,6 +6,8 @@ export interface SongItem {
   /** Where it is on the page. */
   left: number;
   right: number;
+  /** What handwriting recognition read, if it is not the text. */
+  raw?: string;
 }
 
 const BAR_LINE = '|';
@@ -18,6 +20,8 @@ export interface SongLine {
   barLines: number[];
   /** True if it is not sung, but the name of a section, such as "Verse 1". */
   isName?: boolean;
+  /** True if it was read from handwriting, so that corrections can be learned. */
+  isRead?: boolean;
 }
 
 // Two letters or more, with an apostrophe or a dash, and with punctuation after it.

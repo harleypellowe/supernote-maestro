@@ -123,6 +123,45 @@ export interface Reading {
   chord: Chord | null;
   /** True if the name had to be guessed. */
   unsure: boolean;
+  /** True if it is what the user gave for the same reading before. */
+  learned?: boolean;
+}
+
+// What the user corrected readings to, by the reading. Loaded by misreads.ts.
+const learned = new Map<string, string>();
+
+/** A reading as the corrections remember it. */
+export const misreadKey = (raw: string) =>
+  raw.replace(/\s/g, '').replace(/[.,;:'"`*_]+$/, '');
+
+/** Puts corrections that were saved in place of the ones in memory. */
+export function setLearned(entries: Iterable<[string, string]>) {
+  learned.clear();
+  for (const [key, name] of entries) {
+    learned.set(key, name);
+  }
+}
+
+/** Remembers which chord a reading is, for the next time. */
+export const addLearned = (raw: string, name: string) =>
+  learned.set(misreadKey(raw), name);
+
+/** The chord that the user gave for this reading before, if any. */
+export const learnedName = (raw: string) =>
+  learned.get(misreadKey(raw)) ?? null;
+
+/**
+ * Whether the chord that the user gives for a reading can be remembered. Not for a chord name
+ * that was read as it is, and not for what looks like a word, which can be lyrics.
+ */
+export function canLearn(raw: string): boolean {
+  const key = misreadKey(raw);
+  return (
+    key !== '' &&
+    key.length <= 8 &&
+    !/^[A-Za-zÀ-ÿ'’-]{3,}$/.test(key) &&
+    parseChord(key.replace(/^([A-G][#b♯♭]?)M(?=$|\/)/, '$1m')) === null
+  );
 }
 
 // What handwriting recognition tends to make of a first letter.
@@ -144,6 +183,11 @@ export function readHandwritten(raw: string): Reading {
   if (exact) {
     // AM7 and Am7 look the same in handwriting, but are different chords.
     return {chord: exact, unsure: /^[A-G][#b♯♭]?M/.test(plain)};
+  }
+  const name = learned.get(text);
+  const known = name ? parseChord(name) : null;
+  if (known) {
+    return {chord: known, unsure: true, learned: true};
   }
   const guesses = [plain];
   for (const [pattern, letter] of LOOKALIKES) {
