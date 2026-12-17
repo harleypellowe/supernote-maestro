@@ -78,7 +78,7 @@ type Screen =
   | {name: 'key'; selected: Key}
   | {name: 'capo'; suggestions: CapoOption[]; selected: CapoOption};
 
-/** Changes one setting of the song. The Chords tool uses it, too. */
+/** Changes one setting of the song. */
 export function SettingEditor({
   name: setting,
   notePath,
@@ -425,7 +425,7 @@ export function SettingEditor({
                   ? `It can also write ${
                       timeSignature ? `${timeSignature} and the tempo` : 'it'
                     } over the first chord you selected. A tempo that is already there stays, so erase that first.`
-                  : 'To write it into the note, lasso a chord there, open Maestro again, and set the tempo in the Chords tool.')}
+                  : 'To write it into the note, lasso a chord there, open Maestro again, and set the tempo here.')}
             </Text>
             <View style={styles.buttons}>
               <Button

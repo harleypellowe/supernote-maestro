@@ -318,6 +318,8 @@ export const styles = StyleSheet.create({
   },
   // For several lines of text.
   area: {minHeight: 240, paddingVertical: 12, textAlignVertical: 'top'},
+  // Takes the room that is left, but grows with its text.
+  fill: {flexGrow: 1},
   number: {width: 120, textAlign: 'center'},
   cards: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
   card: {

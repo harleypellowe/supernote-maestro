@@ -80,7 +80,11 @@ export function WordTool({
     }
   }, [chosen]);
 
-  const replaced = chosen.length === 1 ? possible : null;
+  // A line that the user added to the selection is not in the note.
+  const isWritten =
+    !selection ||
+    (possible !== null && lines[possible.word.line].source !== undefined);
+  const replaced = chosen.length === 1 && isWritten ? possible : null;
 
   /** Puts the words at the end of the lyrics that were typed. */
   const keep = async () => {
@@ -146,7 +150,10 @@ export function WordTool({
           'Maestro needs this to write the words into your note.',
         );
         if (old) {
-          const found = await findWord(selection.lines[old.line], old);
+          const found = await findWord(
+            selection.lines[lines[old.line].source!],
+            old,
+          );
           if (id !== task.current) {
             return;
           }

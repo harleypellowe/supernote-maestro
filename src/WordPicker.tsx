@@ -179,7 +179,7 @@ export function WordPicker({
       )
     ) {
       notes.push(
-        'Lines that are left out in My lyrics, such as chord names, are not included.',
+        'Lines that are left out in Forms, such as chord names, are not included.',
       );
     }
     if (lines.length > 1 && lines.some(line => line.text === null)) {

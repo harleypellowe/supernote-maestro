@@ -9,7 +9,12 @@ export interface LyricLine {
   count: LineCount | null;
   /** True for a line that is not lyrics, such as chord names or "Chorus". */
   leftOut: boolean;
+  /** Which line of the selection it is, if it is in the note. */
+  source?: number;
 }
+
+/** The text of a line to edit. One that could not be read has a question mark. */
+export const textToEdit = ({text}: LyricLine) => text ?? '?';
 
 // How a line starts that the user keeps words in, to use them later.
 const KEPT = 'Words: ';
@@ -33,19 +38,40 @@ export const lineOf = (
 
 /** The line with another text. */
 export function correctLine(line: LyricLine, text: string): LyricLine {
-  const next = lineOf(text);
+  const next = {...lineOf(text), source: line.source};
   // What the user chose stays, unless the line turned into chords or into lyrics.
   return next.leftOut === isNotSung(line.text)
     ? {...next, leftOut: line.leftOut}
     : next;
 }
 
-/** The lines that the user typed. Those that were there before stay as they were. */
+/**
+ * The lines that the user typed. Those that were there before stay as they were, and one that
+ * changed between them is taken for a correction.
+ */
 export function typedLines(texts: string[], old: LyricLine[]): LyricLine[] {
-  const left = [...old];
-  return texts.map(text => {
-    const index = left.findIndex(line => line.text === text);
-    return index < 0 ? lineOf(text) : left.splice(index, 1)[0];
+  const used = new Set<number>();
+  const from = texts.map(text => {
+    const index = old.findIndex(
+      (line, i) => !used.has(i) && textToEdit(line) === text,
+    );
+    used.add(index);
+    return index;
+  });
+  return texts.map((text, i) => {
+    if (from[i] >= 0) {
+      return old[from[i]];
+    }
+    // The line after the one that comes before it, unless that is still there.
+    const index = i === 0 ? 0 : from[i - 1] + 1;
+    const isNew =
+      (i > 0 && from[i - 1] < 0) || index >= old.length || used.has(index);
+    if (isNew) {
+      return lineOf(text);
+    }
+    used.add(index);
+    from[i] = index;
+    return correctLine(old[index], text);
   });
 }
 
@@ -63,7 +89,10 @@ export interface WrittenWord {
 }
 
 /** All words of a line, with their places. */
-export function writtenWords(lines: LyricLine[], line: number): WrittenWord[] {
+export function writtenWords(
+  lines: Pick<LyricLine, 'text'>[],
+  line: number,
+): WrittenWord[] {
   const parts = lines[line].text?.split(/\s+/).filter(Boolean) ?? [];
   return parts.flatMap((part, position) => {
     let from = 0;

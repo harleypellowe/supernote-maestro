@@ -13,22 +13,17 @@ import {
   type Form,
   type LineRhyme,
 } from './forms';
-import {linesOf} from './draft';
-import {planSheet} from './insertChart';
-import {InsertView} from './InsertView';
 import {
   correctLine,
   hasKeptWords,
   isStillThere,
-  typedLines,
   writtenWords,
   type LyricLine,
   type WrittenWord,
 } from './lines';
-import {isLoaded, loadDictionary} from './rhymes';
 import {inTurn, type SavedForms} from './savedForms';
 import {ALL_NOTES, saveSetting} from './settings';
-import {drawLyrics} from './sheet';
+import type {LookUp} from './MyLyricsView';
 import {
   countText,
   offBy,
@@ -39,21 +34,12 @@ import {
   type WordCount,
 } from './syllables';
 import {Scroll} from './Scroll';
-import {
-  afterRedraw,
-  Button,
-  close,
-  message,
-  styles,
-  useBeforeClose,
-} from './ui';
+import {Button, message, styles, useBeforeClose} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
   | {name: 'lines'; problem?: string}
   | {name: 'edit'; index: number}
-  | {name: 'type'; text: string}
-  | {name: 'insert'}
   | {name: 'forms'; problem?: string}
   | {name: 'make'; problem?: string}
   | {name: 'delete'; form: Form}
@@ -61,28 +47,19 @@ type Screen =
 
 const NOTHING_TYPED = {name: '', pattern: '', rhyme: ''};
 
-const allText = (lines: LyricLine[]) =>
-  lines.map(line => line.text ?? '').join('\n');
-
-/** A dictionary to look a word up in. */
-export type LookUp = 'rhymes' | 'thesaurus';
-
-/**
- * The lyrics. It counts the syllables in each line, and compares them with a form.
- * If nothing is selected, the user can type the lyrics here.
- */
-export function SyllablesView({
+/** Counts the syllables in each line of the lyrics, and compares them with a form. */
+export function FormsView({
   lines,
   setLines,
   notePath,
   isTyped,
   saved,
   note,
-  timing,
-  onReadAgain,
   onKeep,
   onLookUp,
-  onWriting,
+  onShowLyrics,
+  onSave,
+  onCancel,
 }: {
   lines: LyricLine[];
   setLines: (lines: LyricLine[]) => void;
@@ -92,15 +69,15 @@ export function SyllablesView({
   saved: SavedForms;
   /** What another tool changed in the lyrics. A new object shows the lyrics again. */
   note: {text?: string} | null;
-  /** How long reading took. */
-  timing: string;
-  onReadAgain: () => void;
   /** Saves typed lines as Maestro closes, when nothing has to be counted any more. */
   onKeep: (texts: string[]) => void;
   /** Looks up a word, to find another one in place of one of the lyrics. */
   onLookUp: (tool: LookUp, word: string, replace: WrittenWord | null) => void;
-  /** Says when the lyrics are being written into the note. */
-  onWriting: (isWriting: boolean) => void;
+  /** Goes to the lyrics, to type some. */
+  onShowLyrics: () => void;
+  /** Goes back with the changes to the lines, or without them. */
+  onSave: () => void;
+  onCancel: () => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'lines',
@@ -123,30 +100,13 @@ export function SyllablesView({
   useEffect(() => {
     if (note) {
       setTapped(null);
-      // What the user is typing stays.
       setScreen(now =>
-        now.name === 'working' || now.name === 'type'
-          ? now
-          : {name: 'lines', problem: note.text},
+        now.name === 'working' ? now : {name: 'lines', problem: note.text},
       );
     }
   }, [note]);
 
   const back = () => setScreen({name: 'lines'});
-
-  const applyText = async (text: string) => {
-    const texts = linesOf(text);
-    if (!isLoaded() && texts.length > 0) {
-      setScreen({
-        name: 'working',
-        text: 'Opening the dictionary. The first time takes a few seconds…',
-      });
-      await afterRedraw();
-    }
-    loadDictionary();
-    setLines(typedLines(texts, lines));
-    back();
-  };
 
   const edit = (index: number) => {
     setInput(lines[index].text ?? '');
@@ -163,23 +123,16 @@ export function SyllablesView({
   };
 
   const hasNewText =
-    (screen.name === 'type' && screen.text.trim() !== allText(lines).trim()) ||
-    (screen.name === 'edit' &&
-      input.trim() !== (lines[screen.index].text ?? '').trim());
-  const isFirstScreen =
-    screen.name === 'lines' ||
-    screen.name === 'working' ||
-    (screen.name === 'type' && lines.length === 0);
+    screen.name === 'edit' &&
+    input.trim() !== (lines[screen.index].text ?? '').trim();
   useBack(
-    isFirstScreen
+    screen.name === 'lines' || screen.name === 'working'
       ? null
       : () => {
           if (screen.name === 'make' || screen.name === 'delete') {
             setScreen({name: 'forms'});
-          } else if (screen.name === 'type' && hasNewText) {
-            // Only Cancel gives up what was typed.
-            applyText(screen.text);
           } else if (screen.name === 'edit' && hasNewText) {
+            // Only Cancel gives up what was typed.
             save(screen.index);
           } else {
             back();
@@ -187,12 +140,7 @@ export function SyllablesView({
         },
   );
   useBeforeClose(() => {
-    if (!isTyped || !hasNewText) {
-      return;
-    }
-    if (screen.name === 'type') {
-      onKeep(linesOf(screen.text));
-    } else if (screen.name === 'edit') {
+    if (isTyped && hasNewText) {
       onKeep(
         lines.map((line, i) =>
           i === screen.index ? input.trim() : line.text ?? '',
@@ -282,30 +230,6 @@ export function SyllablesView({
     }
   };
 
-  if (screen.name === 'insert') {
-    return (
-      <InsertView
-        name="your lyrics"
-        what="lyrics"
-        hasChords={false}
-        planFor={where =>
-          planSheet(
-            (width, size) =>
-              drawLyrics(
-                lines.map(line => line.text ?? ''),
-                width,
-                size,
-              ),
-            where,
-            notePath,
-          )
-        }
-        onBack={back}
-        onWriting={onWriting}
-        onDone={close}
-      />
-    );
-  }
   return (
     <>
       <Scroll
@@ -314,9 +238,19 @@ export function SyllablesView({
         keyboardShouldPersistTaps="handled">
         {renderScreen()}
       </Scroll>
-      {screen.name === 'lines' && picked && renderPicked(picked)}
+      {screen.name === 'lines' &&
+        (picked ? renderPicked(picked) : renderFooter())}
     </>
   );
+
+  function renderFooter() {
+    return (
+      <View style={[styles.footer, styles.keys]}>
+        <Button label="Save" onPress={onSave} />
+        <Button label="Cancel" onPress={onCancel} />
+      </View>
+    );
+  }
 
   function renderPicked(word: WrittenWord) {
     return (
@@ -392,10 +326,6 @@ export function SyllablesView({
             </View>
           </>
         );
-      case 'type':
-        return renderTyping(screen.text);
-      case 'insert':
-        return null;
       case 'forms':
         return renderForms(screen.problem);
       case 'make':
@@ -446,37 +376,8 @@ export function SyllablesView({
           </>
         );
       case 'lines':
-        return isTyped && lines.length === 0
-          ? renderTyping('', screen.problem)
-          : renderLines(screen.problem);
+        return renderLines(screen.problem);
     }
-  }
-
-  function renderTyping(text: string, problem?: string) {
-    return (
-      <>
-        {problem && <Text style={styles.text}>{problem}</Text>}
-        <Text style={styles.text}>
-          Type your lyrics, with a new line for each line of the song and an
-          empty one between verses. Maestro keeps them with this note, and can
-          write them into it. For lyrics that are in the note already, lasso
-          them and open Maestro again.
-        </Text>
-        <TextInput
-          style={[styles.input, styles.area]}
-          accessibilityLabel="Lyrics"
-          value={text}
-          onChangeText={next => setScreen({name: 'type', text: next})}
-          multiline
-          autoCorrect={false}
-          cursorColor="#000000"
-        />
-        <View style={styles.buttons}>
-          <Button label="Save" onPress={() => applyText(text)} />
-          {lines.length > 0 && <Button label="Cancel" onPress={back} />}
-        </View>
-      </>
-    );
   }
 
   function renderForms(problem?: string) {
@@ -620,13 +521,22 @@ export function SyllablesView({
                 }. The others are marked.`}
           </Text>
         )}
-        <Text style={styles.text}>
-          {`Words without a number have one syllable.${
-            guessed
-              ? ' A question mark means the word is not in the dictionary, so Maestro guessed.'
-              : ''
-          } Tap a word for rhymes or other words, or next to the words to correct the line. Leave out lines that are not sung, such as “Chorus”.`}
-        </Text>
+        {lines.length === 0 ? (
+          <View style={styles.row}>
+            <Text style={[styles.text, styles.lineText]}>
+              There are no lyrics to count yet.
+            </Text>
+            <Button label="Write lyrics" onPress={onShowLyrics} />
+          </View>
+        ) : (
+          <Text style={styles.text}>
+            {`Words without a number have one syllable.${
+              guessed
+                ? ' A question mark means the word is not in the dictionary, so Maestro guessed.'
+                : ''
+            } Tap a word for rhymes or other words, or next to the words to correct the line. Leave out lines that are not sung, such as “Chorus”.`}
+          </Text>
+        )}
         {lines.map((line, i) =>
           isTyped && line.text === '' ? (
             <View key={i} style={styles.verseGap} />
@@ -694,28 +604,6 @@ export function SyllablesView({
             </View>
           ),
         )}
-        {timing !== '' && <Text style={styles.text}>{timing}</Text>}
-        <View style={styles.buttons}>
-          {isTyped ? (
-            <>
-              <Button
-                label="Insert into the note"
-                onPress={() => setScreen({name: 'insert'})}
-              />
-              <Button
-                label="Edit all lyrics"
-                onPress={() =>
-                  setScreen({
-                    name: 'type',
-                    text: allText(lines),
-                  })
-                }
-              />
-            </>
-          ) : (
-            <Button label="Read again" onPress={onReadAgain} />
-          )}
-        </View>
       </>
     );
   }

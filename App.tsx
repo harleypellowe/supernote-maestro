@@ -14,7 +14,6 @@ import {
   saveTempo,
   shapeChoices,
   startShape,
-  tempoOf,
   timeSignatureOf,
   titleOf,
   tuningOf,
@@ -44,7 +43,6 @@ import {LYRIC_TOOLS, LyricsView} from './src/LyricsView';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
 import {sequenceStore} from './src/sequenceStore';
 import {SequencesView} from './src/SequencesView';
-import {SettingEditor, type SettingName} from './src/SettingEditor';
 import {readSettings, type Settings} from './src/settings';
 import {chordKey, isSame, type Shape} from './src/shapes';
 import {drawChords} from './src/sheet';
@@ -52,13 +50,12 @@ import {SongSettingsView} from './src/SongSettingsView';
 import {SongsView} from './src/SongsView';
 import {Tiles, type Tile} from './src/Tiles';
 import {transposeChords} from './src/transpose';
-import {isSameTuning, tuningName} from './src/tuning';
+import {isSameTuning} from './src/tuning';
 import {Scroll} from './src/Scroll';
 import {
   afterRedraw,
   arrow,
   Button,
-  capoName,
   close,
   closeSafely,
   Corner,
@@ -174,6 +171,11 @@ const TILES: Record<Tab, Tile<Tool>[]> = {
       image: require('./assets/tiles/lyrics.png'),
     },
     {
+      tool: 'forms',
+      title: 'Forms',
+      image: require('./assets/tiles/forms.png'),
+    },
+    {
       tool: 'rhymes',
       title: 'Rhyming Dictionary',
       image: require('./assets/tiles/rhymes.png'),
@@ -243,7 +245,19 @@ interface KnownChords {
   song: Chord[];
   /** How far they are transposed, but not in the note yet. */
   semitones: number;
+  /** Those that the tempo can go over, or null if that was not looked at yet. */
+  inNote: ChordInNote[] | null;
 }
+
+type ChordInNote = Parameters<typeof writeTempo>[2][number];
+
+/** The chords that are in the note, with the shapes that were chosen or else the usual ones. */
+const chordsInNote = (
+  items: {word: Word; chord: Chord | null; shape: Shape | null}[],
+) =>
+  items.flatMap(({word, chord, shape}): ChordInNote[] =>
+    chord && shape ? [{name: chord.name, box: word.box, shape}] : [],
+  );
 
 const typedChords = ({chords}: Draft) =>
   parseChords(chords.join('\n')).lines.flat();
@@ -270,7 +284,11 @@ function Tools({
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const latestDraft = useRef(draft);
   const [settings, setSettings] = useState<Settings>(new Map());
-  const [chords, setChords] = useState<KnownChords>({song: [], semitones: 0});
+  const [chords, setChords] = useState<KnownChords>({
+    song: [],
+    semitones: 0,
+    inNote: null,
+  });
   const [isUnsaved, setIsUnsaved] = useState(false);
   // Without tabs while writing, so that the same things are not added twice.
   const [isWriting, setIsWriting] = useState(false);
@@ -307,6 +325,7 @@ function Tools({
             ? selection.words.flatMap(word => word.chord ?? [])
             : typedChords(saved),
           semitones: 0,
+          inNote: null,
         });
         setTab(firstTab(selection, saved, hasSequences));
         setOpening({
@@ -387,11 +406,15 @@ function Tools({
     Keyboard.dismiss();
     setPaths(old => ({...old, [tab]: []}));
   };
+  const leaveTool = () => {
+    Keyboard.dismiss();
+    setPaths(old => ({...old, [tab]: old[tab].slice(0, -1)}));
+  };
   /** To the screen before in this tool, the tool before, or the tiles. */
   const goBack = () => {
     Keyboard.dismiss();
     if (tool && !goBackIn(tool)) {
-      setPaths(old => ({...old, [tab]: old[tab].slice(0, -1)}));
+      leaveTool();
     }
   };
   const onPressTab = (name: Tab) => {
@@ -423,6 +446,29 @@ function Tools({
       },
     );
   };
+  /** Writes the tempo over the first chord of the selection, and remembers it. */
+  const insertTempo = async (tempo: number) => {
+    const {target, words} = selection!;
+    const places =
+      chords.inNote ??
+      chordsInNote(
+        words.map(word => ({word, ...withChord(word.chord, 0, settings)})),
+      );
+    await ensurePermission(
+      FILE_WRITE,
+      'Maestro needs this to write into your note.',
+    );
+    await writeTempo(tempo, timeSignatureOf(settings), places, target);
+    try {
+      await saveTempo(notePath, tempo);
+    } catch (e) {
+      // It is in the note, so this is no reason to try again.
+      console.warn('Saving the tempo failed', e);
+    }
+  };
+  const hasChordsInNote =
+    chords.inNote?.length !== 0 &&
+    !!selection?.words.some(word => word.chord !== null);
   return (
     <>
       {!isWriting && (
@@ -455,9 +501,10 @@ function Tools({
             typed={draft.lyrics}
             onType={lyrics => type({lyrics})}
             readingTime={readingTime}
-            tool={tool}
-            opened={opened}
+            tool={paths.Lyrics[paths.Lyrics.length - 1] ?? null}
+            isShown={tab === 'Lyrics'}
             onShow={show}
+            onLeave={leaveTool}
             onWriting={setIsWriting}
           />
         </View>
@@ -469,6 +516,8 @@ function Tools({
           onChange={setSettings}
           song={chords.song}
           semitones={chords.semitones}
+          onWriteTempo={hasChordsInNote ? insertTempo : undefined}
+          onWriting={setIsWriting}
         />
       ))}
       {page('chords', () => (
@@ -480,7 +529,7 @@ function Tools({
           settings={settings}
           onSettings={setSettings}
           settingsProblem={settingsProblem}
-          onChords={(song, semitones) => setChords({song, semitones})}
+          onChords={setChords}
           onWriting={setIsWriting}
         />
       ))}
@@ -546,7 +595,6 @@ type Screen =
       ticked: boolean;
       isDefault: boolean;
     }
-  | {name: 'setting'; setting: SettingName; tempo?: number; problem?: string}
   | {name: 'transpose'; selected: number}
   | IdeasScreen
   | {
@@ -629,8 +677,8 @@ function Chords({
   onSettings: (settings: Settings) => void;
   /** If the settings could not be read. */
   settingsProblem?: string;
-  /** Called with the chords that are used, and how far they are transposed, if that changes. */
-  onChords: (song: Chord[], semitones: number) => void;
+  /** Called with the chords that are used, if something about them changes. */
+  onChords: (chords: KnownChords) => void;
   onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
@@ -813,9 +861,6 @@ function Chords({
     },
   );
   const hasDiagrams = newChords.some(chord => chord.shape);
-  const instrument = instrumentOf(settings.current);
-  const tempo = tempoOf(settings.current);
-  const timeSignature = timeSignatureOf(settings.current);
   const capo = capoOf(settings.current);
   // The chords to play behind the capo, so that the others sound.
   const played = playedChords(chords, settings.current);
@@ -823,15 +868,20 @@ function Chords({
   const song = chords.flatMap((chord, i) =>
     chord && !cards[i].leftOut ? chord : [],
   );
-  const songKey = song.map(chord => chord.name).join(' ');
   const isReady = screen.name !== 'working';
   const tell = useRef(() => {});
-  tell.current = () => onChords(song, semitones);
+  tell.current = () =>
+    onChords({
+      song,
+      semitones,
+      // Over names that are about to change, nothing can be written yet.
+      inNote: isTyped || hasNewNames ? [] : chordsInNote(cards),
+    });
   useEffect(() => {
     if (isReady) {
       tell.current();
     }
-  }, [songKey, semitones, isReady]);
+  }, [cards, semitones, isReady]);
   const lastIndex = cards.reduce(
     (last, card, i) => (card.chord && !card.leftOut ? i : last),
     -1,
@@ -1043,28 +1093,6 @@ function Chords({
       setScreen({name: 'chords', problem});
     }
   };
-
-  // Where the tempo can go: over the first of the chords that are in the note.
-  const chordsInNote = cards.flatMap(({word, chord, shape}) =>
-    chord && shape ? [{name: chord.name, box: word.box, shape}] : [],
-  );
-  const insertTempo = (entered: number) =>
-    writeWith(
-      async target => {
-        await writeTempo(entered, timeSignature, chordsInNote, target);
-        try {
-          await saveTempo(notePath, entered);
-        } catch (e) {
-          // It is in the note, so this is no reason to try again.
-          console.warn('Saving the tempo failed', e);
-        }
-      },
-      'Writing the tempo…',
-      {name: 'setting', setting: 'tempo', tempo: entered},
-    );
-
-  const openSetting = (setting: SettingName) =>
-    setScreen({name: 'setting', setting});
 
   const openIdeas = (kind: IdeasScreen['kind'], index: number) => {
     const chord = kind === 'next' ? chords[index]! : cards[index].chord!;
@@ -1307,32 +1335,6 @@ function Chords({
           </>
         );
       }
-      case 'setting':
-        return (
-          <SettingEditor
-            // It starts again with the reason if writing failed.
-            key={screen.problem}
-            name={screen.setting}
-            notePath={notePath}
-            settings={settings.current}
-            song={song}
-            semitones={semitones}
-            onWriteTempo={
-              !isTyped && !hasNewNames && chordsInNote.length > 0
-                ? insertTempo
-                : undefined
-            }
-            tempo={screen.tempo}
-            problem={screen.problem}
-            onDone={(next, problem) => {
-              if (next) {
-                applySettings(next);
-                onSettings(next);
-              }
-              setScreen({name: 'chords', problem});
-            }}
-          />
-        );
       case 'transpose': {
         const {selected} = screen;
         const move = (by: number) =>
@@ -1403,7 +1405,7 @@ function Chords({
                   : `These ideas are for ${keyName(
                       key,
                       song,
-                    )}, which is a guess. If it is wrong, go back and tap Key. `)}
+                    )}, which is a guess. If it is wrong, set the key in Song settings. `)}
               Tap a chord to see how to play it.
             </Text>
             {groups.map(({title, ideas}) => (
@@ -1669,45 +1671,6 @@ function Chords({
                   onPress={() => openIdeas('next', lastIndex)}
                 />
               )}
-              {song.length > 0 && (
-                <Button
-                  label={
-                    chosen
-                      ? `Key: ${keyName(chosen, song)}`
-                      : `Key: probably ${keyName(guesses[0], song)}`
-                  }
-                  onPress={() => openSetting('key')}
-                />
-              )}
-              {song.length > 0 && (
-                <Button
-                  label={capo > 0 ? capoName(capo) : 'Find a capo'}
-                  onPress={() => openSetting('capo')}
-                />
-              )}
-              <Button
-                label={tempo === null ? 'Set the tempo' : `Tempo: ${tempo} BPM`}
-                onPress={() => openSetting('tempo')}
-              />
-              <Button
-                label={
-                  timeSignature === null
-                    ? 'Set the time signature'
-                    : `Time signature: ${timeSignature}`
-                }
-                onPress={() => openSetting('time')}
-              />
-              <Button
-                label={`Instrument: ${instrument.name}`}
-                onPress={() => openSetting('instrument')}
-              />
-              <Button
-                label={`Tuning: ${tuningName(
-                  tuningOf(settings.current),
-                  instrument,
-                )}`}
-                onPress={() => openSetting('tuning')}
-              />
             </View>
           </>
         );

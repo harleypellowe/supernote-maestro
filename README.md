@@ -33,7 +33,8 @@ open the same screen. It has two tabs, with a tile for each tool:
 
 | Tab | Tile | What it is for |
 | --- | --- | --- |
-| **Lyrics** | **My lyrics** | Your lines, with their syllables and forms |
+| **Lyrics** | **My lyrics** | All your lyrics in one box |
+| | **Forms** | The syllables and rhymes of each line, compared with a form |
 | | **Rhyming Dictionary** | Rhymes for a word of your lyrics, or any other |
 | | **Thesaurus** | Words that mean the same, nearly the same or the opposite |
 | | **Themes** | Words for subjects such as lost love or leaving home |
@@ -50,7 +51,7 @@ open the same screen. It has two tabs, with a tile for each tool:
 tiles. Each tool stays as you left it. If there is more than fits on the screen, a bar on the right shows where you are.
 
 **×** in the top right corner closes Maestro, and **i** next to it shows the credits. Both **← Back** and **×** keep lyrics and chords that
-you are typing. Only **Cancel** gives them up.
+you are typing, and what you changed in Forms. Only **Cancel** gives them up.
 
 **Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
 selected chords and words that you have not written into the note yet are lost.
@@ -59,7 +60,8 @@ selected chords and words that you have not written into the note yet are lost.
 
 Without a selection, you can type in Maestro instead of writing by hand first:
 
-* **My lyrics:** type your lines, with an empty line between verses. Maestro counts the syllables. Tap a word to look for another one.
+* **My lyrics:** type your lines, with an empty line between verses. Maestro saves them as you type. Tap a word to look
+  for another one, or **Analyze form** to count the syllables.
 * **Rhyming Dictionary** and **Thesaurus:** type any word, or tap one of your lyrics.
 * **Chords:** type chords such as `C G Am F`, with a new line for each line of the song. **What comes next?** adds more with a tap.
   Transposing, a capo and other chords work as for handwritten ones, but change only what you typed.
@@ -75,8 +77,7 @@ selected, the lyrics and chords that Maestro shows are those of the selection.
 ### Song settings
 
 This tile has everything that is the same for the whole song: **title, tempo, key signature, time signature, instrument, tuning** and
-**capo**. Maestro remembers them for the note, and the other tools use them. The Chords tool has buttons for most of them, too, and it
-does not matter where you change one. The sections below explain each.
+**capo**. Maestro remembers them for the note, and the other tools use them. The sections below explain each.
 
 The title is at the top of the screen while Maestro is open. New songs get it as their name, and it goes over a song that you insert
 into the note.
@@ -95,7 +96,7 @@ picks up the old ones. Two names for the same chord, such as `Db` and `C#`, shar
 
 ### Instruments
 
-Diagrams are for a guitar at first. Tap **Instrument** to choose another one:
+Diagrams are for a guitar at first. Tap **Instrument** in Song settings to choose another one:
 
 | Instrument | Usual tuning | Other tunings to choose from |
 | --- | --- | --- |
@@ -117,7 +118,7 @@ do not say which instrument they are for.
 
 ### Other tunings
 
-Diagrams are for the usual tuning of the instrument at first. Tap **Tuning** to choose another one, such as Drop D, DADGAD or
+Diagrams are for the usual tuning of the instrument at first. Tap **Tuning** in Song settings to choose another one, such as Drop D, DADGAD or
 Open G, or to set each string yourself. The tuning applies to the whole note and is remembered for it, in the
 same way as the instrument. Each tuning has its own defaults. Diagrams that are already in the note do not
 change, and they do not say which tuning they are for.
@@ -127,7 +128,7 @@ Maestro draws it for `Gb`. If you still call it `G`, keep the usual tuning.
 
 ### Capo
 
-Tap **Find a capo** to see where a capo makes the song easier. For `Bb F Gm Eb`, Maestro suggests fret 3, where you play
+Tap **Capo** in Song settings to see where a capo makes the song easier. For `Bb F Gm Eb`, Maestro suggests fret 3, where you play
 `G D Em C` and need no barre. It looks at frets 1 to 7, and counts barres, fingers and stretches for the shapes it would
 draw, including your default shapes. You can also choose any of these frets yourself, or no capo.
 
@@ -141,7 +142,7 @@ On a 5-string banjo, a capo does not reach the short string. Maestro assumes tha
 
 ### The key
 
-The **Key** button shows the key that fits the chords best, such as `Key: probably G major`. Tap it to see other
+**Key signature** in Song settings shows the key that fits the chords best, such as `Your chords suggest G major`. Tap it to see other
 likely keys, and the role of each chord as a Roman numeral, such as `V7`. Small numerals are minor or diminished
 chords. In minor keys, the numerals count from the natural minor scale, so G in A minor is `VII`.
 
@@ -154,16 +155,16 @@ better. The key does not change your chords or diagrams, and Maestro does not wr
 
 ### Tempo
 
-Tap **Set the tempo** to enter the beats per minute, from 20 to 300. Type a number, or tap **−** and **+**. Maestro remembers it
-for the note and shows it on the button, such as `Tempo: 96 BPM`. There is one tempo for each note. Maestro has no metronome.
+Tap **Tempo** in Song settings to enter the beats per minute, from 20 to 300. Type a number, or tap **−** and **+**. Maestro remembers it
+for the note. There is one tempo for each note. Maestro has no metronome.
 
-If you selected chords and set the tempo in the Chords tool, **Write it into the note** also writes `96 BPM`, after the time signature if you have set one, over the first chord you selected, with the pen and size of your handwriting.
+If you selected chords, **Write it into the note** also writes `96 BPM`, after the time signature if you have set one, over the first chord you selected, with the pen and size of your handwriting.
 If there are lyrics under the chords, it leaves room for the diagrams, which then go over the names. The new tempo is selected,
 so you can move or delete it right away. Maestro does not remove an older tempo from the page, so erase that first.
 
 ### Time signature
 
-Tap **Set the time signature** to choose one, such as `3/4` or `6/8`. Maestro remembers it for the note and shows it on the button.
+Tap **Time signature** in Song settings to choose one, such as `3/4` or `6/8`. Maestro remembers it for the note.
 There is one time signature for each note. It does not change the chords or diagrams.
 
 To have it on the page, set it first, and then use **Write it into the note** on the tempo screen. That writes both, such as
@@ -216,13 +217,13 @@ chord names.
 
 Lasso a word, a line or a whole verse, and tap **Maestro**, or type your lyrics in **My lyrics**.
 
-**Tap any word in My lyrics** to get two buttons: **Find rhymes** opens the Rhyming Dictionary for that word, and **Thesaurus** opens
-the thesaurus for it. Tap a word that you like there, and then choose what to do with it:
+**Tap any word in My lyrics**, and then **Find rhymes** or **Thesaurus** under the box to look it up. Words in Forms have the same
+buttons. Tap a word that you like there, and then choose what to do with it:
 
 * **Replace “mother”** puts it where your own word is. The button names the word that goes away. This is there if you came from a word
   of your lyrics, or tapped one of them in the tool.
 * **Add to the end of my lyrics** keeps it for later. You can choose several words first. They go into a last line that starts with
-  `Words:`. This line is not counted, and does not go into sequences. To take a word out of it, tap **Edit all lyrics**.
+  `Words:`. This line is not counted, and does not go into sequences. To take a word out of it, change it in My lyrics.
 * **Add to the note** writes it on the page.
 
 With a selection, Maestro changes your handwriting in the note instead of typed lyrics:
@@ -235,7 +236,7 @@ With a selection, Maestro changes your handwriting in the note instead of typed 
   the selection, a little further down if the next lines are written on, or else next to it. It never writes over your writing, and
   it leaves the list selected, so that you can move or delete it. **Undo does not remove it.**
 
-A line that you correct in My lyrics is also corrected in the other tools of the Lyrics tab, but not in those of the Music tab.
+A line that you correct in My lyrics or Forms is also corrected in the other tools of the Lyrics tab, but not in those of the Music tab.
 
 ### Rhyming Dictionary
 
@@ -243,7 +244,7 @@ It has a button for each different word of your lyrics, and starts with the last
 any other word in the box at the top.
 
 In a long text, only the last 40 different words and the last word of each line are there at first. Tap **Show all words** for the
-others. Words that are not in the dictionary are there, too. Lines that are left out in My lyrics are not.
+others. Words that are not in the dictionary are there, too. Lines that are left out in Forms are not.
 
 Choose which rhymes to see with the two rows of options. Maestro keeps your choice for the next word, or takes the
 closest one that has rhymes.
@@ -282,9 +283,14 @@ Tap a theme, such as **Lost love** or **Rebelling against parents**, to see abou
 again to remove it. You can go on to other themes and collect more. **Use these** adds them to the end of your lyrics, or writes them
 into the note if you selected something there.
 
-### Syllables
+### Forms
 
-**My lyrics** shows the number of syllables in each line, with the number for each longer word, as in
+Tap **Analyze form** under your lyrics, or the **Forms** tile. **Save** keeps what you change there in your lyrics, and **Cancel**
+gives it up. The form that you choose is remembered either way.
+
+#### Syllables
+
+**Forms** shows the number of syllables in each line, with the number for each longer word, as in
 `I walk alone (2) tonight (2)`. If more than half of the lines have the same count, the others are marked,
 such as **2 syllables fewer than most**, so that you can find the lines that do not scan.
 
@@ -298,7 +304,7 @@ such as **2 syllables fewer than most**, so that you can find the lines that do 
 The counts come from the same dictionary as the rhymes, so they are for English as it is said in America.
 Maestro does not write anything into the note for this.
 
-#### Forms
+#### Choose a form
 
 Tap **Form** to choose a pattern for your lines. Maestro explains it in a sentence or two, and marks each line
 that does not fit, such as **2 over (target 8)**. It remembers the form for the note, until you rename or move

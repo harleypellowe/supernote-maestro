@@ -168,7 +168,13 @@ const press = (label: string) =>
       .props.onPress();
     await wait();
   });
-const LYRIC_TOOLS = ['My lyrics', 'Rhyming Dictionary', 'Thesaurus', 'Themes'];
+const LYRIC_TOOLS = [
+  'My lyrics',
+  'Forms',
+  'Rhyming Dictionary',
+  'Thesaurus',
+  'Themes',
+];
 /** Whether the tool with this name is on the screen. */
 const isOpen = (title: string) => textOf(app.root).includes(`← Back ${title}`);
 const openTab = () =>
@@ -192,6 +198,17 @@ const go = async (title: string) => {
     await press(tab);
   }
   await press(title);
+};
+const openSetting = async (label: string) => {
+  await go('Song settings');
+  await press(label);
+};
+/** What Song settings says about one of them. */
+const setting = async (label: string) => {
+  await go('Song settings');
+  return labels()
+    .find(text => text.startsWith(label))!
+    .slice(label.length + 1);
 };
 const visibleInput = () => app.root.findAllByType(TextInput).find(isVisible)!;
 const type = (text: string) =>
@@ -355,25 +372,22 @@ test('says so if the default cannot be saved, and still uses the shape', async (
   expect(shapes()).toEqual([EASY, USUAL]);
 });
 
-const tuningButton = () =>
-  app.root
-    .findAllByType(Pressable)
-    .map(textOf)
-    .find(label => label.startsWith('Tuning: '));
+const tuning = () => setting('Tuning');
 
 test('remembers the tuning of the note', async () => {
   await open('D', 'hello');
-  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(await tuning()).toBe('Standard');
   expect(shapes()).toEqual(['-1,-1,0,2,3,2']);
-  await press('Tuning');
+  await openSetting('Tuning');
   await press('Drop D');
   await press('Use this tuning');
-  expect(tuningButton()).toBe('Tuning: Drop D');
+  expect(await tuning()).toBe('Drop D');
   expect(shapes()).toEqual(['0,0,0,2,3,2']);
 
   await reopen('D');
-  expect(tuningButton()).toBe('Tuning: Drop D');
+  expect(await tuning()).toBe('Drop D');
   expect(shapes()).toEqual(['0,0,0,2,3,2']);
+  await go('Chords');
   await press('Insert');
   expect(
     jest.mocked(writeChords).mock.calls[0][0].map(item => item.shape),
@@ -381,11 +395,11 @@ test('remembers the tuning of the note', async () => {
 
   mockPath = '/Note/Other.note';
   await reopen('D');
-  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(await tuning()).toBe('Standard');
 
   mockPath = '/Note/Song.note';
   await reopen('D');
-  await press('Tuning');
+  await openSetting('Tuning');
   await press('Standard');
   await press('Use this tuning');
   expect(shapes()).toEqual(['-1,-1,0,2,3,2']);
@@ -397,48 +411,50 @@ const labels = () =>
 
 test('remembers the instrument of the note, with its own shapes', async () => {
   await open('C');
-  expect(labels()).toContain('Instrument: Guitar');
-  await press('Instrument');
+  expect(await setting('Instrument')).toBe('Guitar');
+  await openSetting('Instrument');
   await press('Ukulele');
   await press('Cancel');
   expect(shapes()).toEqual(['-1,3,2,0,1,0']);
-  await press('Instrument');
+  await openSetting('Instrument');
   await press('Ukulele');
   await press('Use this instrument');
   expect(shapes()).toEqual(['0,0,0,3']);
 
+  await go('Chords');
   await press('C');
   await pick('5,4,3,3');
   await press('Default for C');
   await press('Use this shape');
-  await press('Tuning');
+  await openSetting('Tuning');
   expect(textOf(app.root)).toContain('Ukulele: how is it tuned');
   await press('D tuning');
   await press('Use this tuning');
 
   await reopen('C');
-  expect(labels()).toContain('Instrument: Ukulele');
-  expect(tuningButton()).toBe('Tuning: D tuning');
-  await press('Tuning');
+  expect(await setting('Instrument')).toBe('Ukulele');
+  expect(await tuning()).toBe('D tuning');
+  await openSetting('Tuning');
   await press('Standard');
   await press('Use this tuning');
   expect(shapes()).toEqual(['5,4,3,3']);
+  await go('Chords');
   await press('Insert');
   expect(
     jest.mocked(writeChords).mock.calls[0][0].map(item => item.shape),
   ).toEqual([[5, 4, 3, 3]]);
 
   await reopen('C');
-  await press('Instrument');
+  await openSetting('Instrument');
   await press('Guitar');
   await press('Use this instrument');
-  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(await tuning()).toBe('Standard');
   expect(shapes()).toEqual(['-1,3,2,0,1,0']);
 });
 
 test('remembers the tempo of the note', async () => {
   await open('C');
-  await press('Set the tempo');
+  await openSetting('Tempo');
   for (const wrong of ['', '5', '999']) {
     await type(wrong);
     await press('Use this tempo');
@@ -447,54 +463,54 @@ test('remembers the tempo of the note', async () => {
   await type('96');
   await press('+');
   await press('Use this tempo');
-  expect(labels()).toContain('Tempo: 97 BPM');
+  expect(await setting('Tempo')).toBe('97 BPM');
 
   await reopen('C');
-  await press('Tempo: 97 BPM');
+  await openSetting('Tempo');
   await press('Remove the tempo');
-  expect(labels()).toContain('Set the tempo');
+  expect(await setting('Tempo')).toBe('Not set');
   expect(mockFolders.size).toBe(0);
 });
 
 test('remembers the time signature of the note, for any instrument', async () => {
   await open('C');
-  await press('Set the time signature');
+  await openSetting('Time signature');
   await press('6/8');
   await press('Cancel');
-  expect(labels()).toContain('Set the time signature');
-  await press('Set the time signature');
+  expect(await setting('Time signature')).toBe('Not set');
+  await openSetting('Time signature');
   await press('6/8');
   await press('Use this time signature');
-  expect(labels()).toContain('Time signature: 6/8');
-  await press('Instrument');
+  expect(await setting('Time signature')).toBe('6/8');
+  await openSetting('Instrument');
   await press('Ukulele');
   await press('Use this instrument');
-  expect(labels()).toContain('Time signature: 6/8');
+  expect(await setting('Time signature')).toBe('6/8');
 
   mockPath = '/Note/Other.note';
   await reopen('C');
-  expect(labels()).toContain('Set the time signature');
+  expect(await setting('Time signature')).toBe('Not set');
   mockPath = '/Note/Song.note';
   await reopen('C');
-  await press('Time signature: 6/8');
+  await openSetting('Time signature');
   await press('Remove the time signature');
-  expect(labels()).toContain('Set the time signature');
+  expect(await setting('Time signature')).toBe('Not set');
 });
 
 test('says so if the time signature cannot be saved, and still shows it', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockFails = true;
   await open('C');
-  await press('Set the time signature');
+  await openSetting('Time signature');
   await press('3/4');
   await press('Use this time signature');
   expect(textOf(app.root)).toContain('time signature could not be saved');
-  expect(labels()).toContain('Time signature: 3/4');
+  expect(await setting('Time signature')).toBe('3/4');
 });
 
 test('writes the tempo over the first chord, and remembers it', async () => {
   await open('hello', 'C', 'G');
-  await press('Set the tempo');
+  await openSetting('Tempo');
   await type('5');
   await press('Write it into the note');
   expect(textOf(app.root)).toContain('whole number from 20 to 300');
@@ -516,15 +532,15 @@ test('writes the tempo over the first chord, and remembers it', async () => {
   expect(mockClose).toHaveBeenCalled();
 
   await reopen('C');
-  expect(labels()).toContain('Tempo: 96 BPM');
+  expect(await setting('Tempo')).toBe('96 BPM');
 });
 
 test('writes the time signature with the tempo', async () => {
   await open('C');
-  await press('Set the time signature');
+  await openSetting('Time signature');
   await press('6/8');
   await press('Use this time signature');
-  await press('Set the tempo');
+  await openSetting('Tempo');
   expect(textOf(app.root)).toContain('6/8 and the tempo');
   await press('Write it into the note');
   expect(jest.mocked(writeTempo).mock.calls[0].slice(0, 2)).toEqual([
@@ -535,12 +551,13 @@ test('writes the time signature with the tempo', async () => {
 
 test('does not write the tempo while transposing or without a chord', async () => {
   await open('G');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
-  await press('Set the tempo');
+  await openSetting('Tempo');
   expect(labels()).not.toContain('Write it into the note');
   await reopen('hello');
-  await press('Set the tempo');
+  await openSetting('Tempo');
   expect(labels()).not.toContain('Write it into the note');
 });
 
@@ -548,10 +565,10 @@ test('says so if the tempo cannot be saved, and still shows it', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockFails = true;
   await open('C');
-  await press('Set the tempo');
+  await openSetting('Tempo');
   await press('Use this tempo');
   expect(textOf(app.root)).toContain('The tempo could not be saved');
-  expect(labels()).toContain('Tempo: 120 BPM');
+  expect(await setting('Tempo')).toBe('120 BPM');
 });
 
 test('lets the user tune single strings, within limits', async () => {
@@ -563,27 +580,27 @@ test('lets the user tune single strings, within limits', async () => {
         .props.onPress(),
     );
   await open('C');
-  await press('Tuning');
+  await openSetting('Tuning');
   for (let i = 0; i < 4; i++) {
     await tune('String 6 down');
   }
   await tune('String 1 up');
   await press('Use this tuning');
-  expect(tuningButton()).toBe('Tuning: C A D G B F');
-  await press('Tuning');
+  expect(await tuning()).toBe('C A D G B F');
+  await openSetting('Tuning');
   for (let i = 0; i < 9; i++) {
     await tune('String 6 down');
   }
   await press('Use this tuning');
-  expect(tuningButton()).toBe('Tuning: A A D G B F');
+  expect(await tuning()).toBe('A A D G B F');
 });
 
 test('does not change the tuning without a confirmation', async () => {
   await open('D');
-  await press('Tuning');
+  await openSetting('Tuning');
   await press('Drop D');
   await press('Cancel');
-  expect(tuningButton()).toBe('Tuning: Standard');
+  expect(await tuning()).toBe('Standard');
   expect(mockFolders.size).toBe(0);
 });
 
@@ -593,10 +610,11 @@ test('keeps the default shapes of each tuning apart', async () => {
   await pick(EASY);
   await press('Default for G');
   await press('Use this shape');
-  await press('Tuning');
+  await openSetting('Tuning');
   await press('Open G');
   await press('Use this tuning');
   expect(shapes()).toEqual(['-1,0,0,0,0,0']);
+  await go('Chords');
   await press('G');
   expect(isTicked()).toBe(false);
   await pick('5,0,0,0,0,0');
@@ -605,7 +623,7 @@ test('keeps the default shapes of each tuning apart', async () => {
 
   await reopen('G');
   expect(shapes()).toEqual(['5,0,0,0,0,0']);
-  await press('Tuning');
+  await openSetting('Tuning');
   await press('Standard');
   await press('Use this tuning');
   expect(shapes()).toEqual([EASY]);
@@ -615,7 +633,7 @@ test('says so if the tuning cannot be saved, and still uses it', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockFails = true;
   await open('D');
-  await press('Tuning');
+  await openSetting('Tuning');
   await press('Drop D');
   await press('Use this tuning');
   expect(textOf(app.root)).toContain('could not be saved');
@@ -686,6 +704,7 @@ test('does not replace names without transposing', async () => {
 
 test('corrects the original name of a transposed chord', async () => {
   await open('67');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   await press('G7 → A7');
@@ -700,6 +719,7 @@ test('corrects the original name of a transposed chord', async () => {
 
 test('starts without transposing each time', async () => {
   await open('G');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   await reopen('A');
@@ -708,6 +728,7 @@ test('starts without transposing each time', async () => {
 
 test('saves the default shape for the transposed chord', async () => {
   await open('F');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   await press('F → G');
@@ -718,11 +739,7 @@ test('saves the default shape for the transposed chord', async () => {
   expect(shapes()).toEqual(['1,3,3,2,1,1', EASY]);
 });
 
-const keyButton = () =>
-  app.root
-    .findAllByType(Pressable)
-    .map(textOf)
-    .find(label => label.startsWith('Key: '));
+const key = () => setting('Key signature');
 const pickKey = (name: string) =>
   act(async () =>
     app.root
@@ -734,101 +751,106 @@ const pickKey = (name: string) =>
 
 test('finds the key, and shows what each chord does in it', async () => {
   await open('G', 'D7', 'Em', 'C');
-  expect(keyButton()).toBe('Key: probably G major');
-  await press('Key');
+  expect(await key()).toBe('Not set. Your chords suggest G major');
+  await openSetting('Key signature');
   expect(textOf(app.root)).toContain('The chords suggest G major');
   expect(textOf(app.root)).toContain('D7 V7 Em vi C IV');
   expect(textOf(app.root)).not.toContain('Let Maestro find');
   await pickKey('E minor');
   expect(textOf(app.root)).toContain('G III D7 VII7 Em i C VI');
   await press('Cancel');
-  expect(keyButton()).toBe('Key: probably G major');
+  expect(await key()).toBe('Not set. Your chords suggest G major');
   expect(mockFolders.size).toBe(0);
 });
 
 test('remembers the key that the user chose, until they remove it', async () => {
   await open('G', 'D', 'Em', 'C');
-  await press('Key');
+  await openSetting('Key signature');
   await pickKey('D major');
   await press('Use this key');
-  expect(keyButton()).toBe('Key: D major');
+  expect(await key()).toContain('D major,');
 
   mockPath = '/Note/Other.note';
   await reopen('G', 'D', 'Em', 'C');
-  expect(keyButton()).toBe('Key: probably G major');
+  expect(await key()).toBe('Not set. Your chords suggest G major');
 
   mockPath = '/Note/Song.note';
   await reopen('G', 'D', 'Em', 'C');
-  expect(keyButton()).toBe('Key: D major');
-  await press('Key');
+  expect(await key()).toContain('D major,');
+  await openSetting('Key signature');
   expect(textOf(app.root)).toContain(
     'You chose D major. The chords suggest G major',
   );
   await press('Let Maestro find the key');
-  expect(keyButton()).toBe('Key: probably G major');
+  expect(await key()).toBe('Not set. Your chords suggest G major');
   expect(mockFolders.size).toBe(0);
 });
 
 test('moves the key with the names, but only once they are replaced', async () => {
   await open('G', 'D', 'Em', 'C');
-  await press('Key');
+  await openSetting('Key signature');
   await pickKey('E minor');
   await press('Use this key');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
-  expect(keyButton()).toBe('Key: F# minor');
+  expect(await key()).toContain('F# minor,');
 
   await reopen('G', 'D', 'Em', 'C');
-  expect(keyButton()).toBe('Key: E minor');
+  expect(await key()).toContain('E minor,');
   // A key that is chosen after transposing is saved for the names in the note.
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
-  await press('Key');
+  await openSetting('Key signature');
   await pickKey('A major');
   await press('Use this key');
-  expect(keyButton()).toBe('Key: A major');
+  expect(await key()).toContain('A major,');
   await reopen('G', 'D', 'Em', 'C');
-  expect(keyButton()).toBe('Key: G major');
+  expect(await key()).toContain('G major,');
 
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   await press('Replace names');
   await reopen('A', 'E', 'F#m', 'D');
-  expect(keyButton()).toBe('Key: A major');
+  expect(await key()).toContain('A major,');
 });
 
 test('keeps the key if replacing the names fails', async () => {
   await open('G', 'C', 'D');
-  await press('Key');
+  await openSetting('Key signature');
   await press('Use this key');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   jest.mocked(writeChords).mockRejectedValueOnce(new Error('No room.'));
   await press('Replace names');
   expect(textOf(app.root)).toContain('No room.');
-  expect(keyButton()).toBe('Key: A major');
+  expect(await key()).toContain('A major,');
   await reopen('G', 'C', 'D');
-  expect(keyButton()).toBe('Key: G major');
+  expect(await key()).toContain('G major,');
 });
 
 test('says so if the key cannot be saved, and still uses it', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockFails = true;
   await open('G', 'C');
-  await press('Key');
+  await openSetting('Key signature');
   expect(textOf(app.root)).toContain('rough guess');
   await pickKey('C minor');
   await press('Use this key');
   expect(textOf(app.root)).toContain('could not be saved');
-  expect(keyButton()).toBe('Key: C minor');
+  expect(await key()).toContain('C minor,');
 });
 
 test('finds the key only from the chords that are used', async () => {
   await open('C', 'hello');
-  expect(keyButton()).toBe('Key: probably C major');
+  expect(await key()).toBe('Not set. Your chords suggest C major');
+  await go('Chords');
   await press('C');
   await press('Leave it out');
-  expect(keyButton()).toBeUndefined();
+  expect(await key()).toBe('Not set');
 });
 
 test('suggests what comes next, and writes it after the last chord', async () => {
@@ -853,9 +875,10 @@ test('uses the chosen key and the default shape for ideas', async () => {
   await pick(EASY);
   await press('Default for G');
   await press('Use this shape');
-  await press('Key');
+  await openSetting('Key signature');
   await pickKey('F major');
   await press('Use this key');
+  await go('Chords');
   await press('What comes next?');
   expect(textOf(app.root)).toContain('These ideas are for F major.');
   await press('← Back');
@@ -938,6 +961,7 @@ test('keeps the idea if there is no room for it', async () => {
 
 test('has no ideas while the chords are transposed, or without chords', async () => {
   await open('G', 'C');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   expect(textOf(app.root)).not.toContain('What comes next?');
@@ -957,7 +981,7 @@ const fret = (name: string) =>
 
 /** The best one for these chords is on fret 1. */
 const useFret3 = async () => {
-  await press('Find a capo');
+  await openSetting('Capo');
   await act(wait);
   expect(textOf(app.root)).toContain('Capo: fret 1');
   await fret('One fret up');
@@ -967,13 +991,14 @@ const useFret3 = async () => {
 
 test('finds a capo, and draws the shapes to play with it', async () => {
   await open('Bb', 'F', 'Gm', 'Eb');
-  await press('Find a capo');
+  await openSetting('Capo');
   await act(wait);
   expect(textOf(app.root)).toContain('Capo: fret 3 G D Em C No barre chords');
   expect(textOf(app.root)).toContain('Bb → G');
   await press('Use this capo');
+  expect(await key()).toBe('Not set. Your chords suggest Bb major');
+  await go('Chords');
   expect(textOf(app.root)).toContain('Bb Play G');
-  expect(textOf(app.root)).toContain('Key: probably Bb major');
   expect(shapes()[0]).toBe(USUAL);
 
   // It is remembered, and the names stay.
@@ -991,7 +1016,7 @@ test('finds a capo, and draws the shapes to play with it', async () => {
 
 test('lets the user choose any fret up to 7, or no capo', async () => {
   await open('G', 'C', 'D');
-  await press('Find a capo');
+  await openSetting('Capo');
   await act(wait);
   expect(textOf(app.root)).toContain('No capo makes these chords much easier');
   await fret('One fret down');
@@ -1001,8 +1026,8 @@ test('lets the user choose any fret up to 7, or no capo', async () => {
   }
   expect(textOf(app.root)).toContain('G → C');
   await press('Use this capo');
-  expect(textOf(app.root)).toContain('Capo: fret 7');
-  await press('Capo: fret 7');
+  expect(textOf(app.root)).toContain('Capo Fret 7');
+  await openSetting('Capo');
   await act(wait);
   for (let i = 0; i < 7; i++) {
     await fret('One fret down');
@@ -1021,6 +1046,7 @@ test('shares default shapes between a chord and the one it is played as', async 
   await reopen('Bb', 'Bb');
   await useFret3();
   expect(shapes()).toEqual([EASY, EASY]);
+  await go('Chords');
   await press('Bb');
   expect(textOf(app.root)).toContain('play G for Bb');
   expect(isTicked()).toBe(true);
@@ -1036,12 +1062,14 @@ test('shares default shapes between a chord and the one it is played as', async 
 test('keeps the capo for transposed chords and for ideas', async () => {
   await open('Bb', 'F');
   await useFret3();
+  await go('Chords');
   await press('What comes next?');
   await press('Eb');
   expect(textOf(app.root)).toContain('Play C');
   await press('Add it with a diagram');
   expect(written()).toMatchObject([{name: 'Eb', shape: [-1, 3, 2, 0, 1, 0]}]);
   await reopen('Bb', 'F');
+  await go('Chords');
   await transpose('One semitone up', 2);
   await press('Use these chords');
   expect(textOf(app.root)).toContain('Bb → C Play A');
@@ -1359,7 +1387,7 @@ describe('syllables', () => {
       app = renderer.create(<App />);
     });
     await act(wait);
-    await go('My lyrics');
+    await go('Forms');
     // Loading the dictionary takes a moment, but only the first time.
     const ms = isLoaded() ? 400 : 1500;
     await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
@@ -1499,7 +1527,7 @@ describe('syllables', () => {
     await act(wait);
     expect(textOf(app.root)).toContain('Rhymes for “night”');
     expect(isOpen('Rhyming Dictionary')).toBe(true);
-    await go('My lyrics');
+    await go('Forms');
     expect(textOf(app.root)).toContain('Form: Common meter');
 
     await pressNamed('Find rhymes for line 3');
@@ -1621,7 +1649,7 @@ describe('lyrics', () => {
     await press('night');
     await act(wait);
     await tap('light');
-    await go('My lyrics');
+    await go('Forms');
     await press('Form');
     await go('Chords');
     await act(wait);
@@ -1637,6 +1665,7 @@ describe('lyrics', () => {
       'Lyrics',
       'Music',
       'My lyrics',
+      'Forms',
       'Rhyming Dictionary',
       'Thesaurus',
       'Themes',
@@ -1648,7 +1677,7 @@ describe('lyrics', () => {
 
   test('uses corrected lines for the rhymes', async () => {
     await openLyrics('I walk at nite', 'Chorus');
-    await go('My lyrics');
+    await go('Forms');
     await act(wait);
     await act(wait);
     await act(async () => named('Leave out line 2').props.onPress());
@@ -1694,6 +1723,33 @@ describe('lyrics', () => {
     mockClose.mockClear();
     await act(async () => finish());
     expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  test('shows the lines that were read, and replaces a word in the right one', async () => {
+    await openLyrics('I walk at nite', null, 'the day');
+    await go('My lyrics');
+    await act(wait);
+    await act(wait);
+    expect(visibleInput().props.value).toBe('I walk at nite\n?\nthe day');
+    // A new first line does not move the others in the note.
+    const text = 'oh oh\nI walk at night\n?\nthe day';
+    await type(text);
+    await act(async () =>
+      visibleInput().props.onSelectionChange({
+        nativeEvent: {selection: {start: text.length, end: text.length}},
+      }),
+    );
+    await press('Find rhymes');
+    await act(wait);
+    expect(textOf(app.root)).toContain('Rhymes for “day”');
+    await tap('way');
+    await press('Replace “day”');
+    expect(jest.mocked(replaceWord).mock.calls[0].slice(0, 2)).toEqual([
+      'way',
+      {text: 'day', strokes: ['word 1 of the day']},
+    ]);
+    // Nothing of the selection is kept as typed lyrics.
+    expect(mockFolders.size).toBe(0);
   });
 
   test('stays on the tab when reading again', async () => {
@@ -1760,7 +1816,7 @@ describe('one tool for everything', () => {
     await press('Transpose');
     await press('+');
     await press('Use these chords');
-    await go('My lyrics');
+    await go('Forms');
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
     expect(textOf(app.root)).toContain('C G (left out)');
     expect(textOf(app.root)).toContain('alone (2) tonight (2)');
@@ -1837,9 +1893,19 @@ describe('without a selection', () => {
   const typeLyrics = async (text: string) => {
     await openBlank('My lyrics');
     await type(text);
-    await press('Save');
+  };
+  /** Goes from the box to the form of the lyrics. */
+  const analyze = async () => {
+    await press('Analyze form');
     await long();
   };
+  /** Puts the cursor into a word. */
+  const tapInBox = (word: string) =>
+    act(async () => {
+      const box = visibleInput().props;
+      const start = box.value.indexOf(word) + 1;
+      box.onSelectionChange({nativeEvent: {selection: {start, end: start}}});
+    });
   const reopenBlank = async (title?: string) => {
     await act(() => app.unmount());
     await openBlank(title);
@@ -1862,7 +1928,6 @@ describe('without a selection', () => {
     await type('C G, am |\n\nF');
     await press('Use these chords');
     expect(shapes()).toHaveLength(4);
-    expect(labels()).toContain('Key: probably C major');
     expect(labels()).not.toContain('Replace names');
 
     await reopenBlank();
@@ -1908,16 +1973,17 @@ describe('without a selection', () => {
 
   test('keeps the key and the chords in step when transposing', async () => {
     await typeChords('C G Am F');
-    await press('Key');
+    await openSetting('Key signature');
     await press('Use this key');
-    expect(labels()).toContain('Key: C major');
+    expect(await setting('Key signature')).toContain('C major,');
+    await go('Chords');
     await press('Transpose');
     await press('+');
     await press('+');
     await press('Use these chords');
-    expect(labels()).toContain('Key: D major');
-    await reopenBlank('Chords');
-    expect(labels()).toContain('Key: D major');
+    expect(await setting('Key signature')).toContain('D major,');
+    await reopenBlank();
+    expect(await setting('Key signature')).toContain('D major,');
   });
 
   test('writes typed chords into free space, and closes', async () => {
@@ -1932,20 +1998,21 @@ describe('without a selection', () => {
 
   test('takes typed lyrics, counts them and writes them', async () => {
     await typeLyrics('I walk alone tonight\n\n\nthe city sleeps\n');
-    expect(textOf(app.root)).toContain('I walk alone (2) tonight (2)');
     expect(labels()).not.toContain('Read again');
-    await press('Edit all lyrics');
+    expect(labels()).not.toContain('Save');
+    await analyze();
+    expect(isOpen('Forms')).toBe(true);
+    expect(textOf(app.root)).toContain('I walk alone (2) tonight (2)');
+    await press('← Back');
     const text = 'I walk alone tonight\n\nthe city sleeps';
     expect(visibleInput().props.value).toBe(text);
     // Going to the tiles and back does not lose what is being typed.
     await type(`${text} now`);
     await go('My lyrics');
-    await press('Save');
-    expect(textOf(app.root)).toContain('sleeps now');
+    expect(visibleInput().props.value).toBe(`${text} now`);
 
     await reopenBlank('My lyrics');
-    await long();
-    expect(textOf(app.root)).toContain('sleeps now');
+    expect(visibleInput().props.value).toBe(`${text} now`);
     await press('Insert into the note');
     mockHasRoom = false;
     await press('Insert on this page');
@@ -1958,15 +2025,68 @@ describe('without a selection', () => {
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
 
-  test('keeps the first lyrics if the user closes at once', async () => {
+  test('saves the lyrics while the user types, and when Maestro closes', async () => {
     await openBlank('My lyrics');
+    await type('the city');
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1200)));
+    expect([...mockFolders].some(f => f.includes('/drafts/'))).toBe(true);
     await type('the city sleeps');
     await press('×');
-    await long();
     expect(mockClose).toHaveBeenCalledTimes(1);
     await reopenBlank('My lyrics');
+    expect(visibleInput().props.value).toBe('the city sleeps');
+  });
+
+  test('saves or cancels the changes of the Forms tool', async () => {
+    await typeLyrics('the city sleeps\nalone at night');
+    await analyze();
+    const correct = async (text: string) => {
+      await pressNamed('Correct line 1');
+      await type(text);
+      await press('Save');
+    };
+    await correct('the river sleeps');
+    expect(textOf(app.root)).toContain('river');
+    await press('Cancel');
+    expect(isOpen('My lyrics')).toBe(true);
+    expect(visibleInput().props.value).toBe('the city sleeps\nalone at night');
+
+    await analyze();
+    await correct('the river sleeps');
+    // Looking up a word, and even the other tab, is still part of it.
+    await press('night');
+    await press('Find rhymes');
     await long();
-    expect(textOf(app.root)).toContain('sleeps');
+    await tapWord('light');
+    await press('Replace “night”');
+    expect(isOpen('Forms')).toBe(true);
+    expect(textOf(app.root)).toContain('The line is now “alone at light”');
+    await press('Music');
+    await press('Lyrics');
+    await press('Cancel');
+    expect(visibleInput().props.value).toBe('the city sleeps\nalone at night');
+
+    await analyze();
+    await correct('the river sleeps');
+    await press('Save');
+    expect(isOpen('My lyrics')).toBe(true);
+    const text = 'the river sleeps\nalone at night';
+    expect(visibleInput().props.value).toBe(text);
+    await reopenBlank('My lyrics');
+    expect(visibleInput().props.value).toBe(text);
+  });
+
+  test('has a form before there are lyrics, and does not lose them later', async () => {
+    await openBlank('Forms');
+    expect(textOf(app.root)).toContain('no lyrics to count yet');
+    await press('Write lyrics');
+    await type('the city sleeps');
+    await analyze();
+    expect(textOf(app.root)).toContain('the city (2) sleeps');
+    await press('Cancel');
+    expect(labels()).toContain('My lyrics');
+    await go('My lyrics');
+    expect(visibleInput().props.value).toBe('the city sleeps');
   });
 
   test('finds rhymes for any word, and adds them to the page', async () => {
@@ -1993,9 +2113,8 @@ describe('without a selection', () => {
     await openBlank('Rhyming Dictionary');
     await go('My lyrics');
     await type('I walk at night,\nthe day');
-    await press('Save');
-    await long();
     await go('Rhyming Dictionary');
+    await long();
     await act(wait);
     // The lyrics came after the tool was opened.
     expect(textOf(app.root)).toContain('Rhymes for “day”');
@@ -2007,7 +2126,6 @@ describe('without a selection', () => {
     expect(replaceWord).not.toHaveBeenCalled();
     expect(mockClose).not.toHaveBeenCalled();
     await go('My lyrics');
-    await press('Edit all lyrics');
     expect(visibleInput().props.value).toBe('I walk at light,\nthe day');
   });
 
@@ -2026,10 +2144,8 @@ describe('without a selection', () => {
 
   test('goes from a word of the lyrics to its rhymes, and back with a new word', async () => {
     await typeLyrics('Night after night,\nthe day');
-    expect(labels()).not.toContain('Find rhymes');
     // The first one, although the same word comes again.
-    await press('Night');
-    expect(textOf(app.root)).toContain('“Night”');
+    await tapInBox('Night');
     await press('Find rhymes');
     await long();
     expect(isOpen('Rhyming Dictionary')).toBe(true);
@@ -2043,13 +2159,12 @@ describe('without a selection', () => {
     await press('Replace “Night”');
     expect(isOpen('My lyrics')).toBe(true);
     expect(textOf(app.root)).toContain('The line is now “Light after night,”');
-    await press('Edit all lyrics');
     expect(visibleInput().props.value).toBe('Light after night,\nthe day');
   });
 
   test('looks up a word of the lyrics in the thesaurus, and keeps another one', async () => {
     await typeLyrics('do not cry');
-    await press('cry');
+    await tapInBox('cry');
     await press('Thesaurus');
     await long();
     expect(isOpen('Thesaurus')).toBe(true);
@@ -2059,28 +2174,39 @@ describe('without a selection', () => {
     await press('Add to the end of my lyrics');
     expect(textOf(app.root)).toContain('At the end of your lyrics now: weep');
     await press('Show my lyrics');
-    expect(textOf(app.root)).toContain('Words weep');
-    // It does not count as a line to sing.
-    expect(textOf(app.root)).toContain('Type several lines to compare');
-    await press('Edit all lyrics');
     expect(visibleInput().props.value).toBe('do not cry\n\nWords: weep');
+    // It does not count as a line to sing.
+    await analyze();
+    expect(textOf(app.root)).toContain('Words weep');
+    expect(textOf(app.root)).toContain('Type several lines to compare');
+  });
+
+  test('opens a dictionary without a word, too', async () => {
+    await openBlank('My lyrics');
+    await press('Thesaurus');
+    await long();
+    expect(isOpen('Thesaurus')).toBe(true);
+    expect(textOf(app.root)).toContain('Once you have typed lyrics');
   });
 
   test('goes back to the screen the user came from', async () => {
     await typeLyrics('do not cry');
+    await analyze();
     await press('cry');
     await press('Thesaurus');
     await long();
     expect(textOf(app.root)).toContain('Words from your lyrics');
     await press('← Back');
-    expect(isOpen('My lyrics')).toBe(true);
+    expect(isOpen('Forms')).toBe(true);
     // The word is still selected.
     await press('Find rhymes');
     await long();
     await tapWord('high');
     await press('Add to the end of my lyrics');
     await press('Show my lyrics');
-    // The lyrics were on the way, so there is no loop.
+    // The form was on the way, so there is no loop.
+    expect(isOpen('Forms')).toBe(true);
+    await press('← Back');
     expect(isOpen('My lyrics')).toBe(true);
     await press('← Back');
     expect(labels()).not.toContain('← Back');
@@ -2095,24 +2221,24 @@ describe('without a selection', () => {
     expect(labels()).not.toContain('← Back');
   });
 
-  test('keeps what is being typed when going back or closing, but not after Cancel', async () => {
+  test('keeps a corrected line when going back or closing, but not after Cancel', async () => {
     await typeLyrics('the city sleeps');
-    await press('Edit all lyrics');
-    await type('the city wakes');
+    await analyze();
+    const correct = async (text: string) => {
+      await pressNamed('Correct line 1');
+      await type(text);
+    };
+    await correct('the city wakes');
     await press('Cancel');
     expect(textOf(app.root)).toContain('sleeps');
-    await press('Edit all lyrics');
-    await type('the river wakes');
+    await correct('the river wakes');
     await press('← Back');
     expect(textOf(app.root)).toContain('wakes');
-    await press('river');
-    await press('Correct the line');
-    await type('the river sings');
+    await correct('the river sings');
     await press('×');
     expect(mockClose).toHaveBeenCalledTimes(1);
     await reopenBlank('My lyrics');
-    await long();
-    expect(textOf(app.root)).toContain('sings');
+    expect(visibleInput().props.value).toBe('the river sings');
   });
 
   test('keeps typed chords when closing, or says why not', async () => {
@@ -2177,8 +2303,6 @@ describe('without a selection', () => {
     expect(textOf(app.root)).toContain('now: ghost, echo, anchor');
     expect(textOf(app.root)).not.toContain('chosen');
     await reopenBlank('My lyrics');
-    await long();
-    await press('Edit all lyrics');
     expect(visibleInput().props.value).toBe('Words: ghost, echo, anchor');
     // They are there to look up, too.
     await go('Rhyming Dictionary');
@@ -2263,12 +2387,14 @@ describe('without a selection', () => {
     await press('Ukulele');
     await press('Use this instrument');
     await go('Chords');
-    expect(labels()).toContain('Instrument: Ukulele');
     expect(shapes()).toEqual(['0,0,0,3']);
-    await press('Set the tempo');
-    await press('Use this tempo');
-    await go('Song settings');
-    expect(textOf(app.root)).toContain('120 BPM');
+    // The settings have only one place.
+    expect(labels().slice(-4)).toEqual([
+      'Insert into the note',
+      'Edit all chords',
+      'Transpose',
+      'What comes next?',
+    ]);
   });
 
   test('makes a sequence from typed chords and lyrics', async () => {
@@ -2278,8 +2404,6 @@ describe('without a selection', () => {
     expect(labels()).toContain('New from what you typed');
     await go('My lyrics');
     await type('one two');
-    await press('Save');
-    await long();
     await go('Sequences');
     await press('New from what you typed');
     await press('Make the bars');

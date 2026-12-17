@@ -1,5 +1,5 @@
 import {parseChord, type Chord} from './chord';
-import {hasKeptWords} from './lines';
+import {hasKeptWords, writtenWords, type WrittenWord} from './lines';
 import {lineOf, type SongLine} from './song';
 import {createStore, escape} from './store';
 
@@ -48,6 +48,32 @@ export const linesOf = (text: string): string[] =>
     .map(line => line.replace(/\s+/g, ' ').trim())
     .filter((line, i, all) => line !== '' || (i > 0 && all[i - 1] !== ''))
     .filter((line, i, all) => line !== '' || i < all.length - 1);
+
+/** The word of a text with the cursor in it or next to it, with its place in the lines. */
+export function wordAt(text: string, cursor: number): WrittenWord | null {
+  const start = text.slice(0, cursor).lastIndexOf('\n') + 1;
+  const row = text.slice(start).split('\n')[0];
+  const lines = linesOf(text.slice(0, start + row.length));
+  if (row.trim() === '') {
+    return null;
+  }
+  // Where each part between the spaces starts.
+  const starts: number[] = [];
+  row.replace(/\S+/g, (part, index: number) => {
+    starts.push(index);
+    return part;
+  });
+  const column = cursor - start;
+  return (
+    writtenWords(
+      lines.map(line => ({text: line})),
+      lines.length - 1,
+    ).find(({word, position, before}) => {
+      const from = starts[position] + before.length;
+      return from <= column && column <= from + word.length;
+    }) ?? null
+  );
+}
 
 /** Reads lines of chord names. Also returns the names that Maestro does not know. */
 export function parseChords(text: string): {

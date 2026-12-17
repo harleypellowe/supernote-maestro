@@ -84,6 +84,23 @@ def lyrics():
     return rules + margin + words + pen
 
 
+def forms():
+    """The lines of a verse, with a block for each syllable and a letter for each rhyme."""
+    rows = line(150, 0, 150, 800, 4)
+    for i, (letter, count) in enumerate([("A", 8), ("B", 6), ("A", 8), ("B", 6)]):
+        y = 40 + i * 152
+        rows += text(78, y + 88, letter, 100, extra='text-anchor="middle"')
+        for j in range(count):
+            # Every second syllable is stressed.
+            height = 112 if j % 2 else 56
+            fill = "#000" if j % 2 else "#fff"
+            rows += (
+                f'<rect x="{182 + j * 74}" y="{y + 112 - height}" width="56" height="{height}" '
+                f'rx="8" fill="{fill}" stroke="#000" stroke-width="7"/>'
+            )
+    return rows
+
+
 def rhymes():
     """Words that end the same, with the ending in white on black."""
     ending = '<rect x="392" y="0" width="408" height="800" fill="#000"/>'
@@ -267,7 +284,17 @@ def songs():
 
 OUT.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory() as folder:
-    for draw in [lyrics, rhymes, thesaurus, themes, settings, chords, sequences, songs]:
+    for draw in [
+        lyrics,
+        forms,
+        rhymes,
+        thesaurus,
+        themes,
+        settings,
+        chords,
+        sequences,
+        songs,
+    ]:
         name = draw.__name__
         page = pathlib.Path(folder) / f"{name}.html"
         shot = pathlib.Path(folder) / f"{name}.png"
