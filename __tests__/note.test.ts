@@ -9,7 +9,12 @@ import {
   writeWords,
   type NewChord,
 } from '../src/insert';
-import {findWord, readSelection} from '../src/lasso';
+import {
+  findSectionNames,
+  findWord,
+  readPageLines,
+  readSelection,
+} from '../src/lasso';
 import {shapeOf} from '../src/shapes';
 import {textOfLine} from '../src/song';
 import {STANDARD} from '../src/tuning';
@@ -277,6 +282,97 @@ describe('chords and lyrics in one selection', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].kind).toBe('lyrics');
     expect(textOfLine(lines[0])).toBe("| Hey, I think | you're |");
+  });
+});
+
+describe('names of sections', () => {
+  const found = (lines: Awaited<ReturnType<typeof readPageLines>>) =>
+    lines.map(line => [line.isName ? 'name' : line.kind, textOfLine(line)]);
+  /** A wide line with the marker. */
+  const highlight = (left: number, right: number, y: number) => {
+    const line = mockElement([
+      {x: left, y},
+      {x: right, y: y + 5},
+    ]);
+    line.stroke.penType = 11;
+    mockNote.elements = [...mockNote.elements, line];
+    mockNote.selected = mockNote.elements;
+  };
+
+  test('finds them on lines of their own in the selection', async () => {
+    writeNote(
+      ['of', 200, 500],
+      ['C', 200, 700],
+      ['Am', 600, 700],
+      ['of', 200, 900],
+    );
+    const {songLines, words} = await read('V2', 'C', 'Am', 'out', 'Out');
+    expect(found(songLines)).toEqual([
+      ['name', 'Verse 2'],
+      ['chords', 'C Am'],
+      ['name', 'Outro'],
+    ]);
+    expect(words.map(word => word.chord?.name)).toEqual(['C', 'Am']);
+    expect(mockNote.texts).toHaveLength(0);
+  });
+
+  test('finds a highlighted one next to chords', async () => {
+    writeNote(['of', 200, 500], ['C', 600, 500], ['Am', 900, 500]);
+    highlight(180, 330, 530);
+    const {songLines, target} = await read('Chorus', 'C', 'Am');
+    expect(found(songLines)).toEqual([
+      ['name', 'Chorus'],
+      ['chords', 'C Am'],
+    ]);
+    expect(target.pen.type).toBe(16);
+  });
+
+  test('leaves a highlighted word in the lyrics', async () => {
+    writeNote(['of', 200, 500], ['of', 600, 500]);
+    highlight(180, 330, 530);
+    const {songLines} = await read('love', 'love', 'me', 'love me');
+    expect(found(songLines)).toEqual([['lyrics', 'love me']]);
+  });
+
+  test('looks only at short lines and headings of the page', async () => {
+    writeNote(
+      ['of', 200, 500],
+      ...[200, 500, 800, 1100, 1400].map((x): [string, number, number] => [
+        'of',
+        x,
+        700,
+      ]),
+      ...[200, 500, 800, 1100, 1400].map((x): [string, number, number] => [
+        'of',
+        x,
+        900,
+      ]),
+    );
+    // Nothing is selected.
+    mockNote.selected = [];
+    mockNote.elements.push({
+      ...mockElement(),
+      type: 100,
+      stroke: null,
+      title: {X: 180, Y: 880, width: 150, height: 110},
+    });
+    mockNote.texts = ['Intro', 'Chorus:'];
+    expect(await findSectionNames()).toEqual(['Intro', 'Chorus']);
+    expect(mockNote.texts).toHaveLength(0);
+    expect(mockNote.cache.size).toBe(0);
+  });
+
+  test('reads the whole page', async () => {
+    writeNote(['of', 200, 500], ['C', 200, 700]);
+    mockNote.selected = [];
+    mockNote.texts = ['Bridge', 'Bridge', 'C'];
+    expect(found(await readPageLines())).toEqual([
+      ['name', 'Bridge'],
+      ['chords', 'C'],
+    ]);
+    expect(mockNote.cache.size).toBe(0);
+    mockNote.elements = [];
+    expect(await readPageLines()).toEqual([]);
   });
 });
 

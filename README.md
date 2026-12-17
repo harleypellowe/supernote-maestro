@@ -350,6 +350,19 @@ Each chord starts a new bar, with the words under it and a strum down on every b
 instead. Draw them between the chords, between the words or through both, upright or slanted. Maestro shows each one as `|`. If one
 is missing, tap the line and type it. The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
 
+**From the names of sections:** if you write names such as `Verse 1`, `Chorus` or `Bridge` over the parts of your song, Maestro can make all
+sequences at once. When you open **Sequences**, it looks for them in the selection, or on the open page if nothing is selected, and
+says which ones it found. Tap **Create sequences from my handwriting** to check what it read, and then **Create**. Each part
+becomes a sequence with that name.
+
+* A name has to be alone on its line, or be a Supernote heading or highlighted with the marker. Then chords or lyrics can be next to it.
+* Short forms work, too, in capitals or small letters: `V2`, `Ch`, `Br`, `In`, `Out`, `Pre-Chorus`, `Solo` and others.
+* If Maestro took a line for something else, tap the button next to it until it says **Chords**, **Lyrics** or **Section**.
+* What is above the first name, such as the title, is left out. So is a name with nothing under it, if that part is there already.
+* Only the open page is read. For a song on several pages, do this on each page.
+
+In an open sequence:
+
 * **Bars:** tap a bar to edit, copy, cut or delete it, or to add one after it. After **Copy** or **Cut**, tap another bar and then
   **Paste before** or **Paste after**. The chords, strumming and lyrics go along with the bar.
 * **Lyrics:** tap a word, or the first and the last of several, and then the bar to move them to. Words from an earlier bar go to its
@@ -409,8 +422,8 @@ To update, install the new version over the old one.
 
 ## Privacy
 
-Maestro has no internet permission. It passes the selected writing to the handwriting recognition of
-the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection, and to write files for the
+Maestro has no internet permission. It passes the selected writing, and that on the open page when you open Sequences without a selection, to the handwriting recognition of
+the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection and to find the sections of a song on the open page, and to write files for the
 diagrams, charts and words, and for replacing names and words.
 
 The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the

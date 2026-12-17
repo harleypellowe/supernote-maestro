@@ -6,9 +6,10 @@ import {readHandwritten} from '../src/chord';
 import {DiagramView} from '../src/DiagramView';
 import {replaceWord, writeChords, writeTempo, writeWords} from '../src/insert';
 import {planChart, planSheet, writeChart} from '../src/insertChart';
-import {readSelection} from '../src/lasso';
+import {findSectionNames, readPageLines, readSelection} from '../src/lasso';
 import {isLoaded} from '../src/rhymes';
-import {kindOf} from '../src/song';
+import {nameLine} from '../src/sections';
+import {kindOf, lineOf, type SongLine} from '../src/song';
 
 let mockTexts: string[] = [];
 // A line under the chords that was read as lyrics.
@@ -22,6 +23,11 @@ let mockFails = false;
 let mockButton: number | null = 300;
 // More lines of lyrics, or of chords that are only used as text. Null for one that could not be read.
 let mockLines: (string | null)[] = [];
+// The names of sections that a first look at the page finds, and what it reads after that.
+let mockNames: string[] | Error = [];
+let mockPage: SongLine[] = [];
+// The lines of the selection, instead of those from the texts above.
+let mockSongLines: SongLine[] | null = null;
 // The folders that exist on the device.
 const mockFolders = new Set<string>();
 jest.mock('sn-plugin-lib', () => ({
@@ -108,20 +114,28 @@ jest.mock('../src/lasso', () => ({
           mockKindOf(text?.split(' ') ?? []) === 'chords' &&
           !!text?.split(' ').some(word => mockRead(word).chord),
       })),
-      songLines: [
-        ['chords', mockTexts] as const,
-        ['lyrics', mockLyrics] as const,
-      ].map(([kind, items]) => ({
-        kind,
-        items: items.map((text, i) => ({
-          text,
-          left: i * 100,
-          right: i * 100 + 50,
-        })),
-        barLines: [],
-      })),
+      songLines:
+        mockSongLines ??
+        [['chords', mockTexts] as const, ['lyrics', mockLyrics] as const].map(
+          ([kind, items]) => ({
+            kind,
+            items: items.map((text, i) => ({
+              text,
+              left: i * 100,
+              right: i * 100 + 50,
+            })),
+            barLines: [],
+          }),
+        ),
     };
   }),
+  findSectionNames: jest.fn(async () => {
+    if (mockNames instanceof Error) {
+      throw mockNames;
+    }
+    return mockNames;
+  }),
+  readPageLines: jest.fn(async () => mockPage),
   findWord: async (line: {text: string}, {position}: {position: number}) => [
     `word ${position} of ${line.text}`,
   ],
@@ -252,6 +266,9 @@ beforeEach(() => {
   mockLines = [];
   mockTexts = [];
   mockHasRoom = true;
+  mockNames = [];
+  mockPage = [];
+  mockSongLines = null;
 });
 afterEach(() => act(() => app.unmount()));
 
@@ -2461,6 +2478,102 @@ describe('sequences', () => {
     await press('New from the selection');
     await press('Make the bars');
   };
+
+  describe('from the sections in the handwriting', () => {
+    const name = (text: string) => nameLine(text, {left: 0, right: 100});
+    const SONG = [
+      lineOf('lyrics', 'My song', []),
+      name('Verse 1'),
+      lineOf('chords', 'C G', []),
+      lineOf('lyrics', 'one two', []),
+      name('Chorus'),
+      lineOf('chords', 'F', []),
+      name('Verse 2'),
+      lineOf('lyrics', 'three four', []),
+      // Only says that it is played again.
+      name('Chorus'),
+    ];
+    const CREATE = 'Create sequences from my handwriting';
+
+    test('offers them without a selection, and makes a sequence of each', async () => {
+      mockButton = 303;
+      mockNames = ['Verse 1', 'Chorus', 'Verse 2'];
+      mockPage = SONG;
+      await open();
+      expect(findSectionNames).not.toHaveBeenCalled();
+      await openSequences();
+      expect(textOf(app.root)).toContain(
+        'On this page: Verse 1, Chorus and Verse 2.',
+      );
+      expect(readPageLines).not.toHaveBeenCalled();
+      await press(CREATE);
+      await act(wait);
+      await press('Create 3 sequences');
+      const text = textOf(app.root);
+      expect(text).toContain('Verse 1 2 bars in 4/4: one two');
+      expect(text).toContain('Chorus 1 bar in 4/4');
+      expect(text).toContain('Verse 2 1 bar in 4/4: three four');
+      expect(text).not.toContain('My song');
+      expect(labels()).not.toContain(CREATE);
+
+      // They are saved, and stay as they are.
+      await act(async () => app.unmount());
+      await open();
+      await openSequences();
+      expect(textOf(app.root)).toContain('already has sequences');
+      await press(CREATE);
+      await act(wait);
+      await press('Create 3 sequences');
+      expect(textOf(app.root)).toContain('Verse 1 (2) 2 bars');
+    });
+
+    test('uses the lines of the selection, which can be changed', async () => {
+      mockLyrics = ['one'];
+      mockSongLines = SONG;
+      await open('C');
+      await openSequences();
+      expect(textOf(app.root)).toContain('In the selection: Verse 1, Chorus');
+      expect(findSectionNames).not.toHaveBeenCalled();
+      await press(CREATE);
+      await press('Verse 2');
+      await type('Bridge');
+      await press('Use this line');
+      // The title becomes a section, too.
+      await pressNamed('Line 1 has lyrics. Change it');
+      await press('Create 4 sequences');
+      const text = textOf(app.root);
+      expect(text).toContain('Bridge 1 bar');
+      expect(text).toContain('My song 1 bar');
+    });
+
+    test('leaves the names out of a single sequence', async () => {
+      mockLyrics = ['one'];
+      mockSongLines = SONG.slice(1, 4);
+      await open('C');
+      await openSequences();
+      await press('New from the selection');
+      expect(textOf(app.root)).toContain('Lines that say Section are left out');
+      await press('Make the bars');
+      expect(bars()).toEqual(['1 C one', '2 G two']);
+    });
+
+    test('says nothing without sections, or if looking fails', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      mockButton = 303;
+      for (const names of [[], new Error('busy')]) {
+        mockNames = names;
+        await open();
+        await openSequences();
+        expect(labels()).toEqual(
+          expect.arrayContaining(['New empty sequence']),
+        );
+        expect(labels()).not.toContain(CREATE);
+        expect(textOf(app.root)).not.toContain('Looking for');
+        await act(async () => app.unmount());
+      }
+      await open();
+    });
+  });
 
   test('makes bars from the selection, and finds them again', async () => {
     await makeBars();

@@ -15,8 +15,8 @@ import {
   type Row,
   type Section,
 } from './chart';
-import {countStrokes, insert, readPage, recycle, selectOnly} from './insert';
-import {unwrap, type Target} from './lasso';
+import {countStrokes, insert, recycle, selectOnly} from './insert';
+import {readPage, unwrap, type Target} from './lasso';
 import {canDraw} from './lettering';
 import {mapPage} from './pageMap';
 import {ensurePermission, FILE_READ, FILE_WRITE} from './permissions';

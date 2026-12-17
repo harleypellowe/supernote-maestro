@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, Text, TextInput, View} from 'react-native';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {useBack} from './back';
 import type {Song} from './arrangement';
 import {timeSignatureOf} from './defaults';
@@ -11,6 +11,8 @@ import {
   type Bar,
   type Sequence,
 } from './sequence';
+import {findSectionNames, readPageLines} from './lasso';
+import {namesIn, sectionsIn, sequencesFrom} from './sections';
 import {SequenceEditor} from './SequenceEditor';
 import {sequenceStore} from './sequenceStore';
 import type {Settings} from './settings';
@@ -36,14 +38,29 @@ type Screen =
   | {name: 'working'; text: string}
   | {name: 'failed'; text: string}
   | {name: 'list'; problem?: string}
-  | {name: 'check'}
-  | {name: 'correct'; index: number; input: string}
+  // One sequence from the selection or what was typed, or one for each section.
+  | {name: 'check'; isBySection: boolean}
+  | {name: 'correct'; index: number; input: string; isBySection: boolean}
   | {name: 'duplicate'; sequence: Sequence}
   // With the songs that it is a part of.
   | {name: 'delete'; sequence: Sequence; songs: Song[]}
   | {name: 'editor'; id: string};
 
 const nothing = () => {};
+
+const KINDS = {chords: 'Chords', lyrics: 'Lyrics', name: 'Section'};
+
+/** What a line is, which the user can change. */
+const kindOfLine = ({isName, kind}: SongLine) => (isName ? 'name' : kind);
+
+/** Such as "Intro, Verse 1 and Chorus". */
+const listOf = (names: string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    : names.join('');
+
+const count = (number: number) =>
+  `${number} ${number === 1 ? 'sequence' : 'sequences'}`;
 
 /**
  * The sequences of a note. The lines of a selection can become a new one.
@@ -72,7 +89,15 @@ export function SequencesView({
     text: 'Opening the sequences…',
   });
   const [sequences, setSequences] = useState<Sequence[]>([]);
-  const [lines, setLines] = useState<SongLine[]>(found);
+  const [foundLines, setFoundLines] = useState<SongLine[]>(found);
+  // All handwriting on the page, once the user wants sequences from it.
+  const [pageLines, setPageLines] = useState<SongLine[]>([]);
+  // The names of sections on the page, or null while Maestro looks for them.
+  const [pageNames, setPageNames] = useState<string[] | null>(
+    isTyped ? null : [],
+  );
+  // Whether the sections became sequences, so that they are not offered again.
+  const [isMade, setIsMade] = useState(false);
   const [saveProblem, setSaveProblem] = useState<string>();
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
@@ -110,10 +135,37 @@ export function SequencesView({
   }, [open]);
 
   // What the user typed can change in the other tools.
-  useEffect(() => setLines(found), [found]);
+  useEffect(() => setFoundLines(found), [found]);
 
-  const save = (sequence: Sequence) => {
-    const result = sequenceStore.save(notePath, sequence).then(
+  // With a selection, its lines say what the sections are.
+  useEffect(() => {
+    if (!isTyped) {
+      return;
+    }
+    let isOpen = true;
+    (async () => {
+      // The list comes first.
+      await afterRedraw();
+      let names: string[] = [];
+      try {
+        names = await findSectionNames();
+      } catch (e) {
+        // The user did not ask for it, and the rest works without.
+        console.warn('Looking for sections failed', e);
+      }
+      if (isOpen) {
+        setPageNames(names);
+      }
+    })();
+    return () => {
+      isOpen = false;
+    };
+  }, [isTyped]);
+
+  const save = (...changed: Sequence[]) => {
+    const result = Promise.all(
+      changed.map(sequence => sequenceStore.save(notePath, sequence)),
+    ).then(
       () => setSaveProblem(undefined),
       e => {
         console.warn('Saving a sequence failed', e);
@@ -143,6 +195,46 @@ export function SequencesView({
     setSequences([...sequences, sequence]);
     save(sequence);
     setScreen({name: 'editor', id: sequence.id});
+  };
+
+  const createSections = (lines: SongLine[]) => {
+    const made = sequencesFrom(lines, usualTime(), sequences);
+    setSequences([...sequences, ...made]);
+    save(...made);
+    setIsMade(true);
+    setScreen({name: 'list'});
+  };
+
+  /** Shows what was read, to check it before it becomes sequences. */
+  const checkSections = async () => {
+    if (!isTyped) {
+      setScreen({name: 'check', isBySection: true});
+      return;
+    }
+    const id = ++task.current;
+    setScreen({
+      name: 'working',
+      text: 'Reading the handwriting on this page… A full page can take a while.',
+    });
+    await afterRedraw();
+    let problem: string | undefined;
+    try {
+      const read = await readPageLines();
+      if (id === task.current) {
+        setPageLines(read);
+      }
+      if (namesIn(read).length === 0) {
+        problem =
+          'Maestro could not read the names of the sections this time. Please try again, or lasso the song and open Maestro again.';
+      }
+    } catch (e) {
+      problem = message(e);
+    }
+    if (id === task.current) {
+      setScreen(
+        problem ? {name: 'list', problem} : {name: 'check', isBySection: true},
+      );
+    }
   };
 
   const usualTime = () => timeSignatureOf(settings) ?? DEFAULT_TIME_SIGNATURE;
@@ -198,7 +290,9 @@ export function SequencesView({
       ? null
       : () =>
           setScreen(
-            screen.name === 'correct' ? {name: 'check'} : {name: 'list'},
+            screen.name === 'correct'
+              ? {name: 'check', isBySection: screen.isBySection}
+              : {name: 'list'},
           ),
   );
   // Closing waits for the last change. After an error, a second tap closes Maestro anyway.
@@ -233,8 +327,27 @@ export function SequencesView({
     await finish();
   };
 
-  const changeLine = (index: number, changes: Partial<SongLine>) =>
-    setLines(lines.map((l, i) => (i === index ? {...l, ...changes} : l)));
+  const linesFor = (isBySection: boolean) =>
+    isBySection && isTyped ? pageLines : foundLines;
+
+  const changeLine = (
+    isBySection: boolean,
+    index: number,
+    changes: Partial<SongLine>,
+  ) =>
+    (isBySection && isTyped ? setPageLines : setFoundLines)(old =>
+      old.map((l, i) => (i === index ? {...l, ...changes} : l)),
+    );
+
+  /** From chords to lyrics, to the name of a section, and back. */
+  const changeKind = (isBySection: boolean, index: number) => {
+    const line = linesFor(isBySection)[index];
+    const kind = kindOfLine(line);
+    changeLine(isBySection, index, {
+      kind: kind === 'name' ? 'chords' : 'lyrics',
+      isName: kind === 'lyrics',
+    });
+  };
 
   if (screen.name === 'editor') {
     return (
@@ -277,7 +390,7 @@ export function SequencesView({
       case 'list':
         return renderList(shown.problem);
       case 'check':
-        return renderCheck();
+        return renderCheck(shown.isBySection);
       case 'correct':
         return renderCorrect(shown);
       case 'duplicate': {
@@ -334,14 +447,52 @@ export function SequencesView({
     }
   }
 
+  /** Says that there are sections in the handwriting, and offers to use them. */
+  function renderSections() {
+    if (pageNames === null) {
+      return (
+        <Text style={styles.text}>
+          Looking for sections, such as Verse or Chorus, in your handwriting…
+        </Text>
+      );
+    }
+    const names = isTyped ? pageNames : namesIn(foundLines);
+    if (isMade || names.length === 0) {
+      return null;
+    }
+    const isKnown = names.every(name => sequences.some(s => s.name === name));
+    return (
+      <View style={[styles.card, own.alert]}>
+        <Text style={styles.chord}>
+          Maestro found sections in your handwriting
+        </Text>
+        <Text style={styles.text}>
+          {`${isTyped ? 'On this page' : 'In the selection'}: ${listOf(
+            names,
+          )}. `}
+          {isKnown
+            ? 'This note already has sequences with these names. Creating them again does not change those.'
+            : 'Maestro can make a sequence from each, with the chords and lyrics under its name.'}
+        </Text>
+        <View style={styles.buttons}>
+          <Button
+            label="Create sequences from my handwriting"
+            onPress={checkSections}
+          />
+        </View>
+      </View>
+    );
+  }
+
   function renderList(problem?: string) {
     return (
       <>
+        {renderSections()}
         <Text style={styles.text}>
           {sequences.length > 0
             ? 'The sequences of this note. Tap one to open it.'
             : 'This note has no sequences yet. A sequence is a part of a song, divided into bars with chords, strumming and lyrics.'}
-          {lines.length > 0
+          {foundLines.length > 0
             ? ''
             : ' To make one from chords and lyrics, type them in My lyrics and Chords, or lasso them in the note and open Maestro again.'}
         </Text>
@@ -381,12 +532,12 @@ export function SequencesView({
           );
         })}
         <View style={styles.buttons}>
-          {lines.length > 0 && (
+          {foundLines.length > 0 && (
             <Button
               label={
                 isTyped ? 'New from what you typed' : 'New from the selection'
               }
-              onPress={() => setScreen({name: 'check'})}
+              onPress={() => setScreen({name: 'check', isBySection: false})}
             />
           )}
           <Button
@@ -398,41 +549,61 @@ export function SequencesView({
     );
   }
 
-  function renderCheck() {
-    const unknown = lines.flatMap(unknownChords);
+  function renderCheck(isBySection: boolean) {
+    const lines = linesFor(isBySection);
+    const song = lines.filter(line => !line.isName);
+    const unknown = song.flatMap(unknownChords);
+    const sections = sectionsIn(lines).length;
     const hasBarLines = lines.some(line => line.barLines.length > 0);
     return (
       <>
         <Text style={styles.text}>
-          {isTyped
+          {isTyped && !isBySection
             ? 'Check that the chords are over the right lines. Tap a line to change it for this sequence. Type | for a bar line.'
             : 'Check what Maestro read. Tap a line to correct it. If Maestro took lyrics for chords, or the other way round, tap the button next to it. A | is a bar line. If one is missing, you can type it.'}
+          {isBySection &&
+            ' A new sequence starts at each line that says Section. What is above the first one is left out.'}
+          {!isBySection &&
+            song.length < lines.length &&
+            ' Lines that say Section are left out.'}
         </Text>
         {lines.map((line, index) => (
           <View key={index} style={styles.row}>
             <Button
-              label={line.kind === 'chords' ? 'Chords' : 'Lyrics'}
-              name={`Line ${index + 1} has ${line.kind}. Change it`}
-              onPress={() =>
-                changeLine(index, {
-                  kind: line.kind === 'chords' ? 'lyrics' : 'chords',
-                })
-              }
+              label={KINDS[kindOfLine(line)]}
+              name={`Line ${index + 1} has ${
+                line.isName ? 'the name of a section' : line.kind
+              }. Change it`}
+              onPress={() => changeKind(isBySection, index)}
             />
             <Pressable
               accessibilityRole="button"
               style={[styles.line, styles.lineText]}
               onPress={() =>
-                setScreen({name: 'correct', index, input: textOfLine(line)})
+                setScreen({
+                  name: 'correct',
+                  index,
+                  input: textOfLine(line),
+                  isBySection,
+                })
               }>
-              <Text style={line.kind === 'chords' ? styles.chord : styles.text}>
+              <Text
+                style={
+                  line.isName
+                    ? styles.title
+                    : line.kind === 'chords'
+                    ? styles.chord
+                    : styles.text
+                }>
                 {textOfLine(line)}
               </Text>
             </Pressable>
           </View>
         ))}
         <Text style={styles.text}>
-          {`The sequence is in ${usualTime()}. `}
+          {`${
+            isBySection ? 'The sequences are' : 'The sequence is'
+          } in ${usualTime()}. `}
           {hasBarLines
             ? 'The bar lines divide the song into bars. In lines without them, each chord starts a new bar.'
             : 'Each chord starts a new bar, with the words under it.'}
@@ -446,13 +617,24 @@ export function SequencesView({
           </Text>
         )}
         <View style={styles.buttons}>
-          <Button
-            label="Make the bars"
-            onPress={() => {
-              const bars = barsOf(lines, usualTime());
-              create(bars.length ? bars : [emptyBar(usualTime())], usualTime());
-            }}
-          />
+          {!isBySection && (
+            <Button
+              label="Make the bars"
+              onPress={() => {
+                const bars = barsOf(song, usualTime());
+                create(
+                  bars.length ? bars : [emptyBar(usualTime())],
+                  usualTime(),
+                );
+              }}
+            />
+          )}
+          {isBySection && sections > 0 && (
+            <Button
+              label={`Create ${count(sections)}`}
+              onPress={() => createSections(lines)}
+            />
+          )}
           <Button label="Cancel" onPress={() => setScreen({name: 'list'})} />
         </View>
       </>
@@ -460,15 +642,22 @@ export function SequencesView({
   }
 
   function renderCorrect(shown: Extract<Screen, {name: 'correct'}>) {
-    const {index, input} = shown;
+    const {index, input, isBySection} = shown;
+    const line = linesFor(isBySection)[index];
+    const goBack = () => setScreen({name: 'check', isBySection});
     const use = () => {
-      changeLine(index, correctLine(lines[index], input));
-      setScreen({name: 'check'});
+      // A section needs a name.
+      if (input.trim() || !line.isName) {
+        changeLine(isBySection, index, correctLine(line, input));
+      }
+      goBack();
     };
     return (
       <>
         <Text style={styles.text}>
-          {lines[index].kind === 'chords'
+          {line.isName
+            ? 'What is this section called?'
+            : line.kind === 'chords'
             ? 'Correct the chords. Put a space between them, and type | for a bar line.'
             : 'Correct the lyrics in this line. Type | for a bar line.'}
         </Text>
@@ -485,9 +674,14 @@ export function SequencesView({
         />
         <View style={styles.buttons}>
           <Button label="Use this line" onPress={use} />
-          <Button label="Cancel" onPress={() => setScreen({name: 'check'})} />
+          <Button label="Cancel" onPress={goBack} />
         </View>
       </>
     );
   }
 }
+
+const own = StyleSheet.create({
+  // As wide as the screen, with a thick border so that it stands out.
+  alert: {maxWidth: '100%', borderWidth: 6, padding: 16},
+});

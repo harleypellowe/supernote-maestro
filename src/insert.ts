@@ -7,7 +7,7 @@ import {
   type Rect,
 } from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
-import {unwrap, type Pen, type Target} from './lasso';
+import {readPage, unwrap, type Pen, type Target} from './lasso';
 import {canDraw} from './lettering';
 import {mapPage, type PageMap} from './pageMap';
 import {placeDiagrams, type Item} from './place';
@@ -547,20 +547,6 @@ async function createStroke(
     throw new Error('Creating a stroke failed.');
   }
   return element;
-}
-
-export async function readPage({
-  notePath,
-  page,
-}: Pick<Target, 'notePath' | 'page'>): Promise<Element[]> {
-  const response = (await PluginFileAPI.getElements(page, notePath)) as {
-    success?: boolean;
-    result?: Element[] | null;
-  } | null;
-  // An empty page may have no list at all.
-  return response?.success && !response.result
-    ? []
-    : unwrap<Element[]>(response, 'Reading the page');
 }
 
 export function countStrokes(elements: Element[]): number {

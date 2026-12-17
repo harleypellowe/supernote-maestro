@@ -16,6 +16,8 @@ export interface SongLine {
   items: SongItem[];
   /** Where the user drew bar lines, among the chords or the lyrics. */
   barLines: number[];
+  /** True if it is not sung, but the name of a section, such as "Verse 1". */
+  isName?: boolean;
 }
 
 // Two letters or more, with an apostrophe or a dash, and with punctuation after it.
