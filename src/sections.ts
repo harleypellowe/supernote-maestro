@@ -81,6 +81,19 @@ export function sectionName(text: string): string | null {
   return name && `${name} ${number}`;
 }
 
+/**
+ * Divides text that starts with the name of a section and goes on with the next line, as when
+ * two lines are so close that they were read as one: "OutroHere we are". Null if it does not.
+ */
+export function splitName(text: string): {name: string; rest: string} | null {
+  const match =
+    /^([^\n]+)\n([^]+)$/.exec(text.trim()) ??
+    // A space would not be enough, because a line can start with "Break My".
+    /^(.*?[a-z0-9:.)\]])(?=[A-Z])(.+)$/.exec(text.trim());
+  const name = match && sectionName(match[1]);
+  return name ? {name, rest: match[2].trim()} : null;
+}
+
 function nameOf(text: string): string | null {
   const letters = text.replace(/ /g, '');
   const exact = byText.get(letters);

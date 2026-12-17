@@ -316,6 +316,47 @@ describe('names of sections', () => {
     expect(mockNote.texts).toHaveLength(0);
   });
 
+  test('finds one that is close to the lyrics under it', async () => {
+    // The lines have only 5 pixels between them.
+    writeNote(
+      ['Coffo', 200, 500],
+      ['Bomo', 200, 575],
+      ['ooo', 550, 575],
+      ['mAi', 800, 575],
+    );
+    const {songLines, lines} = await read(
+      ...['Outro', 'Outro', 'Here', 'are', 'lyrics', 'Here are lyrics'],
+    );
+    expect(found(songLines)).toEqual([
+      ['name', 'Outro'],
+      ['lyrics', 'Here are lyrics'],
+    ]);
+    expect(lines.map(line => line.words.length)).toEqual([1, 3]);
+    expect(mockNote.texts).toHaveLength(0);
+  });
+
+  test('finds one that was read as one word with the line under it', async () => {
+    writeNote(['Coffo', 200, 500]);
+    const raw = 'Outro\nBoom-ba-duh-boom...';
+    const {songLines} = await read(raw, raw);
+    expect(found(songLines)).toEqual([
+      ['name', 'Outro'],
+      ['lyrics', 'Boom-ba-duh-boom...'],
+    ]);
+  });
+
+  test('finds one that was read together with the lyrics', async () => {
+    writeNote(['Coffo', 200, 500], ['ooo', 700, 500]);
+    const {songLines, lines} = await read(
+      ...['OutroHere', 'are', 'OutroHere are'],
+    );
+    expect(found(songLines)).toEqual([
+      ['name', 'Outro'],
+      ['lyrics', 'Here are'],
+    ]);
+    expect(lines.map(line => line.text)).toEqual(['OutroHere are']);
+  });
+
   test('finds a highlighted one next to chords', async () => {
     writeNote(['of', 200, 500], ['C', 600, 500], ['Am', 900, 500]);
     highlight(180, 330, 530);

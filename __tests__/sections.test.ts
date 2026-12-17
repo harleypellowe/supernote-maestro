@@ -4,6 +4,7 @@ import {
   sectionName,
   sectionsIn,
   sequencesFrom,
+  splitName,
 } from '../src/sections';
 
 test.each([
@@ -71,4 +72,19 @@ test('gives each sequence its own name and ID', () => {
   expect(new Set(all.map(s => s.id)).size).toBe(3);
   expect(all[2].bars).toHaveLength(1);
   expect(all[0].bars[0].strums).toHaveLength(6);
+});
+
+test('divides a name from a line that was read together with it', () => {
+  expect(splitName('OutroHere are some lyrics')).toEqual({
+    name: 'Outro',
+    rest: 'Here are some lyrics',
+  });
+  expect(splitName('Verse 2\nhere we are')).toEqual({
+    name: 'Verse 2',
+    rest: 'here we are',
+  });
+  expect(splitName('Verse 2Here we are')?.name).toBe('Verse 2');
+  for (const text of ['Break My heart', 'Outro', 'Outrohere', 'McCartney']) {
+    expect(splitName(text)).toBeNull();
+  }
 });

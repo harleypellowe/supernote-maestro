@@ -11,7 +11,7 @@ import {boundsOf, typicalHeight} from './bounds';
 import {readHandwritten, type Reading} from './chord';
 import {groupWords, joinMarks, rowsOf, type Group} from './groups';
 import {ensurePermission, FILE_READ} from './permissions';
-import {nameLine, sectionName} from './sections';
+import {nameLine, sectionName, splitName} from './sections';
 import {kindOf, lineOf, type SongLine} from './song';
 
 const READ_TIMEOUT_MS = 15000;
@@ -233,7 +233,7 @@ async function layOut(elements: Element[]) {
     rest.map(i => strokes[i]),
     height,
   ).map(group => ({
-    box: group.box,
+    ...group,
     strokes: group.strokes.map(i => rest[i]),
   }));
 
@@ -440,10 +440,15 @@ async function readAll({
           addName(name, row);
           continue;
         }
+        const joined = text === null ? null : splitName(text);
+        if (joined) {
+          // The other tools keep it as one line, because its strokes are not divided.
+          songLines.push(nameLine(joined.name, boundsOf(inkOfWords.flat())));
+        }
         // Only the whole line shows whether a short line is a bar line or the word "I".
         const line = lineOf(
           kind,
-          text ?? raws.map(raw => raw ?? '?').join(' '),
+          joined?.rest ?? text ?? raws.map(raw => raw ?? '?').join(' '),
           row.map(group => group.box),
         );
         songLines.push({...line, barLines: [...line.barLines, ...longOnes]});

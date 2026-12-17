@@ -7,11 +7,28 @@ const LINE_GAP = 0.15;
 // Dots, apostrophes and accents are lower than this, and at most this far from their word.
 const MARK = 0.45;
 const MARK_GAP = 0.5;
+// A group that is higher than this may have words of two lines in it. Each of them is at least as
+// high as a low letter, and the lower one starts at most this part of its height too early.
+const TWO_LINES = 1.4;
+const LOW_LETTER = 0.45;
+const OVERLAP = 0.2;
 
 export interface Group {
   /** Positions in the list of strokes, in writing order. */
   strokes: number[];
   box: Rect;
+  /** Where the letters end, without the tails of a g or a y, which can reach the next line. */
+  bodyBottom: number;
+}
+
+/** The end of most letters, but at least one letter high. */
+function bodyBottomOf(boxes: Rect[], height: number): number {
+  const bottoms = boxes.map(box => box.bottom).sort((a, b) => a - b);
+  const top = Math.min(...boxes.map(box => box.top));
+  return Math.min(
+    bottoms[bottoms.length - 1],
+    Math.max(bottoms[Math.floor((bottoms.length - 1) / 2)], top + height),
+  );
 }
 
 /**
@@ -25,9 +42,9 @@ export function groupWords(
   if (strokes.length === 0) {
     return [];
   }
-  let groups: Group[] = [];
+  let groups: Omit<Group, 'bodyBottom'>[] = [];
   strokes.forEach((stroke, i) => {
-    let merged: Group = {strokes: [i], box: boundsOf([stroke])};
+    let merged: (typeof groups)[0] = {strokes: [i], box: boundsOf([stroke])};
     // A stroke can join several groups into one, which may then touch others.
     for (;;) {
       const near = groups.filter(group =>
@@ -45,7 +62,62 @@ export function groupWords(
     groups.push(merged);
   });
   groups.forEach(group => group.strokes.sort((a, b) => a - b));
-  return rowsOf(groups).flat();
+  return rowsOf(
+    groups.flatMap((group): Group[] => {
+      const boxes = group.strokes.map(i => boundsOf([strokes[i]]));
+      const parts = splitLines(boxes, height);
+      if (!parts) {
+        return [{...group, bodyBottom: bodyBottomOf(boxes, height)}];
+      }
+      // Without the other line, there can be gaps between the words of each.
+      return parts.flatMap(part => {
+        const own = part.map(i => group.strokes[i]);
+        return groupWords(
+          own.map(i => strokes[i]),
+          height,
+        ).map(word => ({...word, strokes: word.strokes.map(i => own[i])}));
+      });
+    }),
+  ).flat();
+}
+
+/**
+ * Divides a group with words of two lines that are close together, such as a heading and the
+ * line under it. Returns the positions of the strokes of each, or null if it is only one line.
+ */
+function splitLines(boxes: Rect[], height: number): number[][] | null {
+  const heightOf = (part: Rect[]) =>
+    Math.max(...part.map(box => box.bottom)) -
+    Math.min(...part.map(box => box.top));
+  if (heightOf(boxes) < height * TWO_LINES) {
+    return null;
+  }
+  const order = boxes
+    .map((_, i) => i)
+    .sort((a, b) => middle(boxes[a]) - middle(boxes[b]));
+  const sorted = order.map(i => boxes[i]);
+  let cut = 0;
+  let widest = 0;
+  for (let at = 1; at < sorted.length; at++) {
+    const [above, below] = [sorted.slice(0, at), sorted.slice(at)];
+    const lower = Math.min(heightOf(above), heightOf(below));
+    const overlap =
+      bodyBottomOf(above, height) - Math.min(...below.map(box => box.top));
+    const gap = middle(sorted[at]) - middle(sorted[at - 1]);
+    if (
+      lower >= height * LOW_LETTER &&
+      overlap <= lower * OVERLAP &&
+      gap > widest
+    ) {
+      widest = gap;
+      cut = at;
+    }
+  }
+  return cut > 0
+    ? [order.slice(0, cut), order.slice(cut)].map(part =>
+        part.sort((a, b) => a - b),
+      )
+    : null;
 }
 
 /**
@@ -70,8 +142,9 @@ export function joinMarks(groups: Group[], height: number): Group[] {
       )
       .sort((a, b) => distance(a) - distance(b));
     if (word) {
-      const {strokes, box} = result.get(word)!;
+      const {strokes, box, bodyBottom} = result.get(word)!;
       result.set(word, {
+        bodyBottom,
         strokes: [...strokes, ...mark.strokes].sort((a, b) => a - b),
         box: union(box, mark.box),
       });
@@ -83,12 +156,15 @@ export function joinMarks(groups: Group[], height: number): Group[] {
 }
 
 /** Puts items into lines, from top to bottom. Each line goes from left to right. */
-export function rowsOf<T extends {box: Rect}>(items: T[]): T[][] {
+export function rowsOf<T extends {box: Rect; bodyBottom?: number}>(
+  items: T[],
+): T[][] {
   const rows: {items: T[]; top: number; bottom: number}[] = [];
   const byMiddle = [...items].sort((a, b) => middle(a.box) - middle(b.box));
   for (const item of byMiddle) {
     const row = rows[rows.length - 1];
-    const {top, bottom} = item.box;
+    const {top} = item.box;
+    const bottom = item.bodyBottom ?? item.box.bottom;
     // In the same line, the middle of one is at the height of the other.
     if (
       row &&

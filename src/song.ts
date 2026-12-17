@@ -30,8 +30,9 @@ const WORD = /^["“‘'(]*[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]+[^A-Za-zÀ-ÿ\d#]*$/;
 export function kindOf(words: (string | null)[]): SongLine['kind'] {
   let chords = 0;
   let others = 0;
-  for (const word of words) {
-    const text = word?.trim() ?? '';
+  // Recognition puts a new line between words that are under each other.
+  for (const word of words.flatMap(w => w?.split('\n') ?? [])) {
+    const text = word.trim();
     const {chord} = readHandwritten(text);
     if (chord) {
       // A small letter could be the word "a" or "am", so it says nothing.

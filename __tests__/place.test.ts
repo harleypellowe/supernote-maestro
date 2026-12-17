@@ -2,11 +2,13 @@ import type {Point} from 'sn-plugin-lib';
 import {boundsOf} from '../src/bounds';
 import {parseChord} from '../src/chord';
 import {drawDiagram, diagramBox, layoutOf} from '../src/diagram';
-import {groupWords, rowsOf} from '../src/groups';
+import {groupWords, joinMarks, rowsOf} from '../src/groups';
 import {PageMap} from '../src/pageMap';
 import {placeDiagrams, type Item} from '../src/place';
 import {shapeOf} from '../src/shapes';
 import {STANDARD} from '../src/tuning';
+import {findBarLines} from '../src/barLines';
+import {SONG_PAGE} from './handwriting';
 import {overlaps, write} from './writing';
 
 jest.mock('sn-plugin-lib', () => ({}));
@@ -26,6 +28,33 @@ describe('finding the chord names', () => {
     expect(groups.map(g => Math.round(g.box.left))).toEqual([
       200, 600, 1000, 1400,
     ]);
+  });
+
+  test('keeps lines apart that nearly touch, with a gap or a small overlap', () => {
+    for (const gap of [-10, 0, 5, 10, 25]) {
+      const y = 570 + gap;
+      const strokes = [
+        ...write('Coffo', 200, 500),
+        ...write('Bomo', 200, y),
+        ...write('ooo', 550, y),
+        ...write('fAi', 200, y + 70 + gap),
+      ];
+      const rows = rowsOf(groupWords(strokes, 70));
+      expect(rows.map(row => row.length)).toEqual([1, 2, 1]);
+    }
+  });
+
+  test('finds the lines of a real page, where tails reach the next line', () => {
+    const {isBarLine, height} = findBarLines(SONG_PAGE);
+    expect(isBarLine).not.toContain(true);
+    const rows = rowsOf(joinMarks(groupWords(SONG_PAGE, height), height));
+    // Chorus, four times chords and lyrics, V1 with its line, and Outro with its line.
+    expect(rows.map(row => row.length)).toEqual([
+      1, 2, 4, 2, 4, 2, 4, 2, 4, 1, 3, 1, 1,
+    ]);
+    expect(rows.flat().flatMap(group => group.strokes)).toHaveLength(
+      SONG_PAGE.length,
+    );
   });
 
   test('keeps lines apart', () => {
