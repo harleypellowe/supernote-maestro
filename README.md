@@ -359,7 +359,12 @@ lyrics. Correct them if needed, and tap **Make the bars**.
 
 Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
 instead. Draw them between the chords, between the words or through both, upright or slanted. Maestro shows each one as `|`. If one
-is missing, tap the line and type it. The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
+is missing, tap the line and type it.
+
+If Maestro joined two lines, tap it and start a new line where the first should end. Maestro guesses again what each part is: a name,
+chords or lyrics. If it divided a line, tap the first part and **Join with the next line**.
+
+The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
 
 **From the names of sections:** if you write names such as `Verse 1`, `Chorus` or `Bridge` over the parts of your song, Maestro can make all
 sequences at once. When you open **Sequences**, it looks for them in the selection, or on the open page if nothing is selected, and

@@ -1,5 +1,12 @@
 import {emptyBar, newId, type Bar, type Sequence} from './sequence';
-import {barsOf, lineOf, textOfLine, type SongLine} from './song';
+import {
+  barsOf,
+  kindOf,
+  lineOf,
+  textOfLine,
+  withBarLines,
+  type SongLine,
+} from './song';
 
 // How people write the names of the parts of a song, without spaces and in small letters.
 const NAMES: Record<string, string[]> = {
@@ -121,6 +128,63 @@ function differsByOne(a: string, b: string): boolean {
     restOfA.slice(1) === restOfB.slice(1) ||
     restOfA.slice(1) === restOfB ||
     restOfA === restOfB.slice(1)
+  );
+}
+
+/** What a line that the user typed or divided is: a name, chords or lyrics. */
+function guessLine(
+  text: string,
+  boxes: {left: number; right: number}[],
+): SongLine {
+  const name = sectionName(text);
+  if (name !== null && !text.includes('|')) {
+    return nameLine(text.trim(), {
+      left: Math.min(...boxes.map(box => box.left)),
+      right: Math.max(...boxes.map(box => box.right)),
+    });
+  }
+  return lineOf(kindOf(text.split(/\s+/)), text, boxes);
+}
+
+/**
+ * Divides a line where the user started new lines in its text. Each part keeps the places of
+ * its words if their number did not change, and is guessed again as a name, chords or lyrics.
+ */
+export function splitLine(line: SongLine, text: string): SongLine[] {
+  const parts = text
+    .split('\n')
+    .map(part => part.trim())
+    .filter(Boolean);
+  const boxes = withBarLines(line);
+  const counts = parts.map(part => part.split(/\s+/).length);
+  const isSame = counts.reduce((a, b) => a + b, 0) === boxes.length;
+  let from = 0;
+  return parts.map((part, i) => {
+    const own = isSame ? boxes.slice(from, from + counts[i]) : boxes;
+    from += counts[i];
+    return guessLine(part, own.length > 0 ? own : [{left: 0, right: 1}]);
+  });
+}
+
+/**
+ * One line from two, with the words of the second after those of the first. A name of a
+ * section takes the kind of the other line.
+ */
+export function joinLines(first: SongLine, second: SongLine): SongLine {
+  const [a, b] = [withBarLines(first), withBarLines(second)];
+  const end = Math.max(...a.map(item => item.right));
+  const start = Math.min(...b.map(item => item.left));
+  // Two lines under each other would mix their words.
+  const shift = b.length && a.length && start < end ? end - start + 1 : 0;
+  const boxes = [
+    ...a,
+    ...b.map(item => ({left: item.left + shift, right: item.right + shift})),
+  ];
+  const kind = first.isName ? second.kind : first.kind;
+  return lineOf(
+    kind,
+    `${textOfLine(first)} ${textOfLine(second)}`.trim(),
+    boxes,
   );
 }
 

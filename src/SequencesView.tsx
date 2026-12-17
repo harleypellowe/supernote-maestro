@@ -12,7 +12,13 @@ import {
   type Sequence,
 } from './sequence';
 import {findSectionNames, readPageLines} from './lasso';
-import {namesIn, sectionsIn, sequencesFrom} from './sections';
+import {
+  joinLines,
+  namesIn,
+  sectionsIn,
+  sequencesFrom,
+  splitLine,
+} from './sections';
 import {SequenceEditor} from './SequenceEditor';
 import {sequenceStore} from './sequenceStore';
 import type {Settings} from './settings';
@@ -339,6 +345,19 @@ export function SequencesView({
       old.map((l, i) => (i === index ? {...l, ...changes} : l)),
     );
 
+  /** Puts other lines in place of `count` lines from `index` on. */
+  const replaceLines = (
+    isBySection: boolean,
+    index: number,
+    replaced: number,
+    next: SongLine[],
+  ) =>
+    (isBySection && isTyped ? setPageLines : setFoundLines)(old => [
+      ...old.slice(0, index),
+      ...next,
+      ...old.slice(index + replaced),
+    ]);
+
   /** From chords to lyrics, to the name of a section, and back. */
   const changeKind = (isBySection: boolean, index: number) => {
     const line = linesFor(isBySection)[index];
@@ -560,7 +579,7 @@ export function SequencesView({
         <Text style={styles.text}>
           {isTyped && !isBySection
             ? 'Check that the chords are over the right lines. Tap a line to change it for this sequence. Type | for a bar line.'
-            : 'Check what Maestro read. Tap a line to correct it. If Maestro took lyrics for chords, or the other way round, tap the button next to it. A | is a bar line. If one is missing, you can type it.'}
+            : 'Check what Maestro read. Tap a line to correct it, divide it or join it with the next one. If Maestro took lyrics for chords, or the other way round, tap the button next to it. A | is a bar line. If one is missing, you can type it.'}
           {isBySection &&
             ' A new sequence starts at each line that says Section. What is above the first one is left out.'}
           {!isBySection &&
@@ -645,11 +664,26 @@ export function SequencesView({
     const {index, input, isBySection} = shown;
     const line = linesFor(isBySection)[index];
     const goBack = () => setScreen({name: 'check', isBySection});
+    const lines = linesFor(isBySection);
+    const isSplit = input.trim().includes('\n');
+    /** The line with the typed text, which can be several. */
+    const corrected = () =>
+      isSplit
+        ? splitLine(line, input)
+        : // A section needs a name.
+        input.trim() || !line.isName
+        ? [{...line, ...correctLine(line, input)}]
+        : [line];
     const use = () => {
-      // A section needs a name.
-      if (input.trim() || !line.isName) {
-        changeLine(isBySection, index, correctLine(line, input));
-      }
+      replaceLines(isBySection, index, 1, corrected());
+      goBack();
+    };
+    const join = () => {
+      const typed = corrected();
+      replaceLines(isBySection, index, 2, [
+        ...typed.slice(0, -1),
+        joinLines(typed[typed.length - 1], lines[index + 1]),
+      ]);
       goBack();
     };
     return (
@@ -660,20 +694,29 @@ export function SequencesView({
             : line.kind === 'chords'
             ? 'Correct the chords. Put a space between them, and type | for a bar line.'
             : 'Correct the lyrics in this line. Type | for a bar line.'}
+          {
+            ' To divide the line, start a new line where it should end. Maestro then guesses again what each part is.'
+          }
         </Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, styles.area]}
           accessibilityLabel="Line"
           value={input}
           onChangeText={text => setScreen({...shown, input: text})}
-          onSubmitEditing={use}
+          multiline
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
           cursorColor="#000000"
         />
         <View style={styles.buttons}>
-          <Button label="Use this line" onPress={use} />
+          <Button
+            label={isSplit ? 'Use these lines' : 'Use this line'}
+            onPress={use}
+          />
+          {index < lines.length - 1 && (
+            <Button label="Join with the next line" onPress={join} />
+          )}
           <Button label="Cancel" onPress={goBack} />
         </View>
       </>

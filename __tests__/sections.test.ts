@@ -1,9 +1,11 @@
-import {lineOf} from '../src/song';
+import {lineOf, textOfLine} from '../src/song';
 import {
+  joinLines,
   nameLine,
   sectionName,
   sectionsIn,
   sequencesFrom,
+  splitLine,
   splitName,
 } from '../src/sections';
 
@@ -87,4 +89,50 @@ test('divides a name from a line that was read together with it', () => {
   for (const text of ['Break My heart', 'Outro', 'Outrohere', 'McCartney']) {
     expect(splitName(text)).toBeNull();
   }
+});
+
+describe('dividing and joining lines', () => {
+  const read = lineOf('lyrics', 'Happy birthday to you A C', [
+    ...[0, 100, 200, 300].map(left => ({left, right: left + 50})),
+    {left: 400, right: 420},
+    {left: 500, right: 520},
+  ]);
+
+  test('divides one where the user started a new line, and guesses each part', () => {
+    const parts = splitLine(read, 'Happy birthday to you\n\nA C\n');
+    expect(parts.map(p => [p.kind, textOfLine(p)])).toEqual([
+      ['lyrics', 'Happy birthday to you'],
+      ['chords', 'A C'],
+    ]);
+    // The words keep their places.
+    expect(parts[1].items.map(item => item.left)).toEqual([400, 500]);
+    const [heading, rest] = splitLine(read, 'Outro\nHappy days');
+    expect([heading.isName, textOfLine(heading), rest.kind]).toEqual([
+      true,
+      'Outro',
+      'lyrics',
+    ]);
+  });
+
+  test('joins two, with the words of the second after the first', () => {
+    const chords = lineOf('chords', 'A C', [
+      {left: 10, right: 20},
+      {left: 310, right: 320},
+    ]);
+    const words = lineOf('lyrics', 'Happy birthday', [
+      {left: 0, right: 50},
+      {left: 100, right: 150},
+    ]);
+    const joined = joinLines(words, chords);
+    expect([joined.kind, textOfLine(joined)]).toEqual([
+      'lyrics',
+      'Happy birthday A C',
+    ]);
+    const named = joinLines(nameLine('Verse 1', {left: 0, right: 9}), chords);
+    expect([named.kind, named.isName, textOfLine(named)]).toEqual([
+      'chords',
+      undefined,
+      'Verse 1 A C',
+    ]);
+  });
 });

@@ -81,7 +81,7 @@ export function placeItems(
 }
 
 /** The words and the bar lines of a line, from left to right. */
-const withBarLines = ({items, barLines}: SongLine): SongItem[] =>
+export const withBarLines = ({items, barLines}: SongLine): SongItem[] =>
   [...items, ...barLines.map(x => ({text: BAR_LINE, left: x, right: x}))].sort(
     (a, b) => a.left - b.left,
   );

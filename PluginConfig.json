@@ -4,8 +4,8 @@
   "pluginID": "d4rs7s19tuw5qcpl",
   "iconPath": "assets/icon.png",
   "desc": "Songwriting tools: chord diagrams for handwritten chord names, rhymes and syllable counts",
-  "versionCode": "37",
-  "versionName": "0.31.1",
+  "versionCode": "38",
+  "versionName": "0.32.0",
   "uses-permissions": [
     "plugin.permission.FILE:READ",
     "plugin.permission.FILE:WRITE"

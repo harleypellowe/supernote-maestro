@@ -2577,6 +2577,33 @@ describe('sequences', () => {
       expect(text).toContain('My song 1 bar');
     });
 
+    test('divides a line and joins two', async () => {
+      mockLyrics = ['one'];
+      mockSongLines = [
+        name('Verse 1'),
+        lineOf('lyrics', 'one two C G', []),
+        name('Chorus'),
+        lineOf('lyrics', 'three', []),
+        lineOf('lyrics', 'four', []),
+      ];
+      await open('C');
+      await openSequences();
+      await press(CREATE);
+      await press('one two C G');
+      expect(labels()).toContain('Join with the next line');
+      await type('one two\nC G');
+      await press('Use these lines');
+      expect(textOf(app.root)).toContain('Lyrics one two Chords C G');
+      await press('three');
+      await press('Join with the next line');
+      expect(textOf(app.root)).toContain('three four');
+      await press('three four');
+      expect(labels()).not.toContain('Join with the next line');
+      await press('Cancel');
+      await press('Create 2 sequences');
+      expect(textOf(app.root)).toContain('Chorus 1 bar in 4/4: three four');
+    });
+
     test('leaves the names out of a single sequence', async () => {
       mockLyrics = ['one'];
       mockSongLines = SONG.slice(1, 4);
