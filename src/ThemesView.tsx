@@ -1,7 +1,8 @@
 import React, {useState} from 'react';
 import {Pressable, Text, View} from 'react-native';
+import {useBack} from './back';
 import {THEMES} from './themes';
-import {Button, close, styles} from './ui';
+import {Button, styles} from './ui';
 import {toggled, WordTool, type LyricsProps} from './WordTool';
 
 // How many words of a theme the list shows.
@@ -10,6 +11,7 @@ const SAMPLES = 8;
 /** Themes for songs, with words that suit them. */
 export function ThemesView(props: LyricsProps): React.JSX.Element {
   const [open, setOpen] = useState<number | null>(null);
+  useBack(open === null ? null : () => setOpen(null));
   // From all themes.
   const [chosen, setChosen] = useState<string[]>([]);
   return (
@@ -54,9 +56,6 @@ export function ThemesView(props: LyricsProps): React.JSX.Element {
             </Pressable>
           );
         })}
-        <View style={styles.buttons}>
-          <Button label="Close" onPress={close} />
-        </View>
       </>
     );
   }

@@ -295,7 +295,7 @@ export function SettingEditor({
                   onPress={() => chooseTitle('')}
                 />
               )}
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );
@@ -335,7 +335,7 @@ export function SettingEditor({
                 label="Use this instrument"
                 onPress={() => chooseInstrument(selected)}
               />
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );
@@ -375,7 +375,7 @@ export function SettingEditor({
                   onPress={() => chooseTimeSignature(null)}
                 />
               )}
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );
@@ -444,7 +444,7 @@ export function SettingEditor({
                   onPress={() => chooseTempo(null)}
                 />
               )}
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );
@@ -516,7 +516,7 @@ export function SettingEditor({
                 label="Use this tuning"
                 onPress={() => chooseTuning(selected)}
               />
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );
@@ -601,7 +601,7 @@ export function SettingEditor({
                   onPress={() => chooseKey(null)}
                 />
               )}
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );
@@ -697,7 +697,7 @@ export function SettingEditor({
                 label={fret > 0 ? 'Use this capo' : 'Use no capo'}
                 onPress={() => chooseCapo(fret)}
               />
-              <Button label="Back" onPress={() => onDone()} />
+              <Button label="Cancel" onPress={() => onDone()} />
             </View>
           </>
         );

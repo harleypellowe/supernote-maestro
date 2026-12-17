@@ -7,7 +7,7 @@ import {
   type Sense,
   type Synonyms,
 } from './thesaurus';
-import {afterRedraw, Button, close, Credits, message, styles} from './ui';
+import {afterRedraw, Button, message, styles} from './ui';
 import {findReplaced, WordPicker, type Asked} from './WordPicker';
 import {toggled, WordList, WordTool, type LyricsProps} from './WordTool';
 
@@ -17,8 +17,7 @@ const SHORT_LIST = 30;
 type Screen =
   | {name: 'working'; text: string}
   // Without synonyms, until there is a word to look up.
-  | {name: 'words'; found: Synonyms | null; problem?: string}
-  | {name: 'credits'};
+  | {name: 'words'; found: Synonyms | null; problem?: string};
 
 /** Words with a similar meaning. */
 export function ThesaurusView({
@@ -88,20 +87,7 @@ export function ThesaurusView({
   function renderScreen() {
     switch (screen.name) {
       case 'working':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button label="Close" onPress={close} />
-            </View>
-          </>
-        );
-      case 'credits':
-        return (
-          <Credits
-            onBack={() => setScreen({name: 'words', found: last.current})}
-          />
-        );
+        return <Text style={styles.text}>{screen.text}</Text>;
       case 'words':
         return (
           <>
@@ -122,13 +108,6 @@ export function ThesaurusView({
               <Text style={styles.text}>{screen.problem}</Text>
             )}
             {screen.found && renderWords(screen.found)}
-            <View style={styles.buttons}>
-              <Button
-                label="Credits"
-                onPress={() => setScreen({name: 'credits'})}
-              />
-              <Button label="Close" onPress={close} />
-            </View>
           </>
         );
     }
@@ -141,7 +120,7 @@ export function ThesaurusView({
     );
     return (
       <>
-        <Text style={styles.chord}>{`Other words for “${asWritten}”`}</Text>
+        <Text style={styles.title}>{`Other words for “${asWritten}”`}</Text>
         {senses.length === 0 && (
           <Text style={styles.text}>
             {`Maestro found no other words for “${asWritten}”. Try a word with a similar meaning, or a simpler form of it.`}
@@ -157,7 +136,7 @@ export function ThesaurusView({
           </Text>
         )}
         {senses.map((sense, i) => (
-          <View key={i} style={styles.group}>
+          <View key={i} style={styles.meaning}>
             {renderSense(sense)}
           </View>
         ))}
@@ -176,13 +155,14 @@ export function ThesaurusView({
   function renderSense({kind, meaning, groups}: Sense) {
     return (
       <>
-        <Text style={styles.text}>
-          <Text style={styles.strong}>{kind}</Text>
-          {meaning && `: ${meaning}`}
+        <Text accessibilityRole="header" style={styles.chord}>
+          {meaning ? `${meaning} (${kind})` : kind}
         </Text>
         {groups.map(({title, words}) => (
           <View key={title} style={styles.labelled}>
-            <Text style={[styles.text, styles.label]}>{title}</Text>
+            <Text style={[styles.text, styles.strong, styles.label]}>
+              {title}
+            </Text>
             <View style={styles.lineText}>
               <WordList
                 words={isLong ? words : words.slice(0, SHORT_LIST)}

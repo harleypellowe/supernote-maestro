@@ -121,6 +121,11 @@ export function WordPicker({
       {problem && (
         <Text style={styles.text}>Type a word, with letters only.</Text>
       )}
+      {words.length > 0 && (
+        <Text accessibilityRole="header" style={styles.chord}>
+          Words from your lyrics
+        </Text>
+      )}
       {wordNotes().map(note => (
         <Text key={note} style={styles.text}>
           {note}

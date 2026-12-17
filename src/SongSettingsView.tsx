@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {Pressable, Text} from 'react-native';
+import {useBack} from './back';
 import type {Chord} from './chord';
 import {
   capoOf,
@@ -14,7 +15,8 @@ import {guessKeys, keyName, moveKey, signatureOf} from './key';
 import {SettingEditor, type SettingName} from './SettingEditor';
 import type {Settings} from './settings';
 import {tuningName} from './tuning';
-import {Button, close, styles} from './ui';
+import {Scroll} from './Scroll';
+import {styles} from './ui';
 
 /** What belongs to the whole song, for all tools. */
 export function SongSettingsView({
@@ -35,10 +37,11 @@ export function SongSettingsView({
 }): React.JSX.Element {
   const [open, setOpen] = useState<SettingName | null>(null);
   const [problem, setProblem] = useState<string>();
+  useBack(open ? () => setOpen(null) : null);
 
   if (open) {
     return (
-      <ScrollView
+      <Scroll
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
@@ -56,7 +59,7 @@ export function SongSettingsView({
             setOpen(null);
           }}
         />
-      </ScrollView>
+      </Scroll>
     );
   }
 
@@ -84,7 +87,7 @@ export function SongSettingsView({
     ['capo', 'Capo', capo > 0 ? `Fret ${capo}` : 'No capo'],
   ];
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
       <Text style={styles.text}>
         These are for the whole song, and Maestro remembers them for this note.
         Tap one to change it.
@@ -102,9 +105,6 @@ export function SongSettingsView({
           <Text style={[styles.text, styles.lineText]}>{value}</Text>
         </Pressable>
       ))}
-      <View style={styles.buttons}>
-        <Button label="Close" onPress={close} />
-      </View>
-    </ScrollView>
+    </Scroll>
   );
 }

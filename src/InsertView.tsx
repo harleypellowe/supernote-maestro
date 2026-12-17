@@ -1,8 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
+import {useBack} from './back';
 import type {Repeats} from './arrangement';
 import type {Diagrams} from './chart';
 import {writeChart, type ChartPlan, type Where} from './insertChart';
+import {Scroll} from './Scroll';
 import {afterRedraw, Button, message, styles, Toggle} from './ui';
 
 type Screen =
@@ -57,6 +59,13 @@ export function InsertView(props: {
     };
   }, []);
 
+  // The screen around this one goes back from the options.
+  useBack(
+    screen.name === 'newPages' || screen.name === 'failed'
+      ? () => setScreen({name: 'options'})
+      : null,
+  );
+
   /** Shows a text while working, and what went wrong. */
   const work = async (text: string, action: () => Promise<void>) => {
     onWriting(true);
@@ -104,13 +113,13 @@ export function InsertView(props: {
     });
 
   return (
-    <ScrollView
+    <Scroll
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       <Text style={styles.chord}>{`Insert ${props.name}`}</Text>
       {renderScreen()}
-    </ScrollView>
+    </Scroll>
   );
 
   function renderScreen() {
@@ -146,7 +155,7 @@ export function InsertView(props: {
                 label="Insert on a new page"
                 onPress={() => start('new')}
               />
-              <Button label="Back" onPress={props.onBack} />
+              <Button label="Cancel" onPress={props.onBack} />
             </View>
           </>
         );
@@ -171,7 +180,7 @@ export function InsertView(props: {
                 onPress={() => work(`Adding the ${what}…`, () => write(plan))}
               />
               <Button
-                label="Back"
+                label="Cancel"
                 onPress={() => setScreen({name: 'options'})}
               />
             </View>
@@ -179,17 +188,7 @@ export function InsertView(props: {
         );
       }
       case 'failed':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'options'})}
-              />
-            </View>
-          </>
-        );
+        return <Text style={styles.text}>{screen.text}</Text>;
     }
   }
 }

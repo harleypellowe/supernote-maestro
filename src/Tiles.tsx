@@ -17,8 +17,8 @@ export interface Tile<T extends string> {
 
 const GAP = 24;
 const MARGIN = 40; // Of the container.
-// The title, the tabs, the button under the tiles, and the space between them.
-const OTHERS = 300;
+// The title, the tabs, and the space around them.
+const OTHERS = 250;
 const SMALLEST = 200;
 
 /** Square pictures to open a tool with, as large as the screen has room for. */

@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {Pressable, Text, TextInput, View} from 'react-native';
+import {useBack} from './back';
 import {saveFormId} from './defaults';
 import {
   formGroups,
@@ -37,7 +38,15 @@ import {
   type Target,
   type WordCount,
 } from './syllables';
-import {afterRedraw, Button, close, Credits, message, styles} from './ui';
+import {Scroll} from './Scroll';
+import {
+  afterRedraw,
+  Button,
+  close,
+  message,
+  styles,
+  useBeforeClose,
+} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
@@ -48,10 +57,12 @@ type Screen =
   | {name: 'forms'; problem?: string}
   | {name: 'make'; problem?: string}
   | {name: 'delete'; form: Form}
-  | {name: 'start'}
-  | {name: 'credits'};
+  | {name: 'start'};
 
 const NOTHING_TYPED = {name: '', pattern: '', rhyme: ''};
+
+const allText = (lines: LyricLine[]) =>
+  lines.map(line => line.text ?? '').join('\n');
 
 /** A dictionary to look a word up in. */
 export type LookUp = 'rhymes' | 'thesaurus';
@@ -69,6 +80,7 @@ export function SyllablesView({
   note,
   timing,
   onReadAgain,
+  onKeep,
   onLookUp,
   onWriting,
 }: {
@@ -83,6 +95,8 @@ export function SyllablesView({
   /** How long reading took. */
   timing: string;
   onReadAgain: () => void;
+  /** Saves typed lines as Maestro closes, when nothing has to be counted any more. */
+  onKeep: (texts: string[]) => void;
   /** Looks up a word, to find another one in place of one of the lyrics. */
   onLookUp: (tool: LookUp, word: string, replace: WrittenWord | null) => void;
   /** Says when the lyrics are being written into the note. */
@@ -147,6 +161,45 @@ export function SyllablesView({
     change(index, line => correctLine(line, input.trim()));
     back();
   };
+
+  const hasNewText =
+    (screen.name === 'type' && screen.text.trim() !== allText(lines).trim()) ||
+    (screen.name === 'edit' &&
+      input.trim() !== (lines[screen.index].text ?? '').trim());
+  const isFirstScreen =
+    screen.name === 'lines' ||
+    screen.name === 'working' ||
+    (screen.name === 'type' && lines.length === 0);
+  useBack(
+    isFirstScreen
+      ? null
+      : () => {
+          if (screen.name === 'make' || screen.name === 'delete') {
+            setScreen({name: 'forms'});
+          } else if (screen.name === 'type' && hasNewText) {
+            // Only Cancel gives up what was typed.
+            applyText(screen.text);
+          } else if (screen.name === 'edit' && hasNewText) {
+            save(screen.index);
+          } else {
+            back();
+          }
+        },
+  );
+  useBeforeClose(() => {
+    if (!isTyped || !hasNewText) {
+      return;
+    }
+    if (screen.name === 'type') {
+      onKeep(linesOf(screen.text));
+    } else if (screen.name === 'edit') {
+      onKeep(
+        lines.map((line, i) =>
+          i === screen.index ? input.trim() : line.text ?? '',
+        ),
+      );
+    }
+  });
 
   const choose = async (next: Form | null) => {
     const id = ++task.current;
@@ -255,12 +308,12 @@ export function SyllablesView({
   }
   return (
     <>
-      <ScrollView
+      <Scroll
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         {renderScreen()}
-      </ScrollView>
+      </Scroll>
       {screen.name === 'lines' && picked && renderPicked(picked)}
     </>
   );
@@ -317,14 +370,7 @@ export function SyllablesView({
   function renderScreen() {
     switch (screen.name) {
       case 'working':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button label="Close" onPress={close} />
-            </View>
-          </>
-        );
+        return <Text style={styles.text}>{screen.text}</Text>;
       case 'edit':
         return (
           <>
@@ -341,8 +387,8 @@ export function SyllablesView({
               autoFocus
             />
             <View style={styles.buttons}>
-              <Button label="Count" onPress={() => save(screen.index)} />
-              <Button label="Back" onPress={back} />
+              <Button label="Save" onPress={() => save(screen.index)} />
+              <Button label="Cancel" onPress={back} />
             </View>
           </>
         );
@@ -362,7 +408,10 @@ export function SyllablesView({
             </Text>
             <View style={styles.buttons}>
               <Button label="Delete" onPress={() => remove(screen.form)} />
-              <Button label="Back" onPress={() => setScreen({name: 'forms'})} />
+              <Button
+                label="Cancel"
+                onPress={() => setScreen({name: 'forms'})}
+              />
             </View>
           </>
         );
@@ -394,13 +443,8 @@ export function SyllablesView({
                 </Pressable>
               ))}
             </View>
-            <View style={styles.buttons}>
-              <Button label="Back" onPress={back} />
-            </View>
           </>
         );
-      case 'credits':
-        return <Credits onBack={back} />;
       case 'lines':
         return isTyped && lines.length === 0
           ? renderTyping('', screen.problem)
@@ -428,21 +472,8 @@ export function SyllablesView({
           cursorColor="#000000"
         />
         <View style={styles.buttons}>
-          <Button label="Use these lyrics" onPress={() => applyText(text)} />
-          {lines.length > 0 ? (
-            <Button label="Back" onPress={back} />
-          ) : (
-            <Button
-              label="Close"
-              onPress={async () => {
-                // Nothing that was typed gets lost.
-                if (text.trim()) {
-                  await applyText(text);
-                }
-                await close();
-              }}
-            />
-          )}
+          <Button label="Save" onPress={() => applyText(text)} />
+          {lines.length > 0 && <Button label="Cancel" onPress={back} />}
         </View>
       </>
     );
@@ -467,7 +498,6 @@ export function SyllablesView({
             label="Make your own"
             onPress={() => setScreen({name: 'make'})}
           />
-          <Button label="Back" onPress={back} />
         </View>
         {groups.map(group => (
           <View key={group.title} style={styles.group}>
@@ -532,7 +562,7 @@ export function SyllablesView({
         )}
         <View style={styles.buttons}>
           <Button label="Save" onPress={make} />
-          <Button label="Back" onPress={() => setScreen({name: 'forms'})} />
+          <Button label="Cancel" onPress={() => setScreen({name: 'forms'})} />
         </View>
       </>
     );
@@ -677,7 +707,7 @@ export function SyllablesView({
                 onPress={() =>
                   setScreen({
                     name: 'type',
-                    text: lines.map(line => line.text ?? '').join('\n'),
+                    text: allText(lines),
                   })
                 }
               />
@@ -685,11 +715,6 @@ export function SyllablesView({
           ) : (
             <Button label="Read again" onPress={onReadAgain} />
           )}
-          <Button
-            label="Credits"
-            onPress={() => setScreen({name: 'credits'})}
-          />
-          <Button label="Close" onPress={close} />
         </View>
       </>
     );

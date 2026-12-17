@@ -1,13 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-  Keyboard,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import {Keyboard, Pressable, Text, TextInput, View} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
+import {goBackIn, ToolPage, useBack} from './src/back';
 import {parseChord, type Chord} from './src/chord';
 import {
   capoOf,
@@ -59,15 +53,20 @@ import {SongsView} from './src/SongsView';
 import {Tiles, type Tile} from './src/Tiles';
 import {transposeChords} from './src/transpose';
 import {isSameTuning, tuningName} from './src/tuning';
+import {Scroll} from './src/Scroll';
 import {
   afterRedraw,
   arrow,
   Button,
   capoName,
   close,
+  closeSafely,
+  Corner,
+  Credits,
   message,
   styles,
   Tabs,
+  useBeforeClose,
 } from './src/ui';
 
 // The button in the toolbar of the note. Those in the lasso toolbar have other numbers.
@@ -84,12 +83,18 @@ function App(): React.JSX.Element {
   } | null>(null);
   // Of the song in the open note.
   const [title, setTitle] = useState<string | null>(null);
+  const [hasCredits, setHasCredits] = useState(false);
+  // Why Maestro did not close.
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     let count = 0;
     // The SDK passes on a press that came before the listener, so this also gets the first.
     const subscription = PluginManager.registerButtonListener({
-      onButtonPress: event =>
-        setPress({isFromLasso: event?.id !== TOOLBAR_BUTTON, count: ++count}),
+      onButtonPress: event => {
+        setHasCredits(false);
+        setProblem(null);
+        setPress({isFromLasso: event?.id !== TOOLBAR_BUTTON, count: ++count});
+      },
     });
     const timer = setTimeout(
       () => setPress(last => last ?? {isFromLasso: false, count: ++count}),
@@ -101,18 +106,52 @@ function App(): React.JSX.Element {
     };
   }, []);
 
+  const leave = async () => {
+    setProblem(null);
+    try {
+      await closeSafely();
+    } catch (e) {
+      setProblem(message(e));
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title} numberOfLines={1}>
-        {title ? `Maestro: ${title}` : 'Maestro'}
-      </Text>
+      <View style={styles.header}>
+        <Text style={[styles.title, styles.headerTitle]} numberOfLines={1}>
+          {title ? `Maestro: ${title}` : 'Maestro'}
+        </Text>
+        <Corner
+          label="i"
+          name="Credits"
+          onPress={() => {
+            Keyboard.dismiss();
+            setHasCredits(!hasCredits);
+          }}
+        />
+        <Corner label="×" name="Close Maestro" onPress={leave} />
+      </View>
+      {problem && <Text style={styles.text}>{problem}</Text>}
+      {hasCredits && (
+        <>
+          <View style={styles.row}>
+            <Button label="← Back" onPress={() => setHasCredits(false)} />
+            <Text style={styles.chord}>Credits</Text>
+          </View>
+          <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
+            <Credits />
+          </Scroll>
+        </>
+      )}
       {/* The view may stay mounted between uses, so start again on each press. */}
       {press && (
-        <Tools
-          key={press.count}
-          isFromLasso={press.isFromLasso}
-          onTitle={setTitle}
-        />
+        <View style={hasCredits ? styles.hidden : styles.page}>
+          <Tools
+            key={press.count}
+            isFromLasso={press.isFromLasso}
+            onTitle={setTitle}
+          />
+        </View>
       )}
     </View>
   );
@@ -219,10 +258,11 @@ function Tools({
 }): React.JSX.Element {
   const [opening, setOpening] = useState<Opening>({name: 'working'});
   const [tab, setTab] = useState<Tab>('Lyrics');
-  // The open tool of each tab, or null for its tiles.
-  const [tools, setTools] = useState<Record<Tab, Tool | null>>({
-    Lyrics: null,
-    Music: null,
+  // The tools that led to the open one of each tab, which is the last. Without any, the tab
+  // shows its tiles.
+  const [paths, setPaths] = useState<Record<Tab, readonly Tool[]>>({
+    Lyrics: [],
+    Music: [],
   });
   // Tools do no work until they are opened. After that they stay, so that nothing is lost.
   const [opened, setOpened] = useState<readonly Tool[]>([]);
@@ -323,21 +363,36 @@ function Tools({
           {opening.name === 'failed' && (
             <Button label="Try again" onPress={open} />
           )}
-          <Button label="Close" onPress={close} />
         </View>
       </>
     );
   }
 
-  const tool = tools[tab];
+  const path = paths[tab];
+  const tool = path.length > 0 ? path[path.length - 1] : null;
   const show = (name: Tool) => {
     Keyboard.dismiss();
-    setTools(old => ({...old, [tab]: name}));
+    setPaths(old => {
+      const before = old[tab];
+      // A tool that is on the way already is opened by going back to it.
+      const at = before.indexOf(name);
+      return {
+        ...old,
+        [tab]: at < 0 ? [...before, name] : before.slice(0, at + 1),
+      };
+    });
     setOpened(old => (old.includes(name) ? old : [...old, name]));
   };
   const showTiles = () => {
     Keyboard.dismiss();
-    setTools(old => ({...old, [tab]: null}));
+    setPaths(old => ({...old, [tab]: []}));
+  };
+  /** To the screen before in this tool, the tool before, or the tiles. */
+  const goBack = () => {
+    Keyboard.dismiss();
+    if (tool && !goBackIn(tool)) {
+      setPaths(old => ({...old, [tab]: old[tab].slice(0, -1)}));
+    }
   };
   const onPressTab = (name: Tab) => {
     if (name === tab) {
@@ -351,7 +406,9 @@ function Tools({
     LYRIC_TOOLS.some(other => other === name);
   const page = (name: Tool, view: () => React.JSX.Element) =>
     opened.includes(name) && (
-      <View style={name === tool ? styles.page : styles.hidden}>{view()}</View>
+      <ToolPage name={name} isOpen={name === tool}>
+        {view()}
+      </ToolPage>
     );
   const {notePath, selection, readingTime, settingsProblem} = opening;
   const type = (changes: Partial<Draft>) => {
@@ -379,21 +436,16 @@ function Tools({
       )}
       {tool && !isWriting && (
         <View style={styles.row}>
-          <Button label="All tools" onPress={showTiles} />
+          <Button label="← Back" onPress={goBack} />
           <Text style={styles.chord}>
             {TILES[tab].find(tile => tile.tool === tool)!.title}
           </Text>
         </View>
       )}
       {!tool && (
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}>
+        <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
           <Tiles tiles={TILES[tab]} onPress={show} />
-          <View style={styles.buttons}>
-            <Button label="Close" onPress={close} />
-          </View>
-        </ScrollView>
+        </Scroll>
       )}
       {opened.some(isLyricTool) && (
         <View style={isLyricTool(tool) ? styles.page : styles.hidden}>
@@ -681,6 +733,51 @@ function Chords({
     );
     setScreen({name: 'chords'});
   };
+
+  const showChords = () => setScreen({name: 'chords'});
+  const isFirstScreen =
+    screen.name === 'chords' ||
+    screen.name === 'working' ||
+    (screen.name === 'type' && cards.length === 0);
+  const hasNewText =
+    screen.name === 'type' && screen.text.trim() !== textsOf(cards).join('\n');
+  useBack(
+    isFirstScreen
+      ? null
+      : () => {
+          if (screen.name === 'idea') {
+            setScreen(screen.from);
+          } else if (screen.name === 'type' && hasNewText) {
+            // Only Cancel gives up what was typed.
+            applyTyped(screen.text);
+          } else {
+            showChords();
+          }
+        },
+  );
+  // Typed chords that cannot be saved, once the user knows that.
+  const refused = useRef<string | null>(null);
+  useBeforeClose(() => {
+    if (
+      screen.name !== 'type' ||
+      !hasNewText ||
+      refused.current === screen.text
+    ) {
+      return;
+    }
+    const {lines, unknown} = parseChords(screen.text);
+    if (unknown.length > 0) {
+      refused.current = screen.text;
+      throw new Error(
+        `The chords you typed are not saved, because Maestro does not know ${unknown
+          .map(name => `“${name}”`)
+          .join(
+            ', ',
+          )}. Correct them in Chords, or tap × again to close without them.`,
+      );
+    }
+    onType(lines.map(line => line.map(chord => chord.name).join(' ')));
+  });
 
   // The words of lines that Maestro took for lyrics.
   const allWords = selection?.allWords ?? [];
@@ -1063,19 +1160,19 @@ function Chords({
             notePath,
           )
         }
-        onBack={() => setScreen({name: 'chords'})}
+        onBack={showChords}
         onWriting={onWriting}
         onDone={close}
       />
     );
   }
   return (
-    <ScrollView
+    <Scroll
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       {renderScreen()}
-    </ScrollView>
+    </Scroll>
   );
 
   function renderTyping(text: string, problem?: string) {
@@ -1100,11 +1197,7 @@ function Chords({
         {problem && <Text style={styles.text}>{problem}</Text>}
         <View style={styles.buttons}>
           <Button label="Use these chords" onPress={() => applyTyped(text)} />
-          {cards.length > 0 ? (
-            <Button label="Back" onPress={() => setScreen({name: 'chords'})} />
-          ) : (
-            <Button label="Close" onPress={close} />
-          )}
+          {cards.length > 0 && <Button label="Cancel" onPress={showChords} />}
         </View>
       </>
     );
@@ -1117,14 +1210,7 @@ function Chords({
       case 'type':
         return renderTyping(screen.text, screen.problem);
       case 'working':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button label="Close" onPress={close} />
-            </View>
-          </>
-        );
+        return <Text style={styles.text}>{screen.text}</Text>;
       case 'shapes': {
         const {index, shapes, selected, isDefault} = screen;
         const chord = chords[index]!;
@@ -1216,10 +1302,7 @@ function Chords({
                   }
                 />
               )}
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
+              <Button label="Cancel" onPress={showChords} />
             </View>
           </>
         );
@@ -1296,10 +1379,7 @@ function Chords({
                 label="Use these chords"
                 onPress={() => transpose(selected)}
               />
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
+              <Button label="Cancel" onPress={showChords} />
             </View>
           </>
         );
@@ -1353,12 +1433,6 @@ function Chords({
                 </View>
               </View>
             ))}
-            <View style={styles.buttons}>
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
           </>
         );
       }
@@ -1433,7 +1507,7 @@ function Chords({
                   onPress={() => addIdea(screen, true)}
                 />
               )}
-              <Button label="Back" onPress={() => setScreen(from)} />
+              <Button label="Cancel" onPress={() => setScreen(from)} />
             </View>
           </>
         );
@@ -1466,10 +1540,7 @@ function Chords({
                 label={isTyped ? 'Remove it' : 'Leave it out'}
                 onPress={() => leaveOut(index)}
               />
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
+              <Button label="Cancel" onPress={showChords} />
             </View>
           </>
         );
@@ -1637,7 +1708,6 @@ function Chords({
                 )}`}
                 onPress={() => openSetting('tuning')}
               />
-              <Button label="Close" onPress={close} />
             </View>
           </>
         );

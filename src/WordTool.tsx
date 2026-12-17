@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import {replaceWord, writeWords} from './insert';
 import {planSheet, writeChart} from './insertChart';
 import {findWord, type ReadLines} from './lasso';
@@ -13,6 +13,7 @@ import {
 import {ensurePermission, FILE_WRITE} from './permissions';
 import {isLoaded, loadDictionary} from './rhymes';
 import {drawLyrics} from './sheet';
+import {Scroll} from './Scroll';
 import {afterRedraw, Button, close, message, styles} from './ui';
 
 /** What all tools need that find words for the lyrics. */
@@ -176,18 +177,15 @@ export function WordTool({
       {busy !== null && (
         <>
           <Text style={styles.text}>{busy}</Text>
-          <View style={styles.buttons}>
-            <Button label="Close" onPress={close} />
-          </View>
         </>
       )}
       {/* It stays, so that it does not scroll back to the top if something goes wrong. */}
-      <ScrollView
+      <Scroll
         style={busy === null ? styles.scroll : styles.hidden}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         {children}
-      </ScrollView>
+      </Scroll>
       {busy === null && (chosen.length > 0 || note) && renderFooter()}
     </>
   );

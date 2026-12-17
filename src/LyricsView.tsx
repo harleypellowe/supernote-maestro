@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
+import {ToolPage} from './back';
 import {readSelection, type ReadLines} from './lasso';
 import {lineOf, typedLines, type LyricLine} from './lines';
 import {isLoaded, loadDictionary} from './rhymes';
@@ -8,7 +9,7 @@ import {readForms, type SavedForms} from './savedForms';
 import {SyllablesView, type LookUp} from './SyllablesView';
 import {ThemesView} from './ThemesView';
 import {ThesaurusView} from './ThesaurusView';
-import {afterRedraw, Button, close, message, styles} from './ui';
+import {afterRedraw, Button, message, styles} from './ui';
 import type {Asked} from './WordPicker';
 
 export const LYRIC_TOOLS = ['lyrics', 'rhymes', 'thesaurus', 'themes'] as const;
@@ -171,7 +172,6 @@ export function LyricsView({
             // With the lines that were read when Maestro opened.
             <Button label="Try again" onPress={open} />
           )}
-          <Button label="Close" onPress={close} />
         </View>
       </>
     );
@@ -179,11 +179,9 @@ export function LyricsView({
   const {id, read, forms, timing} = screen;
   const page = (name: LyricTool, view: React.JSX.Element) =>
     opened.includes(name) && (
-      <View
-        key={`${name} ${id}`}
-        style={name === tool ? styles.page : styles.hidden}>
+      <ToolPage key={`${name} ${id}`} name={name} isOpen={name === tool}>
         {view}
-      </View>
+      </ToolPage>
     );
   const lyrics = {
     lines,
@@ -210,6 +208,10 @@ export function LyricsView({
           onWriting={onWriting}
           timing={timing}
           onReadAgain={readAgain}
+          onKeep={texts => {
+            firstTyped.current = texts;
+            onType(texts);
+          }}
           onLookUp={(where, word, replace) => {
             setAsked(old => ({...old, [where]: {word, replace}}));
             onShow(where);

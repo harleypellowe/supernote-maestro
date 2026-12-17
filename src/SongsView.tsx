@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
+import {useBack} from './back';
 import {lengthOf, outline, type Song} from './arrangement';
 import {newId, newName, type Sequence} from './sequence';
 import {sequenceStore} from './sequenceStore';
@@ -7,7 +8,15 @@ import type {Settings} from './settings';
 import {titleOf} from './defaults';
 import {SongEditor} from './SongEditor';
 import {songStore} from './songStore';
-import {afterRedraw, Button, close, message, styles} from './ui';
+import {Scroll} from './Scroll';
+import {
+  afterRedraw,
+  Button,
+  close,
+  message,
+  styles,
+  useBeforeClose,
+} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
@@ -135,6 +144,24 @@ export function SongsView({
     }
   };
 
+  useBack(
+    screen.name === 'delete' || screen.name === 'editor'
+      ? () => setScreen({name: 'list'})
+      : null,
+  );
+  // Closing waits for the last change. After an error, a second tap closes Maestro anyway.
+  useBeforeClose(async () => {
+    if (!saveProblem) {
+      try {
+        await saving.current;
+      } catch {
+        throw new Error(
+          'The last change to a song could not be saved. Tap × again to close Maestro anyway.',
+        );
+      }
+    }
+  });
+
   /** Closes Maestro once everything is saved. After an error, a second tap closes it anyway. */
   const finish = async () => {
     if (!saveProblem) {
@@ -176,9 +203,9 @@ export function SongsView({
     );
   }
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
       {renderScreen()}
-    </ScrollView>
+    </Scroll>
   );
 
   function renderScreen() {
@@ -191,7 +218,6 @@ export function SongsView({
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
               <Button label="Try again" onPress={load} />
-              <Button label="Close" onPress={finish} />
             </View>
           </>
         );
@@ -204,7 +230,10 @@ export function SongsView({
             </Text>
             <View style={styles.buttons}>
               <Button label="Delete it" onPress={() => remove(song)} />
-              <Button label="Back" onPress={() => setScreen({name: 'list'})} />
+              <Button
+                label="Cancel"
+                onPress={() => setScreen({name: 'list'})}
+              />
             </View>
           </>
         );
@@ -259,7 +288,6 @@ export function SongsView({
           {sequences.length > 0 && (
             <Button label="New song" onPress={() => create([])} />
           )}
-          <Button label="Close" onPress={finish} />
         </View>
       </>
     );

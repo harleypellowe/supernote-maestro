@@ -1,12 +1,6 @@
 import React, {useState} from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {useBack} from './back';
 import {
   describePart,
   findPart,
@@ -24,6 +18,7 @@ import {planChart} from './insertChart';
 import {InsertView} from './InsertView';
 import type {Sequence} from './sequence';
 import type {Settings} from './settings';
+import {Scroll} from './Scroll';
 import {Button, styles} from './ui';
 
 /** Puts sequences in order. Every change is passed on at once, to be saved. */
@@ -79,6 +74,15 @@ export function SongEditor(props: {
     setSelected(index + by);
   };
 
+  // The list of songs goes back from the parts.
+  useBack(
+    isInserting
+      ? () => setIsInserting(false)
+      : input !== null
+      ? () => setInput(null)
+      : null,
+  );
+
   if (isInserting) {
     return (
       <InsertView
@@ -112,7 +116,7 @@ export function SongEditor(props: {
       <Text style={styles.chord}>
         {`${song.name}, ${lengthOf(song, sequences)}`}
       </Text>
-      <ScrollView style={styles.scroll} contentContainerStyle={own.parts}>
+      <Scroll style={styles.scroll} contentContainerStyle={own.parts}>
         {parts.map((id, i) => {
           const sequence = findPart(sequences, id);
           const name = sequence?.name ?? MISSING;
@@ -136,7 +140,7 @@ export function SongEditor(props: {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </Scroll>
       <View style={styles.footer}>
         {props.problem && <Text style={styles.text}>{props.problem}</Text>}
         {selected !== null && (
@@ -165,7 +169,7 @@ export function SongEditor(props: {
             ? 'Tap a part to move or remove it. Add to the end:'
             : 'Tap your sequences in the order of the song. You can use one more than once.'}
         </Text>
-        <ScrollView style={own.sequences}>
+        <Scroll style={own.sequences}>
           <View style={own.buttons}>
             {sequences.map(({id, name}) => (
               <Button
@@ -176,7 +180,7 @@ export function SongEditor(props: {
               />
             ))}
           </View>
-        </ScrollView>
+        </Scroll>
         <View style={[own.buttons, own.actions]}>
           {history.length > 0 && <Button label="Undo" onPress={undo} />}
           {parts.length > 0 && (
@@ -216,7 +220,7 @@ export function SongEditor(props: {
         />
         <View style={styles.buttons}>
           <Button label="Use this name" onPress={rename} />
-          <Button label="Back" onPress={() => setInput(null)} />
+          <Button label="Cancel" onPress={() => setInput(null)} />
         </View>
       </>
     );

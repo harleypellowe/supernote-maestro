@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {CREDITS} from './notices';
@@ -14,8 +14,42 @@ export const arrow = (from: string, to: string) =>
 export const capoName = (fret: number) =>
   fret > 0 ? `Capo: fret ${fret}` : 'No capo';
 
-/** Closes Maestro once everything is saved, whichever tab it was changed on. */
+// What tools have to do before Maestro closes, with the innermost screen last.
+const closing: (() => Promise<void>)[] = [];
+
+/**
+ * Saves what is only on the screen before Maestro closes. If it throws, Maestro stays open
+ * the first time, and shows why.
+ */
+export function useBeforeClose(save: () => void | Promise<void>) {
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => {
+    const run = async () => latest.current();
+    closing.push(run);
+    return () => {
+      closing.splice(closing.indexOf(run), 1);
+    };
+  }, []);
+}
+
+/** Closes Maestro once everything is saved, or throws if something could not be. */
+export const closeSafely = async () => {
+  // A tool saves what a screen inside it has just passed on.
+  await Promise.all([...closing].reverse().map(run => run()));
+  await allSaved();
+  await PluginManager.closePluginView();
+};
+
+/** Closes Maestro in any case, after something was written into the note. */
 export const close = async () => {
+  for (const result of await Promise.allSettled(
+    [...closing].reverse().map(run => run()),
+  )) {
+    if (result.status === 'rejected') {
+      console.warn('Saving before closing failed', result.reason);
+    }
+  }
   await allSaved();
   await PluginManager.closePluginView();
 };
@@ -38,6 +72,24 @@ export function Button(props: {
       style={[styles.button, props.narrow && styles.narrow]}
       onPress={props.onPress}>
       <Text style={styles.text}>{props.label}</Text>
+    </Pressable>
+  );
+}
+
+/** A small square button in the top right corner. */
+export function Corner(props: {
+  label: string;
+  name: string;
+  onPress: () => void;
+}): React.JSX.Element {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.name}
+      hitSlop={8}
+      style={styles.square}
+      onPress={props.onPress}>
+      <Text style={styles.sign}>{props.label}</Text>
     </Pressable>
   );
 }
@@ -136,10 +188,14 @@ export function Toggle<T extends string | number>(props: {
   );
 }
 
-/** Where the dictionary comes from, for all tools that use it. */
-export function Credits(props: {onBack: () => void}): React.JSX.Element {
+/** Who made Maestro, and where its dictionaries come from. */
+export function Credits(): React.JSX.Element {
   return (
     <>
+      <View style={styles.group}>
+        <Text style={styles.chord}>Harley Pellowe</Text>
+        <Text style={styles.text}>Creator of Maestro</Text>
+      </View>
       {CREDITS.map(({title, paragraphs}) => (
         <View key={title ?? ''} style={styles.group}>
           {title && <Text style={styles.chord}>{title}</Text>}
@@ -150,9 +206,6 @@ export function Credits(props: {onBack: () => void}): React.JSX.Element {
           ))}
         </View>
       ))}
-      <View style={styles.buttons}>
-        <Button label="Back" onPress={props.onBack} />
-      </View>
     </>
   );
 }
@@ -169,13 +222,12 @@ export const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 16,
     borderBottomWidth: 2,
     borderColor: '#000000',
   },
   tab: {
+    flex: 1,
     minHeight: 56,
-    minWidth: 200,
     paddingHorizontal: 24,
     justifyContent: 'center',
     alignItems: 'center',
@@ -236,6 +288,24 @@ export const styles = StyleSheet.create({
   },
   nextSegment: {borderLeftWidth: 2, borderColor: '#000000'},
   content: {gap: 20},
+  header: {flexDirection: 'row', alignItems: 'center', gap: 16},
+  headerTitle: {flex: 1},
+  square: {
+    width: 56,
+    height: 56,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#000000',
+  },
+  sign: {fontSize: 38, lineHeight: 46, fontWeight: '700', color: '#000000'},
+  // One meaning of a word, with a line over it.
+  meaning: {
+    gap: 8,
+    borderTopWidth: 2,
+    borderColor: '#000000',
+    paddingTop: 16,
+  },
   title: {fontSize: 28, fontWeight: '700', color: '#000000'},
   text: {fontSize: 20, lineHeight: 30, color: '#000000'},
   input: {

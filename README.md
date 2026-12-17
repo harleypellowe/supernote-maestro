@@ -46,7 +46,13 @@ open the same screen. It has two tabs, with a tile for each tool:
   all tools. The button in the toolbar of the note removes the selection, so it can't be used for this.
 * **To start from nothing,** tap **Maestro** in the toolbar of the note, and type.
 
-Tap **All tools**, or the open tab again, to go back to the tiles. Each tool stays as you left it. **Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
+**← Back** goes to the screen you came from, such as from the Thesaurus to your lyrics. Tap the open tab again to go straight to the
+tiles. Each tool stays as you left it. If there is more than fits on the screen, a bar on the right shows where you are.
+
+**×** in the top right corner closes Maestro, and **i** next to it shows the credits. Both **← Back** and **×** keep lyrics and chords that
+you are typing. Only **Cancel** gives them up.
+
+**Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
 selected chords and words that you have not written into the note yet are lost.
 
 ### Type lyrics and chords
@@ -420,4 +426,4 @@ The script says which files to download. `src/thesaurusData.ts` is made by `scri
 
 This is an independent project, not made or endorsed by Supernote. MIT license. The packages inside the
 plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page. The licenses of
-the rhyming dictionary and the thesaurus are also in `src/notices.ts`, and under **Credits** in Maestro.
+the rhyming dictionary and the thesaurus are also in `src/notices.ts`, and in Maestro behind the **i** in the top right corner.

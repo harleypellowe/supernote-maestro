@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {Pressable, Text, TextInput, View} from 'react-native';
+import {useBack} from './back';
 import type {Song} from './arrangement';
 import {timeSignatureOf} from './defaults';
 import {
@@ -21,7 +22,15 @@ import {
   unknownChords,
   type SongLine,
 } from './song';
-import {afterRedraw, Button, close, message, styles} from './ui';
+import {Scroll} from './Scroll';
+import {
+  afterRedraw,
+  Button,
+  close,
+  message,
+  styles,
+  useBeforeClose,
+} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
@@ -182,6 +191,29 @@ export function SequencesView({
     }
   };
 
+  useBack(
+    screen.name === 'working' ||
+      screen.name === 'failed' ||
+      screen.name === 'list'
+      ? null
+      : () =>
+          setScreen(
+            screen.name === 'correct' ? {name: 'check'} : {name: 'list'},
+          ),
+  );
+  // Closing waits for the last change. After an error, a second tap closes Maestro anyway.
+  useBeforeClose(async () => {
+    if (!saveProblem) {
+      try {
+        await saving.current;
+      } catch {
+        throw new Error(
+          'The last change to a sequence could not be saved. Tap × again to close Maestro anyway.',
+        );
+      }
+    }
+  });
+
   /** Closes Maestro once everything is saved. After an error, a second tap closes it anyway. */
   const finish = async () => {
     if (!saveProblem) {
@@ -221,12 +253,12 @@ export function SequencesView({
     );
   }
   return (
-    <ScrollView
+    <Scroll
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       {renderScreen(screen)}
-    </ScrollView>
+    </Scroll>
   );
 
   function renderScreen(shown: Exclude<Screen, {name: 'editor'}>) {
@@ -239,7 +271,6 @@ export function SequencesView({
             <Text style={styles.text}>{shown.text}</Text>
             <View style={styles.buttons}>
               <Button label="Try again" onPress={open} />
-              <Button label="Close" onPress={close} />
             </View>
           </>
         );
@@ -270,7 +301,10 @@ export function SequencesView({
                   )
                 }
               />
-              <Button label="Back" onPress={() => setScreen({name: 'list'})} />
+              <Button
+                label="Cancel"
+                onPress={() => setScreen({name: 'list'})}
+              />
             </View>
           </>
         );
@@ -290,7 +324,10 @@ export function SequencesView({
                 label="Delete it"
                 onPress={() => remove(shown.sequence, shown.songs)}
               />
-              <Button label="Back" onPress={() => setScreen({name: 'list'})} />
+              <Button
+                label="Cancel"
+                onPress={() => setScreen({name: 'list'})}
+              />
             </View>
           </>
         );
@@ -356,7 +393,6 @@ export function SequencesView({
             label="New empty sequence"
             onPress={() => create([emptyBar(usualTime())], usualTime())}
           />
-          <Button label="Close" onPress={finish} />
         </View>
       </>
     );
@@ -417,7 +453,7 @@ export function SequencesView({
               create(bars.length ? bars : [emptyBar(usualTime())], usualTime());
             }}
           />
-          <Button label="Back" onPress={() => setScreen({name: 'list'})} />
+          <Button label="Cancel" onPress={() => setScreen({name: 'list'})} />
         </View>
       </>
     );
@@ -449,7 +485,7 @@ export function SequencesView({
         />
         <View style={styles.buttons}>
           <Button label="Use this line" onPress={use} />
-          <Button label="Back" onPress={() => setScreen({name: 'check'})} />
+          <Button label="Cancel" onPress={() => setScreen({name: 'check'})} />
         </View>
       </>
     );

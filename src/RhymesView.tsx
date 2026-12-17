@@ -8,16 +8,7 @@ import {
   type Rhymes,
   type WordList as Syllables,
 } from './rhymes';
-import {
-  afterRedraw,
-  Button,
-  Choice,
-  close,
-  Credits,
-  message,
-  styles,
-  Toggle,
-} from './ui';
+import {afterRedraw, Button, Choice, message, styles, Toggle} from './ui';
 import type {WrittenWord} from './lines';
 import {
   findReplaced,
@@ -70,8 +61,7 @@ type Screen =
   | {name: 'working'; text: string}
   | {name: 'failed'; text: string}
   // Without rhymes, until there is a word to look up.
-  | {name: 'rhymes'; found: Found | null}
-  | {name: 'credits'};
+  | {name: 'rhymes'; found: Found | null};
 
 interface Found {
   rhymes: Rhymes;
@@ -160,7 +150,6 @@ export function RhymesView({
     [],
   );
 
-  const back = () => setScreen({name: 'rhymes', found: last.current});
   const word = last.current?.rhymes.word;
   return (
     <WordTool
@@ -175,14 +164,7 @@ export function RhymesView({
   function renderScreen() {
     switch (screen.name) {
       case 'working':
-        return (
-          <>
-            <Text style={styles.text}>{screen.text}</Text>
-            <View style={styles.buttons}>
-              <Button label="Close" onPress={close} />
-            </View>
-          </>
-        );
+        return <Text style={styles.text}>{screen.text}</Text>;
       case 'failed':
         return (
           <>
@@ -192,12 +174,9 @@ export function RhymesView({
                 label="Try again"
                 onPress={() => show(...lastTry.current)}
               />
-              <Button label="Close" onPress={close} />
             </View>
           </>
         );
-      case 'credits':
-        return <Credits onBack={back} />;
       case 'rhymes':
         return (
           <>
@@ -215,13 +194,6 @@ export function RhymesView({
               }}
             />
             {screen.found && renderRhymes(screen.found)}
-            <View style={styles.buttons}>
-              <Button
-                label="Credits"
-                onPress={() => setScreen({name: 'credits'})}
-              />
-              <Button label="Close" onPress={close} />
-            </View>
           </>
         );
     }

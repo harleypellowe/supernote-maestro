@@ -1,13 +1,13 @@
 import React, {useState} from 'react';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import {useBack} from './back';
 import {BarView, StrumMark} from './BarView';
 import {parseChord} from './chord';
 import {startShape, TIME_SIGNATURES} from './defaults';
@@ -35,7 +35,8 @@ import {
   type WordPlace,
 } from './sequence';
 import type {Settings} from './settings';
-import {Button, Choice, styles} from './ui';
+import {Scroll} from './Scroll';
+import {Button, Choice, styles, useBeforeClose} from './ui';
 
 interface OpenBar {
   index: number;
@@ -153,6 +154,27 @@ export function SequenceEditor(props: {
     setScreen({name: 'bars'});
   };
 
+  const showBars = () => setScreen({name: 'bars'});
+  // The list of sequences goes back from the bars.
+  useBack(
+    screen.name === 'bars'
+      ? null
+      : () => {
+          if (screen.name === 'bar') {
+            closeBar(screen);
+          } else if (screen.name === 'chord') {
+            setScreen({name: 'bar', index: screen.index, words: screen.words});
+          } else {
+            showBars();
+          }
+        },
+  );
+  useBeforeClose(() => {
+    if (screen.name === 'bar' || screen.name === 'chord') {
+      closeBar(screen);
+    }
+  });
+
   switch (screen.name) {
     case 'bars':
       return renderBars();
@@ -177,7 +199,7 @@ export function SequenceEditor(props: {
               props.notePath,
             )
           }
-          onBack={() => setScreen({name: 'bars'})}
+          onBack={showBars}
           onWriting={props.onWriting}
           onDone={props.onInserted}
         />
@@ -199,7 +221,7 @@ export function SequenceEditor(props: {
     return (
       <>
         <Text style={styles.chord}>{`${sequence.name}, ${timeSignature}`}</Text>
-        <ScrollView style={styles.scroll}>
+        <Scroll style={styles.scroll}>
           <View style={own.bars}>
             {bars.map((bar, i) => (
               <BarView
@@ -218,7 +240,7 @@ export function SequenceEditor(props: {
               />
             ))}
           </View>
-        </ScrollView>
+        </Scroll>
         <View style={styles.footer}>
           {props.problem && <Text style={styles.text}>{props.problem}</Text>}
           {words ? renderWordActions(words) : renderBarActions()}
@@ -347,7 +369,7 @@ export function SequenceEditor(props: {
       setScreen({...open, note: undefined});
     };
     return (
-      <ScrollView
+      <Scroll
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
@@ -433,7 +455,7 @@ export function SequenceEditor(props: {
         <View style={styles.buttons}>
           <Button label="Done" onPress={() => closeBar(open)} />
         </View>
-      </ScrollView>
+      </Scroll>
     );
   }
 
@@ -461,7 +483,7 @@ export function SequenceEditor(props: {
     };
     const names = [...new Set([...props.chords, ...chordNames(bars)])];
     return (
-      <ScrollView
+      <Scroll
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
@@ -504,9 +526,9 @@ export function SequenceEditor(props: {
               onPress={() => choose(null)}
             />
           )}
-          <Button label="Back" onPress={back} />
+          <Button label="Cancel" onPress={back} />
         </View>
-      </ScrollView>
+      </Scroll>
     );
   }
 
@@ -517,7 +539,7 @@ export function SequenceEditor(props: {
       ...(strums > 0 ? [count(strums, 'strum')] : []),
     ].join(' and ');
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
         <Text style={styles.text}>
           Which time signature does this sequence have? The one of the note does
           not change.
@@ -556,9 +578,9 @@ export function SequenceEditor(props: {
               setScreen({name: 'bars'});
             }}
           />
-          <Button label="Back" onPress={() => setScreen({name: 'bars'})} />
+          <Button label="Cancel" onPress={showBars} />
         </View>
-      </ScrollView>
+      </Scroll>
     );
   }
 
@@ -588,7 +610,7 @@ export function SequenceEditor(props: {
         />
         <View style={styles.buttons}>
           <Button label="Use this name" onPress={rename} />
-          <Button label="Back" onPress={() => setScreen({name: 'bars'})} />
+          <Button label="Cancel" onPress={showBars} />
         </View>
       </>
     );
