@@ -238,6 +238,17 @@ With a selection, Maestro changes your handwriting in the note instead of typed 
 
 A line that you correct in My lyrics or Forms is also corrected in the other tools of the Lyrics tab, but not in those of the Music tab.
 
+### Find clichés
+
+Tap **Find clichés** under your lyrics to see worn phrases and overused words in them:
+
+* **White on black** is a cliché, such as `head over heels`.
+* **Underlined** is a word that is in very many songs, such as `baby`, or one that is in at least four different lines of yours. A line
+  that comes back, as in a chorus, counts once.
+
+Tap any word there, and then **Thesaurus** or **Find rhymes**, to look for another one. **Edit lyrics** goes back to typing. Maestro
+has its own list of English phrases and words, so it does not find every cliché. A marked word is not wrong, only worth a second look.
+
 ### Rhyming Dictionary
 
 It has a button for each different word of your lyrics, and starts with the last one, because lines usually rhyme at their end. Type

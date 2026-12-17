@@ -357,6 +357,9 @@ export const styles = StyleSheet.create({
   tick: {flex: 1, backgroundColor: '#000000'},
   chord: {fontSize: 24, fontWeight: '700', color: '#000000'},
   strong: {fontWeight: '700'},
+  underlined: {textDecorationLine: 'underline'},
+  // Lyrics with marks, with room between the lines to tap a word.
+  marked: {lineHeight: 40},
   // Words to tap in a paragraph, with room between the lines for a pen or a finger.
   words: {fontSize: 22, lineHeight: 44, color: '#000000'},
   picked: {backgroundColor: '#000000', color: '#ffffff'},

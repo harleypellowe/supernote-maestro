@@ -2093,6 +2093,37 @@ describe('without a selection', () => {
     expect(visibleInput().props.value).toBe(text);
   });
 
+  test('marks clichés, and replaces a word of one', async () => {
+    const tapMarked = (word: string) =>
+      act(async () => {
+        app.root
+          .findAllByType(Text)
+          .find(t => isVisible(t) && t.props.onPress && textOf(t) === word)!
+          .props.onPress();
+      });
+    await openBlank('My lyrics');
+    await press('Find clichés');
+    expect(textOf(app.root)).toContain('no lyrics to check yet');
+    await press('Edit lyrics');
+    await type('head over heels\nalone at night');
+    await press('Find clichés');
+    expect(textOf(app.root)).toContain('clichés (1)');
+    expect(textOf(app.root)).toContain('common in songs (1)');
+    await tapMarked('night');
+    expect(textOf(app.root)).toContain('Chosen: “night”');
+    await press('Find rhymes');
+    await long();
+    await tapWord('light');
+    await press('Replace “night”');
+    expect(isOpen('My lyrics')).toBe(true);
+    expect(textOf(app.root)).not.toContain('Chosen');
+    await press('Edit lyrics');
+    expect(visibleInput().props.value).toBe('head over heels\nalone at light');
+    await press('Find clichés');
+    await press('← Back');
+    expect(visibleInput().props.value).toBe('head over heels\nalone at light');
+  });
+
   test('has a form before there are lyrics, and does not lose them later', async () => {
     await openBlank('Forms');
     expect(textOf(app.root)).toContain('no lyrics to count yet');

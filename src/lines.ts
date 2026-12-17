@@ -23,7 +23,7 @@ export const hasKeptWords = (text: string | null) =>
   text !== null && text.startsWith(KEPT);
 
 /** Whether a line is there for another reason than to be sung. */
-const isNotSung = (text: string | null) =>
+export const isNotSung = (text: string | null) =>
   // An empty line is only a gap between two verses.
   text === '' || (text !== null && (isChordLine(text) || hasKeptWords(text)));
 
