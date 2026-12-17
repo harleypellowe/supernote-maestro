@@ -11,10 +11,20 @@ export interface LyricLine {
   leftOut: boolean;
 }
 
+// How a line starts that the user keeps words in, to use them later.
+const KEPT = 'Words: ';
+
+export const hasKeptWords = (text: string | null) =>
+  text !== null && text.startsWith(KEPT);
+
+/** Whether a line is there for another reason than to be sung. */
+const isNotSung = (text: string | null) =>
+  // An empty line is only a gap between two verses.
+  text === '' || (text !== null && (isChordLine(text) || hasKeptWords(text)));
+
 export const lineOf = (
   text: string | null,
-  // An empty line is only a gap between two verses.
-  isLeftOut = text === '' || (text !== null && isChordLine(text)),
+  isLeftOut = isNotSung(text),
 ): LyricLine => ({
   text,
   count: text === null ? null : countLine(text),
@@ -24,9 +34,10 @@ export const lineOf = (
 /** The line with another text. */
 export function correctLine(line: LyricLine, text: string): LyricLine {
   const next = lineOf(text);
-  const wasChords = line.text !== null && isChordLine(line.text);
   // What the user chose stays, unless the line turned into chords or into lyrics.
-  return next.leftOut === wasChords ? {...next, leftOut: line.leftOut} : next;
+  return next.leftOut === isNotSung(line.text)
+    ? {...next, leftOut: line.leftOut}
+    : next;
 }
 
 /** The lines that the user typed. Those that were there before stay as they were. */
@@ -77,3 +88,49 @@ export const wordsByLine = (lines: LyricLine[]): string[][] =>
     .filter(line => !line.leftOut && line.text !== null)
     .map(line => splitWords(line.text!))
     .filter(words => words.length > 0);
+
+/** The lyrics with more words at the end, in a line of their own, to use them later. */
+export function keepWords(lines: LyricLine[], words: string[]): LyricLine[] {
+  const last = lines[lines.length - 1];
+  if (last && hasKeptWords(last.text)) {
+    const old = last.text!.slice(KEPT.length).split(', ').filter(Boolean);
+    const all = [...new Set([...old, ...words])];
+    return [...lines.slice(0, -1), lineOf(KEPT + all.join(', '))];
+  }
+  const gap = lines.length > 0 ? [lineOf('')] : [];
+  return [...lines, ...gap, lineOf(KEPT + words.join(', '))];
+}
+
+/** The words that the user keeps at the end of the lyrics. */
+export const keptWords = (lines: LyricLine[]): string[] =>
+  lines.flatMap(({text}) =>
+    hasKeptWords(text) ? splitWords(text!.slice(KEPT.length)) : [],
+  );
+
+/** Whether a word is still where it was, after the lines may have changed. */
+export const isStillThere = (lines: LyricLine[], old: WrittenWord) =>
+  old.line < lines.length &&
+  writtenWords(lines, old.line).some(
+    ({word, position, before}) =>
+      word === old.word && position === old.position && before === old.before,
+  );
+
+/** The new word as it goes in place of the old one, with a capital if that has one. */
+export const inPlaceOf = ({word, before, after}: WrittenWord, next: string) =>
+  before +
+  (/^[A-Z][a-z'’]/.test(word) ? next[0].toUpperCase() + next.slice(1) : next) +
+  after;
+
+/** The lines with another word in place of a written one. */
+export function replaceInLines(
+  lines: LyricLine[],
+  old: WrittenWord,
+  next: string,
+): LyricLine[] {
+  const text = old.parts
+    .map((part, i) => (i === old.position ? inPlaceOf(old, next) : part))
+    .join(' ');
+  return lines.map((line, i) =>
+    i === old.line ? correctLine(line, text) : line,
+  );
+}

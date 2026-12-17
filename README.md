@@ -1,6 +1,6 @@
 # Maestro: songwriting tools for Supernote
 
-Write lyrics and chord names by hand, lasso them and tap **Maestro**. It finds rhymes, counts syllables and compares your lines
+Write lyrics and chord names by hand, lasso them and tap **Maestro**. It finds rhymes and other words, counts syllables and compares your lines
 with a form such as common meter, a haiku or a limerick. It draws chord diagrams into your note as pen strokes, for guitar,
 ukulele, banjo or mandolin, and divides your song into bars.
 
@@ -19,6 +19,7 @@ yet.
 * Finds a capo position that makes the chords easier to play.
 * Remembers the tempo of the song in beats per minute (BPM) and its time signature, and writes them over the first chord.
 * Suggests chords that could come next, or that could replace one, and writes them into the note.
+* Has a rhyming dictionary, a thesaurus, and words for themes such as lost love.
 * Divides a song into bars, with chords, strumming and lyrics in each, and keeps them with the note.
 * Puts those parts in order as a song, with several versions to compare.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
@@ -28,44 +29,55 @@ yet.
 ### Open Maestro
 
 There is one **Maestro** button in the toolbar of the note, and one in the toolbar that appears when you lasso something. Both
-open the same screen, with the same tabs:
+open the same screen. It has two tabs, with a tile for each tool:
 
-| Tab | What it is for |
-| --- | --- |
-| **Lyrics** | Your lines, with their syllables and forms |
-| **Rhymes** | Rhymes for a word |
-| **Chords** | Diagrams, key, capo, transposing, tempo and more |
-| **Sequences** | Parts of a song, divided into bars |
-| **Songs** | Your sequences in order |
+| Tab | Tile | What it is for |
+| --- | --- | --- |
+| **Lyrics** | **My lyrics** | Your lines, with their syllables and forms |
+| | **Rhyming Dictionary** | Rhymes for a word of your lyrics, or any other |
+| | **Thesaurus** | Words that mean the same, nearly the same or the opposite |
+| | **Themes** | Words for subjects such as lost love or leaving home |
+| **Music** | **Song settings** | Title, tempo, key signature, time signature, instrument, tuning and capo |
+| | **Chords** | Diagrams, transposing, ideas and more |
+| | **Sequences** | Parts of a song, divided into bars |
+| | **Songs** | Your sequences in order |
 
 * **To work on what is in the note,** lasso it and tap **Maestro** in the toolbar of the lasso. Maestro reads the selection once, for
-  all tabs. The button in the toolbar of the note removes the selection, so it can't be used for this.
+  all tools. The button in the toolbar of the note removes the selection, so it can't be used for this.
 * **To start from nothing,** tap **Maestro** in the toolbar of the note, and type.
 
-You can switch between the tabs as you like, and each one stays as you left it. Tap the open tab again to go back to its main
-screen. **Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
-selected chords and rhymes that you have not written into the note yet are lost.
+Tap **All tools**, or the open tab again, to go back to the tiles. Each tool stays as you left it. **Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
+selected chords and words that you have not written into the note yet are lost.
 
 ### Type lyrics and chords
 
 Without a selection, you can type in Maestro instead of writing by hand first:
 
-* **Lyrics:** type your lines, with an empty line between verses. Maestro counts the syllables, and a rhyme can replace a word of
-  your lines.
-* **Rhymes:** type any word to see its rhymes.
+* **My lyrics:** type your lines, with an empty line between verses. Maestro counts the syllables. Tap a word to look for another one.
+* **Rhyming Dictionary** and **Thesaurus:** type any word, or tap one of your lyrics.
 * **Chords:** type chords such as `C G Am F`, with a new line for each line of the song. **What comes next?** adds more with a tap.
   Transposing, a capo and other chords work as for handwritten ones, but change only what you typed.
-* **Sequences:** **New from what you typed** puts the first line of chords over the first line of lyrics, and so on.
+* **Sequences:** **New from what you typed** puts the first line of chords over the first line of lyrics, and so on. In a bar, your
+  chords are there as buttons.
 
 **Insert into the note** writes your lyrics, or your chords with diagrams, where the page is free, or on a new page. What is written is
 a copy, so later changes in Maestro do not change it. To have chords over the lyrics, make a sequence and insert that.
 
 Maestro keeps what you typed for this note, until you change it. It is lost if you rename or move the note. When something is
-selected, Maestro shows only the selection.
+selected, the lyrics and chords that Maestro shows are those of the selection.
+
+### Song settings
+
+This tile has everything that is the same for the whole song: **title, tempo, key signature, time signature, instrument, tuning** and
+**capo**. Maestro remembers them for the note, and the other tools use them. The Chords tool has buttons for most of them, too, and it
+does not matter where you change one. The sections below explain each.
+
+The title is at the top of the screen while Maestro is open. New songs get it as their name, and it goes over a song that you insert
+into the note.
 
 ### Chord diagrams
 
-Lasso chord names and open the **Chords** tab. Maestro starts with one shape for each chord, usually the most common
+Lasso chord names and open **Chords** on the Music tab. Maestro starts with one shape for each chord, usually the most common
 one. Tap the chord to pick from up to eight, such as an easier version or one further up the neck.
 Your choice applies to that one diagram, so the same chord can have different shapes in a song.
 
@@ -139,7 +151,7 @@ better. The key does not change your chords or diagrams, and Maestro does not wr
 Tap **Set the tempo** to enter the beats per minute, from 20 to 300. Type a number, or tap **−** and **+**. Maestro remembers it
 for the note and shows it on the button, such as `Tempo: 96 BPM`. There is one tempo for each note. Maestro has no metronome.
 
-**Write it into the note** also writes `96 BPM`, after the time signature if you have set one, over the first chord you selected, with the pen and size of your handwriting.
+If you selected chords and set the tempo in the Chords tool, **Write it into the note** also writes `96 BPM`, after the time signature if you have set one, over the first chord you selected, with the pen and size of your handwriting.
 If there are lyrics under the chords, it leaves room for the diagrams, which then go over the names. The new tempo is selected,
 so you can move or delete it right away. Maestro does not remove an older tempo from the page, so erase that first.
 
@@ -194,19 +206,38 @@ after the last one.
 Diagrams that are already in the note do not change. Delete them before you transpose, and lasso only the
 chord names.
 
-### Lyrics
+### Words for your lyrics
 
-Lasso a word, a line or a whole verse, and tap **Maestro**. The **Lyrics** tab shows your lines, and **Rhymes** finds
-rhymes for their words. A line that you correct on the Lyrics tab is also corrected in Rhymes, but not in the other tabs.
+Lasso a word, a line or a whole verse, and tap **Maestro**, or type your lyrics in **My lyrics**.
 
-### Rhymes
+**Tap any word in My lyrics** to get two buttons: **Find rhymes** opens the Rhyming Dictionary for that word, and **Thesaurus** opens
+the thesaurus for it. Tap a word that you like there, and then choose what to do with it:
 
-The **Rhymes** tab shows rhymes for the last
-word, because lines usually rhyme at their end. Tap another word of the selection to see rhymes for it, or
-**Type a word** if Maestro misread it.
+* **Replace “mother”** puts it where your own word is. The button names the word that goes away. This is there if you came from a word
+  of your lyrics, or tapped one of them in the tool.
+* **Add to the end of my lyrics** keeps it for later. You can choose several words first. They go into a last line that starts with
+  `Words:`. This line is not counted, and does not go into sequences. To take a word out of it, tap **Edit all lyrics**.
+* **Add to the note** writes it on the page.
 
-In a long selection, only the last 12 different words and the last word of each line are there at first. Tap **Show all
-words** for the others. Words that are not in the dictionary are there, too. Lines that are left out on the Lyrics tab are not.
+With a selection, Maestro changes your handwriting in the note instead of typed lyrics:
+
+* **Replace “mother”** writes the new word with your pen and at the size of that word. A comma or another mark right after the word is
+  kept. Maestro removes your word only once the new one is in the note, and **undo does not bring it back**. If it can't tell which
+  strokes are the word, or there is no room for a longer one, it changes nothing and says so. If it can't find the word, lasso only
+  that word.
+* **Add to the note** writes the words as a list, `light, bright, fight`, in Maestro's own letters with your pen. The list goes under
+  the selection, a little further down if the next lines are written on, or else next to it. It never writes over your writing, and
+  it leaves the list selected, so that you can move or delete it. **Undo does not remove it.**
+
+A line that you correct in My lyrics is also corrected in the other tools of the Lyrics tab, but not in those of the Music tab.
+
+### Rhyming Dictionary
+
+It has a button for each different word of your lyrics, and starts with the last one, because lines usually rhyme at their end. Type
+any other word in the box at the top.
+
+In a long text, only the last 40 different words and the last word of each line are there at first. Tap **Show all words** for the
+others. Words that are not in the dictionary are there, too. Lines that are left out in My lyrics are not.
 
 Choose which rhymes to see with the two rows of options. Maestro keeps your choice for the next word, or takes the
 closest one that has rhymes.
@@ -224,24 +255,30 @@ Common words come first. A long list starts with 60 words, and **Show all** has 
 
 Some words are said in more than one way, such as `live`. Maestro then asks how you say it.
 
-Tap a rhyme, and then **Replace “mother”** to write it where your own word is, with your pen and at the size of
-that word. A comma or another mark right after the word is kept. The button names the word that goes away. If
-that word is in the selection more than once, the last one is replaced. Maestro removes your word only once the
-new one is in the note, and **undo does not bring it back**. If it can't tell which strokes are the word, or there
-is no room for a longer one, it changes nothing and says so. If it can't find the word, lasso only that word.
-
-To collect ideas instead, tap one or more words, and then **Add to the note**. Maestro writes them as a list, `light, bright, fight`,
-in its own letters with your pen. The list goes under the selection, a little further down if the next lines
-are written on, or else next to it. It never writes over your writing, and it leaves the list selected, so that
-you can move or delete it. **Undo does not remove it.**
-
 The rhymes are for English, as most
 dictionaries give it for American speech, so some rhymes may not work in your accent. The dictionary has about
 48,000 common words. For a word it does not know, it uses one that ends with the same letters, and says so.
 
+### Thesaurus
+
+Choose a word of your lyrics, or type one. Many words have several meanings, and each has its own list:
+
+* **Same** and **Similar** words can often take the place of yours.
+* **More exact** words say it in a more special way, such as `whisper` for `speak`, and **Broader** ones more generally.
+* **Opposite** words can help with a contrast.
+
+Not every word fits every sentence, so read the line again after replacing one. The thesaurus is for English. Very common words such as
+`the`, and names, are usually not in it.
+
+### Themes
+
+Tap a theme, such as **Lost love** or **Rebelling against parents**, to see about 40 words for it. Tap the words you like, and tap one
+again to remove it. You can go on to other themes and collect more. **Use these** adds them to the end of your lyrics, or writes them
+into the note if you selected something there.
+
 ### Syllables
 
-The **Lyrics** tab shows the number of syllables in each line, with the number for each longer word, as in
+**My lyrics** shows the number of syllables in each line, with the number for each longer word, as in
 `I walk alone (2) tonight (2)`. If more than half of the lines have the same count, the others are marked,
 such as **2 syllables fewer than most**, so that you can find the lines that do not scan.
 
@@ -250,7 +287,7 @@ such as **2 syllables fewer than most**, so that you can find the lines that do 
   `flurbing (2?)`.
 * Lines that have only chord names are left out. Tap **Leave out** for others that are not sung, such as
   `Chorus`, or **Put back** to count a line after all.
-* Tap a line to correct what Maestro read, or to type it as you sing it, and it counts it again.
+* Tap next to the words of a line to correct what Maestro read, or to type it as you sing it, and it counts it again.
 
 The counts come from the same dictionary as the rhymes, so they are for English as it is said in America.
 Maestro does not write anything into the note for this.
@@ -294,7 +331,7 @@ stanza, or make your own form with `ABCB`, if yours are.
 ### Sequences
 
 A sequence is a part of a song, such as a verse, divided into bars. Lasso the chords together with the lyrics under them, tap
-**Maestro**, and then the **Sequences** tab and **New from the selection**. Maestro shows which lines it read as chords and which as
+**Maestro**, and then **Sequences** on the Music tab and **New from the selection**. Maestro shows which lines it read as chords and which as
 lyrics. Correct them if needed, and tap **Make the bars**.
 
 Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
@@ -305,12 +342,13 @@ is missing, tap the line and type it. The sequence starts with the time signatur
   **Paste before** or **Paste after**. The chords, strumming and lyrics go along with the bar.
 * **Lyrics:** tap a word, or the first and the last of several, and then the bar to move them to. Words from an earlier bar go to its
   beginning, and words from a later bar go to its end. The words in between move along, so the lyrics keep their order.
-* **Chords and strumming:** **Edit** shows the bar as eighth notes. Tap one to set a chord there, or to change the strum: down, up
+* **Chords and strumming:** **Edit** shows the bar as eighth notes. Tap one to set a chord there, with a button for each chord
+  from the Chords tool or by typing another one, or to change the strum: down, up
   or none. **Use this strumming in all bars** copies it to the others.
 * **Undo** takes back your changes one by one, until you leave the sequence.
 * **Duplicate** copies a sequence with its lyrics, or only the music for another verse.
 
-Every change is saved right away. To open the sequences of a note again, tap **Maestro** in its toolbar. No selection is needed.
+Every change is saved right away. To open the sequences of a note again, tap **Maestro** in its toolbar and then **Sequences**. No selection is needed.
 Like the other settings, they are lost if you rename or move the note.
 
 **Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a
@@ -324,7 +362,7 @@ no other alphabets. Transposing the chords does not change sequences.
 
 ### Songs
 
-The **Songs** tab, next to **Sequences**, puts your sequences in order, such as Intro, Verse, Chorus, Verse. Make the sequences
+**Songs** puts your sequences in order, such as Intro, Verse, Chorus, Verse. Make the sequences
 first, and give them names with **Rename**. Then tap **New song**, and tap the sequences in the order of the song. You can use one as
 often as you like.
 
@@ -336,7 +374,7 @@ often as you like.
 A song does not copy the sequences. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
 different, duplicate the sequence and use both. Before you delete a sequence, Maestro says which songs it is taken out of.
 
-**Insert into the note** writes the whole song as a chart, with the name of each sequence over its bars. It works as for a single
+**Insert into the note** writes the whole song as a chart, with the title of the song at the top and the name of each sequence over its bars. It works as for a single
 sequence. If a part comes more than once, choose how to write it the next times: **Only the name**, which is shorter and faster, or
 **In full**. The time signature is only written where it changes. A long song needs several pages, and Maestro asks before it adds
 them.
@@ -360,10 +398,10 @@ To update, install the new version over the old one.
 ## Privacy
 
 Maestro has no internet permission. It passes the selected writing to the handwriting recognition of
-the Supernote, and looks up rhymes in a dictionary inside the plugin. It needs permission to read files for your selection, and to write files for the
-diagrams, charts and rhymes, and for replacing names and words.
+the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection, and to write files for the
+diagrams, charts and words, and for replacing names and words.
 
-The instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to.
 
 ## Development
@@ -377,8 +415,9 @@ npm run build:plugin   # creates build/outputs/Maestro.snplg
 
 `src/rhymeData.ts` is made by `scripts/rhyme-data.js` from the
 [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) and [SCOWL](https://wordlist.aspell.net/).
-The script says which files to download.
+The script says which files to download. `src/thesaurusData.ts` is made by `scripts/thesaurus-data.js` from
+[WordNet 3.0](https://wordnet.princeton.edu/). The pictures on the tiles are made by `scripts/tiles.py`.
 
 This is an independent project, not made or endorsed by Supernote. MIT license. The packages inside the
 plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page. The licenses of
-the rhyming dictionary are also in `src/notices.ts`, and under **Credits** in Maestro.
+the rhyming dictionary and the thesaurus are also in `src/notices.ts`, and under **Credits** in Maestro.

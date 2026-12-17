@@ -128,7 +128,7 @@ function layOutRows(
   const title = sections.map(s => s.title ?? '').find(name => !canDraw(name));
   if (title) {
     throw new Error(
-      `Maestro does not have all letters to write the name “${title}”. Nothing was added. Please rename that sequence.`,
+      `Maestro does not have all letters to write the name “${title}”. Nothing was added. Please change it.`,
     );
   }
   const unknown = sections

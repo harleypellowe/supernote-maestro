@@ -19,6 +19,7 @@ import {
   shiftPart,
   type Song,
 } from './arrangement';
+import {titleOf} from './defaults';
 import {planChart} from './insertChart';
 import {InsertView} from './InsertView';
 import type {Sequence} from './sequence';
@@ -42,6 +43,7 @@ export function SongEditor(props: {
 }): React.JSX.Element {
   const {song, sequences} = props;
   const {parts} = song;
+  const title = titleOf(props.settings);
   // How the song was before each change.
   const [history, setHistory] = useState<Song[]>([]);
   const [selectedPart, setSelected] = useState<number | null>(null);
@@ -87,7 +89,10 @@ export function SongEditor(props: {
         hasRepeats={hasRepeats(song)}
         planFor={async (where, diagrams, repeats) =>
           planChart(
-            sectionsOf(song, sequences, props.settings, repeats),
+            [
+              ...(title ? [{title}] : []),
+              ...sectionsOf(song, sequences, props.settings, repeats),
+            ],
             diagrams,
             where,
             props.notePath,
@@ -153,7 +158,7 @@ export function SongEditor(props: {
         )}
         <Text style={styles.text}>
           {sequences.length === 0
-            ? 'This note has no sequences. Make them on the Sequences tab first.'
+            ? 'This note has no sequences. Make them in the Sequences tool first.'
             : selected !== null
             ? `Add after part ${selected + 1}:`
             : parts.length > 0

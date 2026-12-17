@@ -3,7 +3,8 @@ import {Pressable, ScrollView, Text, View} from 'react-native';
 import {lengthOf, outline, type Song} from './arrangement';
 import {newId, newName, type Sequence} from './sequence';
 import {sequenceStore} from './sequenceStore';
-import {readSettings, type Settings} from './settings';
+import type {Settings} from './settings';
+import {titleOf} from './defaults';
 import {SongEditor} from './SongEditor';
 import {songStore} from './songStore';
 import {afterRedraw, Button, close, message, styles} from './ui';
@@ -20,15 +21,15 @@ const OPENING: Screen = {name: 'working', text: 'Opening the songs…'};
 /** The songs of a note, which put its sequences in order. */
 export function SongsView({
   notePath,
+  settings,
   isShown,
-  home,
   onWriting,
 }: {
   notePath: string;
+  /** Of the note. */
+  settings: Settings;
   /** The sequences may have changed whenever this becomes true. */
   isShown: boolean;
-  /** Goes up to show the list again. */
-  home: number;
   /** Says when a song is being written into the note. */
   onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
@@ -36,7 +37,6 @@ export function SongsView({
   const [songs, setSongs] = useState<Song[]>([]);
   const [sequences, setSequences] = useState<Sequence[]>([]);
   const [saveProblem, setSaveProblem] = useState<string>();
-  const openNote = useRef({path: '', settings: new Map() as Settings});
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
   // Goes up with every change here, which is newer than what is being read.
@@ -54,11 +54,9 @@ export function SongsView({
     try {
       const saved = await songStore.load(notePath);
       const {items} = await sequenceStore.load(notePath);
-      const settings = await readSettings(notePath);
       if (id !== task.current) {
         return;
       }
-      openNote.current = {path: notePath, settings};
       setSequences(items);
       if (before === changes.current && !isUnsaved.current) {
         setSongs(saved.items);
@@ -86,15 +84,9 @@ export function SongsView({
     }
   }, [load, isShown]);
 
-  useEffect(() => {
-    setScreen(old =>
-      old.name === 'working' || old.name === 'failed' ? old : {name: 'list'},
-    );
-  }, [home]);
-
   const save = (song: Song) => {
     changes.current++;
-    const result = songStore.save(openNote.current.path, song).then(
+    const result = songStore.save(notePath, song).then(
       () => {
         isUnsaved.current = false;
         setSaveProblem(undefined);
@@ -114,7 +106,13 @@ export function SongsView({
   };
 
   const create = (parts: string[]) => {
-    const song = {id: newId(songs), name: newName(songs, 'Song'), parts};
+    const title = titleOf(settings);
+    const name = !title
+      ? newName(songs, 'Song')
+      : songs.some(song => song.name === title)
+      ? newName(songs, title, 2)
+      : title;
+    const song = {id: newId(songs), name, parts};
     setSongs([...songs, song]);
     save(song);
     setScreen({name: 'editor', id: song.id});
@@ -126,7 +124,7 @@ export function SongsView({
     setScreen({name: 'working', text: `Deleting ${name}…`});
     let problem: string | undefined;
     try {
-      await songStore.remove(openNote.current.path, id);
+      await songStore.remove(notePath, id);
       setSongs(old => old.filter(song => song.id !== id));
     } catch (e) {
       console.warn('Deleting a song failed', e);
@@ -164,8 +162,8 @@ export function SongsView({
         key={opened.id}
         song={opened}
         sequences={sequences}
-        notePath={openNote.current.path}
-        settings={openNote.current.settings}
+        notePath={notePath}
+        settings={settings}
         problem={saveProblem}
         onChange={song => {
           setSongs(old => old.map(s => (s.id === song.id ? song : s)));
@@ -226,7 +224,7 @@ export function SongsView({
             ? 'The songs of this note. Tap one to open it. To try another order, duplicate it first.'
             : 'This note has no songs yet. A song puts your sequences in order, such as Intro, Verse, Chorus, Verse. You can make several, to compare them.'}
           {sequences.length === 0
-            ? ' Make some sequences first, on the Sequences tab.'
+            ? ' Make some sequences first, in the Sequences tool.'
             : ''}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}

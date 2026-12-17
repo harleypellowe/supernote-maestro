@@ -137,8 +137,8 @@ async function open(...texts: string[]) {
   await act(wait);
   // Each tab starts its work a moment after it opens.
   await act(wait);
-  if (texts.length > 0 && !isOpen('Chords')) {
-    await press('Chords');
+  if (texts.length > 0) {
+    await go('Chords');
     await act(wait);
   }
 }
@@ -160,13 +160,39 @@ const press = (label: string) =>
       .find(
         button =>
           isVisible(button) &&
-          (button.props.accessibilityRole === 'tab'
-            ? textOf(button) === label
+          // “A” is not “All tools”.
+          (button.props.accessibilityRole === 'tab' || label.length === 1
+            ? textOf(button).split(' ')[0] === label
             : textOf(button).startsWith(label)),
       )!
       .props.onPress();
     await wait();
   });
+const LYRIC_TOOLS = ['My lyrics', 'Rhyming Dictionary', 'Thesaurus', 'Themes'];
+/** Whether the tool with this name is on the screen. */
+const isOpen = (title: string) =>
+  textOf(app.root).includes(`All tools ${title}`);
+const openTab = () =>
+  textOf(
+    app.root
+      .findAllByType(Pressable)
+      .find(
+        b =>
+          b.props.accessibilityRole === 'tab' &&
+          b.props.accessibilityState.selected,
+      )!,
+  );
+/** Opens a tool with its tile. */
+const go = async (title: string) => {
+  const tab = LYRIC_TOOLS.includes(title) ? 'Lyrics' : 'Music';
+  if (openTab() !== tab) {
+    await press(tab);
+  }
+  if (labels().includes('All tools')) {
+    await press('All tools');
+  }
+  await press(title);
+};
 const visibleInput = () => app.root.findAllByType(TextInput).find(isVisible)!;
 const type = (text: string) =>
   act(async () => visibleInput().props.onChangeText(text));
@@ -366,7 +392,8 @@ test('remembers the tuning of the note', async () => {
   expect(mockFolders.size).toBe(0);
 });
 
-const labels = () => app.root.findAllByType(Pressable).map(textOf);
+const labels = () =>
+  app.root.findAllByType(Pressable).filter(isVisible).map(textOf);
 
 test('remembers the instrument of the note, with its own shapes', async () => {
   await open('C');
@@ -931,6 +958,7 @@ const fret = (name: string) =>
 /** The best one for these chords is on fret 1. */
 const useFret3 = async () => {
   await press('Find a capo');
+  await act(wait);
   expect(textOf(app.root)).toContain('Capo: fret 1');
   await fret('One fret up');
   await fret('One fret up');
@@ -940,6 +968,7 @@ const useFret3 = async () => {
 test('finds a capo, and draws the shapes to play with it', async () => {
   await open('Bb', 'F', 'Gm', 'Eb');
   await press('Find a capo');
+  await act(wait);
   expect(textOf(app.root)).toContain('Capo: fret 3 G D Em C No barre chords');
   expect(textOf(app.root)).toContain('Bb → G');
   await press('Use this capo');
@@ -963,6 +992,7 @@ test('finds a capo, and draws the shapes to play with it', async () => {
 test('lets the user choose any fret up to 7, or no capo', async () => {
   await open('G', 'C', 'D');
   await press('Find a capo');
+  await act(wait);
   expect(textOf(app.root)).toContain('No capo makes these chords much easier');
   await fret('One fret down');
   expect(textOf(app.root)).toContain('Use no capo');
@@ -973,6 +1003,7 @@ test('lets the user choose any fret up to 7, or no capo', async () => {
   await press('Use this capo');
   expect(textOf(app.root)).toContain('Capo: fret 7');
   await press('Capo: fret 7');
+  await act(wait);
   for (let i = 0; i < 7; i++) {
     await fret('One fret down');
   }
@@ -1056,12 +1087,6 @@ test('does not offer to insert nothing', async () => {
   expect(textOf(app.root)).not.toContain('Insert');
 });
 
-// Whether the tab is the open one.
-const isOpen = (tab: string) =>
-  app.root
-    .findAllByType(Pressable)
-    .find(b => b.props.accessibilityRole === 'tab' && textOf(b) === tab)!.props
-    .accessibilityState.selected;
 const hasTabs = () =>
   app.root
     .findAllByType(Pressable)
@@ -1073,8 +1098,15 @@ describe('rhymes', () => {
     await act(async () => {
       app = renderer.create(<App />);
     });
+    await act(wait);
+    await go('Rhyming Dictionary');
     // Loading the dictionary takes a moment.
-    await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
+    await act(
+      () =>
+        new Promise<void>(resolve =>
+          setTimeout(resolve, isLoaded() ? 400 : 1500),
+        ),
+    );
     // The lookup starts once the tab is there.
     await act(wait);
   };
@@ -1196,7 +1228,6 @@ describe('rhymes', () => {
     expect(canReplace()).toBe(false);
     await tapWord('bright');
     expect(canReplace()).toBe(true);
-    await press('Type a word');
     await type('kite');
     await press('Find rhymes');
     await act(wait);
@@ -1291,11 +1322,12 @@ describe('rhymes', () => {
   });
 
   test('says why words are missing, and shows them on request', async () => {
-    await rhymesFor(
-      'zero one two three four five six seven eight nine ten eleven twelve thirteen',
-    );
-    expect(screenText()).toContain('only the last 12 different words');
-    expect(screenText()).toContain('2 more are not shown.');
+    // Different words with two letters, such as "ab" and "ba".
+    const letters = [...'abcdefg'];
+    const words = letters.flatMap(x => letters.map(y => x + y)).slice(0, 42);
+    await rhymesFor(`zero ${words.join(' ')}`);
+    expect(screenText()).toContain('only the last 40 different words');
+    expect(screenText()).toContain('3 more are not shown.');
     expect(buttons()).not.toContain('zero');
     await press('Show all words');
     expect(buttons()).toContain('zero');
@@ -1324,14 +1356,11 @@ describe('syllables', () => {
     await act(async () => {
       app = renderer.create(<App />);
     });
+    await act(wait);
+    await go('My lyrics');
     // Loading the dictionary takes a moment, but only the first time.
     const ms = isLoaded() ? 400 : 1500;
     await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
-    // A single line opens the rhymes, and one with chords the chords.
-    if (!isOpen('Lyrics')) {
-      await press('Lyrics');
-      await act(wait);
-    }
   };
   const lineButton = (n: number) =>
     app.root
@@ -1467,8 +1496,8 @@ describe('syllables', () => {
     await pressNamed('Find rhymes for line 3');
     await act(wait);
     expect(textOf(app.root)).toContain('Rhymes for “night”');
-    expect(isOpen('Rhymes')).toBe(true);
-    await press('Lyrics');
+    expect(isOpen('Rhyming Dictionary')).toBe(true);
+    await go('My lyrics');
     expect(textOf(app.root)).toContain('Form: Common meter');
 
     await pressNamed('Find rhymes for line 3');
@@ -1553,9 +1582,13 @@ describe('lyrics', () => {
     await act(async () => {
       app = renderer.create(<App />);
     });
+    await act(wait);
+  };
+  const openRhymes = async (...lines: (string | null)[]) => {
+    await openLyrics(...lines);
+    await go('Rhyming Dictionary');
     const ms = isLoaded() ? 400 : 1500;
     await act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
-    await act(wait);
   };
   const named = (name: string) =>
     app.root
@@ -1577,47 +1610,57 @@ describe('lyrics', () => {
   });
 
   test.each([
-    ['Rhymes', ['the city sleeps']],
-    ['Rhymes', [null]],
+    ['Lyrics', ['the city sleeps']],
+    ['Lyrics', [null]],
     ['Lyrics', ['the city sleeps', 'tonight']],
-    ['Chords', ['C G']],
-    ['Chords', ['C G', 'the city sleeps']],
-  ])('opens %s for %j', async (tab, lines) => {
+    ['Music', ['C G']],
+    ['Music', ['C G', 'the city sleeps']],
+  ])('shows the tiles of %s for %j', async (tab, lines) => {
     await openLyrics(...lines);
-    for (const name of ['Lyrics', 'Rhymes', 'Chords', 'Sequences', 'Songs']) {
-      expect(isOpen(name)).toBe(name === tab);
-    }
+    expect(openTab()).toBe(tab);
+    expect(labels()).not.toContain('All tools');
   });
 
-  test('keeps each tab as it was', async () => {
-    await openLyrics('I walk at night', 'C G', 'the day');
-    await press('Lyrics');
-    await act(wait);
-    await press('Form');
-    await press('Rhymes');
-    await act(wait);
+  test('keeps each tool as it was', async () => {
+    await openRhymes('I walk at night', 'C G', 'the day');
     expect(textOf(app.root)).toContain('Rhymes for “day”');
     await press('night');
     await act(wait);
     await tap('light');
+    await go('My lyrics');
+    await press('Form');
+    await go('Chords');
+    await act(wait);
+    // Back on the other tab, the last tool is still open.
     await press('Lyrics');
     expect(textOf(app.root)).toContain('Choose a form');
     expect(textOf(app.root)).not.toContain('Rhymes for');
-    // The open tab goes back to its main screen.
+    // The open tab goes back to its tiles.
     await press('Lyrics');
-    expect(textOf(app.root)).toContain('Form: none');
-    await press('Rhymes');
+    expect(labels()).toEqual([
+      'Lyrics',
+      'Music',
+      'My lyrics',
+      'Rhyming Dictionary',
+      'Thesaurus',
+      'Themes',
+      'Close',
+    ]);
+    await go('Rhyming Dictionary');
     expect(textOf(app.root)).toContain('Rhymes for “night”');
     expect(textOf(app.root)).toContain('light');
   });
 
   test('uses corrected lines for the rhymes', async () => {
     await openLyrics('I walk at nite', 'Chorus');
+    await go('My lyrics');
+    await act(wait);
+    await act(wait);
     await act(async () => named('Leave out line 2').props.onPress());
     await act(async () => named('Correct line 1').props.onPress());
     await type('I walk at dawn');
     await press('Count');
-    await press('Rhymes');
+    await go('Rhyming Dictionary');
     await act(wait);
     const text = textOf(app.root);
     expect(text).toContain('Rhymes for “dawn”');
@@ -1626,7 +1669,7 @@ describe('lyrics', () => {
   });
 
   test('hides the tabs while writing, and shows them if it fails', async () => {
-    await openLyrics('night');
+    await openRhymes('night');
     await tap('light');
     let fail = () => {};
     jest.mocked(writeWords).mockImplementationOnce(
@@ -1643,7 +1686,7 @@ describe('lyrics', () => {
   });
 
   test('a write that ends late does not close a new screen', async () => {
-    await openLyrics('night');
+    await openRhymes('night');
     await tap('light');
     let finish = () => {};
     jest
@@ -1660,10 +1703,10 @@ describe('lyrics', () => {
 
   test('stays on the tab when reading again', async () => {
     await openLyrics('night');
-    await press('Lyrics');
+    await go('My lyrics');
     await press('Read again');
     await act(wait);
-    expect(isOpen('Lyrics')).toBe(true);
+    expect(isOpen('My lyrics')).toBe(true);
   });
 });
 
@@ -1673,11 +1716,11 @@ describe('one tool for everything', () => {
       .findAllByType(Pressable)
       .filter(b => b.props.accessibilityRole === 'tab')
       .map(textOf);
-  const ALL = ['Lyrics', 'Rhymes', 'Chords', 'Sequences', 'Songs'];
+  const ALL = ['Lyrics', 'Music'];
 
   // 301 and 302 are from earlier versions.
   test.each([300, 301, 302, 303])(
-    'button %d shows all tabs for a selection',
+    'button %d shows both tabs for a selection',
     async button => {
       mockButton = button;
       await open('C', 'G');
@@ -1695,7 +1738,9 @@ describe('one tool for everything', () => {
       mockButton = button;
       await open();
       expect(tabs()).toEqual(ALL);
-      expect(isOpen('Lyrics')).toBe(true);
+      expect(openTab()).toBe('Lyrics');
+      await go('My lyrics');
+      await act(wait);
       expect(textOf(app.root)).toContain('Type your lyrics');
     },
   );
@@ -1709,6 +1754,7 @@ describe('one tool for everything', () => {
     expect(textOf(app.root)).toBe('Maestro');
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1100)));
     await act(wait);
+    await go('Chords');
     await act(wait);
     expect(textOf(app.root)).toContain('Insert');
   });
@@ -1719,31 +1765,31 @@ describe('one tool for everything', () => {
     await press('Transpose');
     await press('+');
     await press('Use these chords');
-    await press('Lyrics');
+    await go('My lyrics');
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
     expect(textOf(app.root)).toContain('C G (left out)');
     expect(textOf(app.root)).toContain('alone (2) tonight (2)');
-    await press('Sequences');
+    await go('Sequences');
     await act(wait);
     await press('New from the selection');
     await press('Make the bars');
     // Reading the lines again does not touch the other tabs.
-    await press('Lyrics');
+    await go('My lyrics');
     await press('Read again');
     await act(wait);
-    await press('Chords');
+    await go('Chords');
     expect(textOf(app.root)).toContain('C → Db');
-    await press('Sequences');
+    await go('Sequences');
     expect(textOf(app.root)).toContain('Sequence 1');
     expect(readSelection).toHaveBeenCalledTimes(2);
   });
 
   test('saves a sequence before it closes from another tab', async () => {
     await open('C');
-    await press('Sequences');
+    await go('Sequences');
     await act(wait);
     await press('New empty sequence');
-    await press('Chords');
+    await go('Chords');
     await press('Close');
     expect(mockClose).toHaveBeenCalledTimes(1);
     expect([...mockFolders].some(f => f.includes('/sequences/'))).toBe(true);
@@ -1761,6 +1807,8 @@ describe('one tool for everything', () => {
     expect(textOf(app.root)).toContain('Reading the selection failed');
     expect(hasTabs()).toBe(false);
     await press('Try again');
+    await act(wait);
+    await go('Chords');
     await act(wait);
     expect(textOf(app.root)).toContain('Insert');
   });
@@ -1782,7 +1830,7 @@ describe('without a selection', () => {
     mockTexts = [];
     await open();
     if (tab) {
-      await press(tab);
+      await go(tab);
       await act(wait);
     }
   };
@@ -1792,14 +1840,14 @@ describe('without a selection', () => {
     await press('Use these chords');
   };
   const typeLyrics = async (text: string) => {
-    await openBlank('Lyrics');
+    await openBlank('My lyrics');
     await type(text);
     await press('Use these lyrics');
     await long();
   };
-  const reopenBlank = async () => {
+  const reopenBlank = async (title?: string) => {
     await act(() => app.unmount());
-    await openBlank();
+    await openBlank(title);
   };
   const tapWord = (word: string) =>
     act(async () =>
@@ -1823,14 +1871,16 @@ describe('without a selection', () => {
     expect(labels()).not.toContain('Replace names');
 
     await reopenBlank();
-    expect(isOpen('Chords')).toBe(true);
+    expect(openTab()).toBe('Music');
+    await go('Chords');
+    await act(wait);
     expect(shapes()).toHaveLength(4);
     await press('Edit all chords');
     expect(visibleInput().props.value).toBe('C G Am\nF');
 
     mockPath = '/Note/Other.note';
     await reopenBlank();
-    expect(isOpen('Lyrics')).toBe(true);
+    expect(openTab()).toBe('Lyrics');
   });
 
   test('transposes, replaces, adds and removes typed chords', async () => {
@@ -1871,7 +1921,7 @@ describe('without a selection', () => {
     await press('+');
     await press('Use these chords');
     expect(labels()).toContain('Key: D major');
-    await reopenBlank();
+    await reopenBlank('Chords');
     expect(labels()).toContain('Key: D major');
   });
 
@@ -1892,15 +1942,14 @@ describe('without a selection', () => {
     await press('Edit all lyrics');
     const text = 'I walk alone tonight\n\nthe city sleeps';
     expect(visibleInput().props.value).toBe(text);
-    // Going to the main screen of the tab does not lose what is being typed.
+    // Going to the tiles and back does not lose what is being typed.
     await type(`${text} now`);
-    await press('Lyrics');
+    await go('My lyrics');
     await press('Use these lyrics');
     expect(textOf(app.root)).toContain('sleeps now');
 
-    await reopenBlank();
+    await reopenBlank('My lyrics');
     await long();
-    expect(isOpen('Lyrics')).toBe(true);
     expect(textOf(app.root)).toContain('sleeps now');
     await press('Insert into the note');
     mockHasRoom = false;
@@ -1915,19 +1964,19 @@ describe('without a selection', () => {
   });
 
   test('keeps the first lyrics if the user closes at once', async () => {
-    await openBlank('Lyrics');
+    await openBlank('My lyrics');
     await type('the city sleeps');
     await press('Close');
     await long();
     expect(mockClose).toHaveBeenCalledTimes(1);
-    await reopenBlank();
+    await reopenBlank('My lyrics');
     await long();
     expect(textOf(app.root)).toContain('sleeps');
   });
 
   test('finds rhymes for any word, and adds them to the page', async () => {
-    await openBlank('Rhymes');
-    expect(textOf(app.root)).toContain('Which word should rhyme?');
+    await openBlank('Rhyming Dictionary');
+    expect(textOf(app.root)).toContain('Once you have typed lyrics');
     expect(textOf(app.root)).not.toContain('could not read');
     await type('night');
     await press('Find rhymes');
@@ -1946,37 +1995,202 @@ describe('without a selection', () => {
   });
 
   test('replaces a word of the typed lyrics with a rhyme', async () => {
-    await openBlank('Rhymes');
-    await press('Lyrics');
+    await openBlank('Rhyming Dictionary');
+    await go('My lyrics');
     await type('I walk at night,\nthe day');
     await press('Use these lyrics');
     await long();
-    await press('Rhymes');
+    await go('Rhyming Dictionary');
     await act(wait);
-    // The lyrics came after the tab was opened.
+    // The lyrics came after the tool was opened.
     expect(textOf(app.root)).toContain('Rhymes for “day”');
     await press('night');
     await act(wait);
     await tapWord('light');
     await press('Replace “night”');
-    expect(textOf(app.root)).toContain('Line 1 of your lyrics now has “light”');
+    expect(textOf(app.root)).toContain('The line is now “I walk at light,”');
     expect(replaceWord).not.toHaveBeenCalled();
     expect(mockClose).not.toHaveBeenCalled();
-    await press('Lyrics');
+    await go('My lyrics');
     await press('Edit all lyrics');
     expect(visibleInput().props.value).toBe('I walk at light,\nthe day');
   });
 
+  const inputNamed = (name: string) =>
+    app.root
+      .findAllByType(TextInput)
+      .find(node => isVisible(node) && node.props.accessibilityLabel === name)!;
+  const pressNamed = (name: string) =>
+    act(async () => {
+      app.root
+        .findAllByType(Pressable)
+        .find(b => isVisible(b) && b.props.accessibilityLabel === name)!
+        .props.onPress();
+      await wait();
+    });
+
+  test('goes from a word of the lyrics to its rhymes, and back with a new word', async () => {
+    await typeLyrics('Night after night,\nthe day');
+    expect(labels()).not.toContain('Find rhymes');
+    // The first one, although the same word comes again.
+    await press('Night');
+    expect(textOf(app.root)).toContain('“Night”');
+    await press('Find rhymes');
+    await long();
+    expect(isOpen('Rhyming Dictionary')).toBe(true);
+    expect(textOf(app.root)).toContain('Rhymes for “night”');
+    // Looking up another word does not change which one is replaced.
+    await act(async () => inputNamed('Any word').props.onChangeText('kite'));
+    await press('Find rhymes');
+    await long();
+    expect(textOf(app.root)).toContain('Rhymes for “kite”');
+    await tapWord('light');
+    await press('Replace “Night”');
+    expect(isOpen('My lyrics')).toBe(true);
+    expect(textOf(app.root)).toContain('The line is now “Light after night,”');
+    await press('Edit all lyrics');
+    expect(visibleInput().props.value).toBe('Light after night,\nthe day');
+  });
+
+  test('looks up a word of the lyrics in the thesaurus, and keeps another one', async () => {
+    await typeLyrics('do not cry');
+    await press('cry');
+    await press('Thesaurus');
+    await long();
+    expect(isOpen('Thesaurus')).toBe(true);
+    expect(textOf(app.root)).toContain('Other words for “cry”');
+    await tapWord('weep');
+    expect(labels()).toContain('Replace “cry”');
+    await press('Add to the end of my lyrics');
+    expect(textOf(app.root)).toContain('At the end of your lyrics now: weep');
+    await press('Show my lyrics');
+    expect(textOf(app.root)).toContain('Words weep');
+    // It does not count as a line to sing.
+    expect(textOf(app.root)).toContain('Type several lines to compare');
+    await press('Edit all lyrics');
+    expect(visibleInput().props.value).toBe('do not cry\n\nWords: weep');
+  });
+
+  test('collects words from themes, and adds them to the lyrics', async () => {
+    await openBlank('Themes');
+    await press('Lost love');
+    await press('ghost');
+    await press('ache');
+    await press('echo');
+    await press('ache');
+    await press('Next theme');
+    await press('anchor');
+    await press('All themes');
+    expect(textOf(app.root)).toContain('2 chosen');
+    await press('Use these');
+    await long();
+    expect(textOf(app.root)).toContain('now: ghost, echo, anchor');
+    expect(textOf(app.root)).not.toContain('chosen');
+    await reopenBlank('My lyrics');
+    await long();
+    await press('Edit all lyrics');
+    expect(visibleInput().props.value).toBe('Words: ghost, echo, anchor');
+    // They are there to look up, too.
+    await go('Rhyming Dictionary');
+    await act(wait);
+    expect(labels()).toContain('ghost');
+  });
+
+  test('has the typed chords as buttons for a bar', async () => {
+    await typeChords('C G Am F');
+    await go('Sequences');
+    await act(wait);
+    await press('New empty sequence');
+    await pressNamed('Bar 1');
+    await press('Edit');
+    await pressNamed('Chord 1: none');
+    expect(labels()).toEqual(expect.arrayContaining(['C', 'G', 'Am', 'F']));
+    await press('Am');
+    expect(textOf(app.root)).toContain('1 Am');
+    // Also those that come later.
+    await go('Chords');
+    await press('Edit all chords');
+    await type('C G Am F\nDm7');
+    await press('Use these chords');
+    await go('Sequences');
+    await pressNamed('Chord 2: none');
+    await press('Dm7');
+    await press('Done');
+    expect(textOf(app.root)).toContain('Am Dm7');
+  });
+
+  test('has settings for the whole song, which all tools use', async () => {
+    await openBlank('Song settings');
+    await press('Title');
+    await type('Night Train');
+    await press('Use this title');
+    expect(textOf(app.root)).toContain('Maestro: Night Train');
+    await press('Time signature');
+    await press('6/8');
+    await press('Use this time signature');
+    await press('Key signature');
+    expect(textOf(app.root)).toContain('C major has no sharps or flats');
+    await pressNamed('D major');
+    await press('Use this key');
+    expect(textOf(app.root)).toContain('D major, 2 sharps');
+    await press('Capo');
+    await act(wait);
+    await press('+');
+    await press('Use this capo');
+    await press('Tempo');
+    await type('90');
+    await press('Use this tempo');
+    await go('Sequences');
+    await act(wait);
+    await press('New empty sequence');
+    expect(textOf(app.root)).toContain('Sequence 1, 6/8');
+    await go('Songs');
+    await act(wait);
+    await press('New song');
+    expect(textOf(app.root)).toContain('Night Train, 0 parts');
+    await pressNamed('Add Sequence 1');
+    await press('Insert into the note');
+    await press('Insert on this page');
+    expect(
+      jest.mocked(planChart).mock.calls[0][0].map(section => section.title),
+    ).toEqual(['Night Train', 'Sequence 1']);
+
+    await reopenBlank('Song settings');
+    const text = textOf(app.root);
+    expect(text).toContain('Maestro: Night Train');
+    expect(text).toContain('Tempo 90 BPM');
+    expect(text).toContain('Capo Fret 1');
+    await press('Title');
+    await press('Remove the title');
+    expect(textOf(app.root)).not.toContain('Night Train');
+  });
+
+  test('changes the diagrams of the chords with the settings', async () => {
+    await typeChords('C');
+    await go('Song settings');
+    expect(textOf(app.root)).toContain('Your chords suggest C major');
+    await press('Instrument');
+    await press('Ukulele');
+    await press('Use this instrument');
+    await go('Chords');
+    expect(labels()).toContain('Instrument: Ukulele');
+    expect(shapes()).toEqual(['0,0,0,3']);
+    await press('Set the tempo');
+    await press('Use this tempo');
+    await go('Song settings');
+    expect(textOf(app.root)).toContain('120 BPM');
+  });
+
   test('makes a sequence from typed chords and lyrics', async () => {
     await typeChords('C G');
-    await press('Sequences');
+    await go('Sequences');
     await act(wait);
     expect(labels()).toContain('New from what you typed');
-    await press('Lyrics');
+    await go('My lyrics');
     await type('one two');
     await press('Use these lyrics');
     await long();
-    await press('Sequences');
+    await go('Sequences');
     await press('New from what you typed');
     await press('Make the bars');
     const text = textOf(app.root);
@@ -2023,7 +2237,7 @@ describe('sequences', () => {
     });
   /** The list, which opens a moment after the tab. */
   const openSequences = async () => {
-    await press('Sequences');
+    await go('Sequences');
     await act(wait);
   };
   const makeBars = async () => {
@@ -2045,6 +2259,7 @@ describe('sequences', () => {
     mockButton = 303;
     mockLyrics = [];
     await open();
+    await openSequences();
     await press('Sequence 1');
     expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
     mockPath = '/Note/Other.note';
@@ -2243,7 +2458,7 @@ describe('sequences', () => {
 
   describe('songs', () => {
     const openSongs = async () => {
-      await press('Songs');
+      await go('Songs');
       await act(wait);
     };
     const parts = () =>
@@ -2325,14 +2540,14 @@ describe('sequences', () => {
       await press('New song');
       await pressNamed('Add Sequence 1');
       await pressNamed('Add Sequence 2');
-      await press('Sequences');
+      await go('Sequences');
       await press('Done');
       await press('Sequence 1');
       await pressNamed('Bar 1');
       await press('Delete');
       await openSongs();
       expect(textOf(app.root)).toContain('Song 1, 2 parts, 5 bars');
-      await press('Sequences');
+      await go('Sequences');
       await press('Done');
       await pressNamed('Delete Sequence 2');
       expect(textOf(app.root)).toContain('also taken out of Song 1');
@@ -2385,7 +2600,7 @@ describe('sequences', () => {
       mockFails = true;
       await pressNamed('Add Sequence 1');
       expect(textOf(app.root)).toContain('could not be saved');
-      await press('Sequences');
+      await go('Sequences');
       await openSongs();
       expect(parts()).toEqual(['1: Sequence 1']);
       mockFails = false;
@@ -2396,14 +2611,13 @@ describe('sequences', () => {
 
   test('keeps both tabs, and leaves lyrics out of the chords', async () => {
     await makeBars();
-    await press('Chords');
+    await go('Chords');
     expect(shapes()).toHaveLength(3);
     await press('Read them as chords');
     expect(textOf(app.root)).toContain('Not a chord: “one”');
-    await press('Sequences');
+    await go('Sequences');
     expect(bars()).toHaveLength(3);
-    // Once more, to go back to the list.
-    await openSequences();
+    await press('Done');
     expect(textOf(app.root)).toContain('3 bars in 4/4');
   });
 });

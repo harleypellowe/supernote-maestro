@@ -1,6 +1,6 @@
 import type {Chord} from './chord';
 import type {Key} from './key';
-import {saveSetting, type Settings} from './settings';
+import {canSave, saveSetting, type Settings} from './settings';
 import {shapeOnFour, shapesOnFour} from './fourStrings';
 import {chordKey, shapeOf, shapesOf, type Shape} from './shapes';
 import {transposeChords} from './transpose';
@@ -21,6 +21,7 @@ const CAPO = 'capo';
 const TEMPO = 'tempo';
 const TIME_SIGNATURE = 'time';
 const FORM = 'form';
+const TITLE = 'title';
 
 /** The highest fret for a capo. Further up, a guitar sounds thin and has little room. */
 export const MAX_CAPO = 7;
@@ -128,6 +129,22 @@ export const saveTempo = (
 
 const tempoValue = (tempo: number | null) =>
   tempo === null ? null : String(tempo);
+
+/** The title of the song in this note, or null if the user has not set it. */
+export const titleOf = (settings: Settings): string | null =>
+  settings.get(TITLE) || null;
+
+/** The settings with another title, or without one, which are not saved yet. */
+export const withTitle = (settings: Settings, title: string | null): Settings =>
+  withSetting(settings, TITLE, title);
+
+/** Whether the title is short enough to be saved. */
+export const canSaveTitle = (title: string) => canSave(TITLE, title);
+
+export const saveTitle = (
+  notePath: string,
+  title: string | null,
+): Promise<void> => saveSetting(notePath, TITLE, title);
 
 /** The time signature of the song in this note, or null if the user has not set it. */
 export function timeSignatureOf(settings: Settings): string | null {

@@ -141,6 +141,19 @@ export function tonicName({tonic, minor}: Key, chords: Chord[]): string {
 export const keyName = (key: Key, chords: Chord[]) =>
   `${tonicName(key, chords)} ${key.minor ? 'minor' : 'major'}`;
 
+/** The sharps or flats at the start of a staff in this key, such as "2 sharps". */
+export function signatureOf(key: Key, chords: Chord[]): string {
+  const major = key.minor ? key.tonic + 3 : key.tonic;
+  // Every fifth up from C major adds a sharp.
+  const sharps = (major * 7) % 12;
+  if (sharps === 0) {
+    return 'no sharps or flats';
+  }
+  const isSharp = sharps < 6 || tonicName(key, chords).includes('#');
+  const count = isSharp ? sharps : 12 - sharps;
+  return `${count} ${isSharp ? 'sharp' : 'flat'}${count === 1 ? '' : 's'}`;
+}
+
 const DEGREES = {
   major: 'I bII II bIII III IV #IV V bVI VI bVII VII'.split(' '),
   // Without a flat, these are the notes of the natural minor scale.

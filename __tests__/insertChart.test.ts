@@ -246,7 +246,7 @@ test('writes a song, and names the part with a bar that is too long', async () =
   ).rejects.toThrow('Bar 3 of Bridge is too long');
   await expect(
     planChart([{title: '副歌'}], 'all', 'new', '/n.note'),
-  ).rejects.toThrow('rename that sequence');
+  ).rejects.toThrow('Please change it');
 });
 
 describe('what does not fit', () => {

@@ -35,7 +35,7 @@ import {
   type WordPlace,
 } from './sequence';
 import type {Settings} from './settings';
-import {Button, styles} from './ui';
+import {Button, Choice, styles} from './ui';
 
 interface OpenBar {
   index: number;
@@ -65,6 +65,8 @@ export function SequenceEditor(props: {
   notePath: string;
   /** Of the note, for the diagrams. */
   settings: Settings;
+  /** The names of the chords of the song, to choose from. */
+  chords: string[];
   /** If saving does not work. */
   problem?: string;
   onChange: (sequence: Sequence) => void;
@@ -457,7 +459,7 @@ export function SequenceEditor(props: {
         });
       }
     };
-    const names = chordNames(bars);
+    const names = [...new Set([...props.chords, ...chordNames(bars)])];
     return (
       <ScrollView
         style={styles.scroll}
@@ -467,16 +469,25 @@ export function SequenceEditor(props: {
           {`Which chord starts in bar ${index + 1}, at eighth note ${
             slot + 1
           }?`}
-          {names.length > 0 ? ' Tap one, or type another one.' : ''}
+          {names.length > 0
+            ? ' Tap one of your chords, or type another one.'
+            : ' Type it here. The chords that you enter in the Chords tool are here as buttons.'}
         </Text>
         <View style={own.buttons}>
           {names.map(name => (
-            <Button key={name} label={name} onPress={() => choose(name)} />
+            <Choice
+              key={name}
+              label={name}
+              selected={name === current?.name}
+              onPress={() => choose(name)}
+            />
           ))}
         </View>
         <TextInput
           style={styles.input}
           accessibilityLabel="Chord"
+          placeholder="Type another chord"
+          placeholderTextColor="#000000"
           value={input}
           onChangeText={text => setScreen({...open, input: text})}
           onSubmitEditing={enter}

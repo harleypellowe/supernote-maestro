@@ -20,12 +20,22 @@ export async function readSettings(
   return new Map(entries.map(({name, value}) => [name, value]));
 }
 
+// The most characters that the name of a folder can have.
+const MAX_NAME = 255;
+
+/** Whether a setting is short enough. Letters with accents and other alphabets take more room. */
+export const canSave = (name: string, value: string) =>
+  `${encode(name)}=${encode(value)}`.length <= MAX_NAME;
+
 /** Saves a setting, or removes it if the value is null. */
 export async function saveSetting(
   notePath: string | typeof ALL_NOTES,
   name: string,
   value: string | null,
 ): Promise<void> {
+  if (value !== null && !canSave(name, value)) {
+    throw new Error('The setting is too long.');
+  }
   const folder = await folderOf(notePath);
   const old = (await readEntries(folder)).filter(entry => entry.name === name);
   // The new one first, so that a failure does not lose the setting.

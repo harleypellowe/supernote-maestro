@@ -163,9 +163,13 @@ export const chordNames = (bars: Bar[]): string[] => [
 ];
 
 /** "Sequence 1" or the next number that is free. */
-export function newName(items: {name: string}[], kind = 'Sequence'): string {
+export function newName(
+  items: {name: string}[],
+  kind = 'Sequence',
+  first = 1,
+): string {
   const names = new Set(items.map(({name}) => name));
-  let number = 1;
+  let number = first;
   while (names.has(`${kind} ${number}`)) {
     number++;
   }

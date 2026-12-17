@@ -1,4 +1,5 @@
 import {parseChord, type Chord} from './chord';
+import {hasKeptWords} from './lines';
 import {lineOf, type SongLine} from './song';
 import {createStore, escape} from './store';
 
@@ -76,7 +77,7 @@ export function parseChords(text: string): {
  * line of lyrics, and so on.
  */
 export function songLinesOf({chords, lyrics}: Draft): SongLine[] {
-  const sung = lyrics.filter(Boolean);
+  const sung = lyrics.filter(line => line !== '' && !hasKeptWords(line));
   return Array.from(
     {length: Math.max(chords.length, sung.length)},
     (_, i): SongLine[] => [

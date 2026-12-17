@@ -3,13 +3,16 @@ import {Text, View} from 'react-native';
 import {readSelection, type ReadLines} from './lasso';
 import {lineOf, typedLines, type LyricLine} from './lines';
 import {isLoaded, loadDictionary} from './rhymes';
-import {RhymesView, type Asked} from './RhymesView';
+import {RhymesView} from './RhymesView';
 import {readForms, type SavedForms} from './savedForms';
-import {SyllablesView} from './SyllablesView';
+import {SyllablesView, type LookUp} from './SyllablesView';
+import {ThemesView} from './ThemesView';
+import {ThesaurusView} from './ThesaurusView';
 import {afterRedraw, Button, close, message, styles} from './ui';
+import type {Asked} from './WordPicker';
 
-export const LYRIC_TABS = ['Lyrics', 'Rhymes'] as const;
-export type LyricTab = (typeof LYRIC_TABS)[number];
+export const LYRIC_TOOLS = ['lyrics', 'rhymes', 'thesaurus', 'themes'] as const;
+export type LyricTool = (typeof LYRIC_TOOLS)[number];
 
 type Screen =
   | {name: 'working'; text: string}
@@ -24,18 +27,19 @@ type Screen =
       timing: string;
     };
 
+const NOTHING = {rhymes: null, thesaurus: null};
+
 const inSeconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-/** The tabs for lyrics, which share their lines, so that a correction counts in both. */
+/** The tools for lyrics, which share their lines, so that a correction counts in all. */
 export function LyricsView({
   notePath,
   selection,
   typed,
   onType,
   readingTime,
-  tab,
+  tool,
   opened,
-  home,
   onShow,
   onWriting,
 }: {
@@ -48,20 +52,19 @@ export function LyricsView({
   onType: (lines: string[]) => void;
   /** How long reading the selection took, in milliseconds. */
   readingTime: number;
-  /** The open tab, which may be one that is not for lyrics. */
-  tab: string;
-  /** The tabs that were opened. The others do no work yet. */
+  /** The open tool, if it is one of these. */
+  tool: string | null;
+  /** The tools that were opened. The others do no work yet. */
   opened: readonly string[];
-  /** For each tab, goes up to show its main screen again. */
-  home: Record<LyricTab, number>;
-  onShow: (tab: LyricTab) => void;
+  onShow: (tool: LyricTool) => void;
   /** Says when words are being written into the note. */
   onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({name: 'working', text: ''});
   const [lines, setLines] = useState<LyricLine[]>([]);
-  // The word that the Lyrics tab wants rhymes for. Always a new object, also for the same word.
-  const [asked, setAsked] = useState<Asked | null>(null);
+  // The word to look up in each dictionary. Always a new object, also for the same word.
+  const [asked, setAsked] = useState<Record<LookUp, Asked | null>>(NOTHING);
+  const [note, setNote] = useState<{text?: string} | null>(null);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
 
@@ -94,7 +97,8 @@ export function LyricsView({
             ? read.lines.map(line => lineOf(line.text, line.isChords))
             : typedLines(firstTyped.current, []),
         );
-        setAsked(null);
+        setAsked(NOTHING);
+        setNote(null);
         setScreen({
           name: 'tools',
           id,
@@ -118,7 +122,7 @@ export function LyricsView({
     }
   }, [prepare, selection, readingTime]);
 
-  /** Reads the lines again, but leaves the other tabs as they are. */
+  /** Reads the lines again, but leaves the music as it is. */
   const readAgain = async () => {
     const id = ++task.current;
     setScreen({name: 'working', text: 'Reading the lines…'});
@@ -173,43 +177,51 @@ export function LyricsView({
     );
   }
   const {id, read, forms, timing} = screen;
-  const pageStyle = (name: LyricTab) =>
-    name === tab ? styles.page : styles.hidden;
+  const page = (name: LyricTool, view: React.JSX.Element) =>
+    opened.includes(name) && (
+      <View
+        key={`${name} ${id}`}
+        style={name === tool ? styles.page : styles.hidden}>
+        {view}
+      </View>
+    );
+  const lyrics = {
+    lines,
+    setLines: changeLines,
+    notePath,
+    selection: read,
+    onWriting,
+    onShowLyrics: (text?: string) => {
+      setNote({text});
+      onShow('lyrics');
+    },
+  };
   return (
     <>
-      {opened.includes('Rhymes') && (
-        <View key={`Rhymes ${id}`} style={pageStyle('Rhymes')}>
-          <RhymesView
-            lines={lines}
-            setLines={changeLines}
-            notePath={notePath}
-            selection={read}
-            asked={asked}
-            home={home.Rhymes}
-            timing={timing}
-            onWriting={onWriting}
-          />
-        </View>
+      {page(
+        'lyrics',
+        <SyllablesView
+          lines={lines}
+          setLines={changeLines}
+          notePath={notePath}
+          isTyped={!read}
+          saved={forms}
+          note={note}
+          onWriting={onWriting}
+          timing={timing}
+          onReadAgain={readAgain}
+          onLookUp={(where, word, replace) => {
+            setAsked(old => ({...old, [where]: {word, replace}}));
+            onShow(where);
+          }}
+        />,
       )}
-      {opened.includes('Lyrics') && (
-        <View key={`Lyrics ${id}`} style={pageStyle('Lyrics')}>
-          <SyllablesView
-            lines={lines}
-            setLines={changeLines}
-            notePath={notePath}
-            isTyped={!read}
-            saved={forms}
-            home={home.Lyrics}
-            onWriting={onWriting}
-            timing={timing}
-            onReadAgain={readAgain}
-            onFindRhymes={(word, line) => {
-              setAsked({word, line});
-              onShow('Rhymes');
-            }}
-          />
-        </View>
+      {page(
+        'rhymes',
+        <RhymesView {...lyrics} asked={asked.rhymes} timing={timing} />,
       )}
+      {page('thesaurus', <ThesaurusView {...lyrics} asked={asked.thesaurus} />)}
+      {page('themes', <ThemesView {...lyrics} />)}
     </>
   );
 }

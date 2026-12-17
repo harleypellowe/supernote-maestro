@@ -8,37 +8,23 @@ import {
   View,
 } from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
-import {capoOption, suggestCapos, type CapoOption} from './src/capo';
 import {parseChord, type Chord} from './src/chord';
 import {
   capoOf,
   chosenKey,
   defaultShape,
   instrumentOf,
-  isTempo,
-  MAX_CAPO,
-  MAX_TEMPO,
-  MIN_TEMPO,
   playedChords,
-  saveCapo,
   saveDefaultShape,
-  saveInstrument,
   saveKey,
   saveTempo,
-  saveTimeSignature,
-  saveTuning,
   shapeChoices,
   startShape,
   tempoOf,
-  TIME_SIGNATURES,
   timeSignatureOf,
+  titleOf,
   tuningOf,
-  withCapo,
-  withInstrument,
   withKey,
-  withTempo,
-  withTimeSignature,
-  withTuning,
 } from './src/defaults';
 import {DiagramView} from './src/DiagramView';
 import {
@@ -52,16 +38,7 @@ import {nextChords, substitutes, type Idea, type IdeaGroup} from './src/ideas';
 import {writeChords, writeTempo, type NewChord} from './src/insert';
 import {planSheet} from './src/insertChart';
 import {InsertView} from './src/InsertView';
-import {
-  guessKeys,
-  isRoughGuess,
-  isSameKey,
-  keyName,
-  moveKey,
-  numeral,
-  tonicName,
-  type Key,
-} from './src/key';
+import {guessKeys, keyName, moveKey, type Key} from './src/key';
 import {
   openNotePath,
   readSelection,
@@ -69,41 +46,44 @@ import {
   type Target,
   type Word,
 } from './src/lasso';
+import {LYRIC_TOOLS, LyricsView} from './src/LyricsView';
 import {ensurePermission, FILE_WRITE} from './src/permissions';
-import {readSettings, type Settings} from './src/settings';
-import {chordKey, isSame, type Shape} from './src/shapes';
-import {transposeChords} from './src/transpose';
-import {LYRIC_TABS, LyricsView} from './src/LyricsView';
-import {drawChords} from './src/sheet';
 import {sequenceStore} from './src/sequenceStore';
 import {SequencesView} from './src/SequencesView';
+import {SettingEditor, type SettingName} from './src/SettingEditor';
+import {readSettings, type Settings} from './src/settings';
+import {chordKey, isSame, type Shape} from './src/shapes';
+import {drawChords} from './src/sheet';
+import {SongSettingsView} from './src/SongSettingsView';
 import {SongsView} from './src/SongsView';
+import {Tiles, type Tile} from './src/Tiles';
+import {transposeChords} from './src/transpose';
+import {isSameTuning, tuningName} from './src/tuning';
 import {
-  INSTRUMENTS,
-  isSameTuning,
-  isValidTuning,
-  noteName,
-  tuningName,
-  usualTuning,
-  type Instrument,
-  type Tuning,
-} from './src/tuning';
-import {afterRedraw, Button, close, message, styles, Tabs} from './src/ui';
+  afterRedraw,
+  arrow,
+  Button,
+  capoName,
+  close,
+  message,
+  styles,
+  Tabs,
+} from './src/ui';
 
 // The button in the toolbar of the note. Those in the lasso toolbar have other numbers.
 const TOOLBAR_BUTTON = 303;
 // If the host sends no button press, Maestro opens anyway.
 const PRESS_WAIT_MS = 1000;
-// Where the tempo starts, in beats per minute.
-const DEFAULT_TEMPO = 120;
 
-/** Maestro looks the same for all buttons. What is selected decides which tabs there are. */
+/** Maestro looks the same for all buttons. What is selected decides what the tools work on. */
 function App(): React.JSX.Element {
   const [press, setPress] = useState<{
     /** True if there has to be a selection. */
     isFromLasso: boolean;
     count: number;
   } | null>(null);
+  // Of the song in the open note.
+  const [title, setTitle] = useState<string | null>(null);
   useEffect(() => {
     let count = 0;
     // The SDK passes on a press that came before the listener, so this also gets the first.
@@ -123,16 +103,76 @@ function App(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Maestro</Text>
+      <Text style={styles.title} numberOfLines={1}>
+        {title ? `Maestro: ${title}` : 'Maestro'}
+      </Text>
       {/* The view may stay mounted between uses, so start again on each press. */}
-      {press && <Tools key={press.count} isFromLasso={press.isFromLasso} />}
+      {press && (
+        <Tools
+          key={press.count}
+          isFromLasso={press.isFromLasso}
+          onTitle={setTitle}
+        />
+      )}
     </View>
   );
 }
 
-// In the order of writing a song.
-const TABS = [...LYRIC_TABS, 'Chords', 'Sequences', 'Songs'] as const;
+const TABS = ['Lyrics', 'Music'] as const;
 type Tab = (typeof TABS)[number];
+type Tool =
+  | (typeof LYRIC_TOOLS)[number]
+  | 'settings'
+  | 'chords'
+  | 'sequences'
+  | 'songs';
+
+const TILES: Record<Tab, Tile<Tool>[]> = {
+  Lyrics: [
+    {
+      tool: 'lyrics',
+      title: 'My lyrics',
+      image: require('./assets/tiles/lyrics.png'),
+    },
+    {
+      tool: 'rhymes',
+      title: 'Rhyming Dictionary',
+      image: require('./assets/tiles/rhymes.png'),
+    },
+    {
+      tool: 'thesaurus',
+      title: 'Thesaurus',
+      image: require('./assets/tiles/thesaurus.png'),
+    },
+    {
+      tool: 'themes',
+      title: 'Themes',
+      image: require('./assets/tiles/themes.png'),
+    },
+  ],
+  Music: [
+    {
+      tool: 'settings',
+      title: 'Song settings',
+      image: require('./assets/tiles/settings.png'),
+    },
+    {
+      tool: 'chords',
+      title: 'Chords',
+      image: require('./assets/tiles/chords.png'),
+    },
+    {
+      tool: 'sequences',
+      title: 'Sequences',
+      image: require('./assets/tiles/sequences.png'),
+    },
+    {
+      tool: 'songs',
+      title: 'Songs',
+      image: require('./assets/tiles/songs.png'),
+    },
+  ],
+};
 
 /** The tab that suits the selection best, or else what the note has so far. */
 function firstTab(
@@ -140,19 +180,10 @@ function firstTab(
   {chords, lyrics}: Draft,
   hasSequences: boolean,
 ): Tab {
-  if (!selection) {
-    return hasSequences
-      ? 'Sequences'
-      : chords.length > 0 && lyrics.length === 0
-      ? 'Chords'
-      : 'Lyrics';
-  }
-  const {lines} = selection;
-  return lines.some(line => line.isChords)
-    ? 'Chords'
-    : lines.length === 1
-    ? 'Rhymes'
-    : 'Lyrics';
+  const isMusic = selection
+    ? selection.lines.some(line => line.isChords)
+    : lyrics.length === 0 && (chords.length > 0 || hasSequences);
+  return isMusic ? 'Music' : 'Lyrics';
 }
 
 type Opening =
@@ -164,25 +195,42 @@ type Opening =
       /** Null if nothing is selected. Then the user can type lyrics and chords. */
       selection: Selection | null;
       readingTime: number;
+      /** If the settings could not be read. */
+      settingsProblem?: string;
     };
 
-/** Reads the selection once, for all tabs. */
-function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
+/** The chords that all tools know of. */
+interface KnownChords {
+  song: Chord[];
+  /** How far they are transposed, but not in the note yet. */
+  semitones: number;
+}
+
+const typedChords = ({chords}: Draft) =>
+  parseChords(chords.join('\n')).lines.flat();
+
+/** Reads the selection once, for all tools. */
+function Tools({
+  isFromLasso,
+  onTitle,
+}: {
+  isFromLasso: boolean;
+  onTitle: (title: string | null) => void;
+}): React.JSX.Element {
   const [opening, setOpening] = useState<Opening>({name: 'working'});
-  const [tab, setTab] = useState<Tab>('Sequences');
-  // Tabs do no work until they are opened. After that they stay, so that nothing is lost.
-  const [opened, setOpened] = useState<readonly Tab[]>([]);
-  // How often the user tapped the tab that was open, to go back to its main screen.
-  const [home, setHome] = useState<Record<Tab, number>>({
-    Lyrics: 0,
-    Rhymes: 0,
-    Chords: 0,
-    Sequences: 0,
-    Songs: 0,
+  const [tab, setTab] = useState<Tab>('Lyrics');
+  // The open tool of each tab, or null for its tiles.
+  const [tools, setTools] = useState<Record<Tab, Tool | null>>({
+    Lyrics: null,
+    Music: null,
   });
-  // What the user typed. It is only used without a selection.
+  // Tools do no work until they are opened. After that they stay, so that nothing is lost.
+  const [opened, setOpened] = useState<readonly Tool[]>([]);
+  // What the user typed. Without a selection, the tools work on it.
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const latestDraft = useRef(draft);
+  const [settings, setSettings] = useState<Settings>(new Map());
+  const [chords, setChords] = useState<KnownChords>({song: [], semitones: 0});
   const [isUnsaved, setIsUnsaved] = useState(false);
   // Without tabs while writing, so that the same things are not added twice.
   const [isWriting, setIsWriting] = useState(false);
@@ -198,23 +246,35 @@ function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
       const start = Date.now();
       const selection = await readSelection(isFromLasso);
       const readingTime = Date.now() - start;
-      let saved = EMPTY_DRAFT;
-      let hasSequences = false;
-      if (!selection) {
-        saved = (await draftStore.load(notePath)).items[0] ?? EMPTY_DRAFT;
-        hasSequences = (await sequenceStore.load(notePath)).items.length > 0;
+      const saved = (await draftStore.load(notePath)).items[0] ?? EMPTY_DRAFT;
+      const hasSequences =
+        !selection && (await sequenceStore.load(notePath)).items.length > 0;
+      let savedSettings: Settings = new Map();
+      let settingsProblem: string | undefined;
+      try {
+        savedSettings = await readSettings(notePath);
+      } catch (e) {
+        console.warn('Reading the settings failed', e);
+        settingsProblem =
+          'The settings for this note, such as the instrument and the tuning, could not be read. These are the usual shapes for a guitar in standard tuning without a capo.';
       }
       if (id === task.current) {
-        const first = firstTab(selection, saved, hasSequences);
         latestDraft.current = saved;
         setDraft(saved);
-        setTab(first);
-        setOpened([first]);
+        setSettings(savedSettings);
+        setChords({
+          song: selection
+            ? selection.words.flatMap(word => word.chord ?? [])
+            : typedChords(saved),
+          semitones: 0,
+        });
+        setTab(firstTab(selection, saved, hasSequences));
         setOpening({
           name: 'tools',
           notePath,
           selection,
           readingTime,
+          settingsProblem,
         });
       }
     } catch (e) {
@@ -235,7 +295,19 @@ function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
     [],
   );
 
+  const title = titleOf(settings);
+  useEffect(() => onTitle(title), [onTitle, title]);
+
   const typedLines = useMemo(() => songLinesOf(draft), [draft]);
+  // Also those that were typed before something was selected.
+  const chordNames = useMemo(
+    () => [
+      ...new Set(
+        [...chords.song, ...typedChords(draft)].map(chord => chord.name),
+      ),
+    ],
+    [chords, draft],
+  );
 
   if (opening.name !== 'tools') {
     return (
@@ -257,21 +329,31 @@ function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
     );
   }
 
-  const show = (name: Tab) => {
+  const tool = tools[tab];
+  const show = (name: Tool) => {
     Keyboard.dismiss();
-    setTab(name);
+    setTools(old => ({...old, [tab]: name}));
     setOpened(old => (old.includes(name) ? old : [...old, name]));
   };
-  const onPress = (name: Tab) => {
-    if (name === tab) {
-      setHome(old => ({...old, [name]: old[name] + 1}));
-    }
-    show(name);
+  const showTiles = () => {
+    Keyboard.dismiss();
+    setTools(old => ({...old, [tab]: null}));
   };
-  const isLyricTab = (name: Tab) => LYRIC_TABS.some(other => other === name);
-  const pageStyle = (isShown: boolean) =>
-    isShown ? styles.page : styles.hidden;
-  const {notePath, selection, readingTime} = opening;
+  const onPressTab = (name: Tab) => {
+    if (name === tab) {
+      showTiles();
+    } else {
+      Keyboard.dismiss();
+      setTab(name);
+    }
+  };
+  const isLyricTool = (name: Tool | null) =>
+    LYRIC_TOOLS.some(other => other === name);
+  const page = (name: Tool, view: () => React.JSX.Element) =>
+    opened.includes(name) && (
+      <View style={name === tool ? styles.page : styles.hidden}>{view()}</View>
+    );
+  const {notePath, selection, readingTime, settingsProblem} = opening;
   const type = (changes: Partial<Draft>) => {
     const next = {...latestDraft.current, ...changes};
     latestDraft.current = next;
@@ -287,7 +369,7 @@ function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
   return (
     <>
       {!isWriting && (
-        <Tabs<Tab> names={TABS} selected={tab} onPress={onPress} />
+        <Tabs<Tab> names={TABS} selected={tab} onPress={onPressTab} />
       )}
       {isUnsaved && (
         <Text style={styles.text}>
@@ -295,55 +377,79 @@ function Tools({isFromLasso}: {isFromLasso: boolean}): React.JSX.Element {
           change.
         </Text>
       )}
-      {opened.some(isLyricTab) && (
-        <View style={pageStyle(isLyricTab(tab))}>
+      {tool && !isWriting && (
+        <View style={styles.row}>
+          <Button label="All tools" onPress={showTiles} />
+          <Text style={styles.chord}>
+            {TILES[tab].find(tile => tile.tool === tool)!.title}
+          </Text>
+        </View>
+      )}
+      {!tool && (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}>
+          <Tiles tiles={TILES[tab]} onPress={show} />
+          <View style={styles.buttons}>
+            <Button label="Close" onPress={close} />
+          </View>
+        </ScrollView>
+      )}
+      {opened.some(isLyricTool) && (
+        <View style={isLyricTool(tool) ? styles.page : styles.hidden}>
           <LyricsView
             notePath={notePath}
             selection={selection}
             typed={draft.lyrics}
             onType={lyrics => type({lyrics})}
             readingTime={readingTime}
-            tab={tab}
+            tool={tool}
             opened={opened}
-            home={home}
             onShow={show}
             onWriting={setIsWriting}
           />
         </View>
       )}
-      {opened.includes('Chords') && (
-        <View style={pageStyle(tab === 'Chords')}>
-          <Chords
-            notePath={notePath}
-            selection={selection}
-            typed={draft.chords}
-            onType={chords => type({chords})}
-            home={home.Chords}
-            onWriting={setIsWriting}
-          />
-        </View>
-      )}
-      {opened.includes('Sequences') && (
-        <View style={pageStyle(tab === 'Sequences')}>
-          <SequencesView
-            notePath={notePath}
-            found={selection ? selection.songLines : typedLines}
-            isTyped={!selection}
-            home={home.Sequences}
-            onWriting={setIsWriting}
-          />
-        </View>
-      )}
-      {opened.includes('Songs') && (
-        <View style={pageStyle(tab === 'Songs')}>
-          <SongsView
-            notePath={notePath}
-            isShown={tab === 'Songs'}
-            home={home.Songs}
-            onWriting={setIsWriting}
-          />
-        </View>
-      )}
+      {page('settings', () => (
+        <SongSettingsView
+          notePath={notePath}
+          settings={settings}
+          onChange={setSettings}
+          song={chords.song}
+          semitones={chords.semitones}
+        />
+      ))}
+      {page('chords', () => (
+        <Chords
+          notePath={notePath}
+          selection={selection}
+          typed={draft.chords}
+          onType={lines => type({chords: lines})}
+          settings={settings}
+          onSettings={setSettings}
+          settingsProblem={settingsProblem}
+          onChords={(song, semitones) => setChords({song, semitones})}
+          onWriting={setIsWriting}
+        />
+      ))}
+      {page('sequences', () => (
+        <SequencesView
+          notePath={notePath}
+          found={selection ? selection.songLines : typedLines}
+          isTyped={!selection}
+          settings={settings}
+          chords={chordNames}
+          onWriting={setIsWriting}
+        />
+      ))}
+      {page('songs', () => (
+        <SongsView
+          notePath={notePath}
+          settings={settings}
+          isShown={tool === 'songs'}
+          onWriting={setIsWriting}
+        />
+      ))}
     </>
   );
 }
@@ -388,13 +494,8 @@ type Screen =
       ticked: boolean;
       isDefault: boolean;
     }
-  | {name: 'instrument'; selected: Instrument}
-  | {name: 'tuning'; selected: Tuning}
-  | {name: 'tempo'; problem?: string}
-  | {name: 'time'; selected: string}
+  | {name: 'setting'; setting: SettingName; tempo?: number; problem?: string}
   | {name: 'transpose'; selected: number}
-  | {name: 'key'; selected: Key}
-  | {name: 'capo'; suggestions: CapoOption[]; selected: CapoOption}
   | IdeasScreen
   | {
       name: 'idea';
@@ -458,7 +559,10 @@ function Chords({
   selection,
   typed,
   onType,
-  home,
+  settings: current,
+  onSettings,
+  settingsProblem,
+  onChords,
   onWriting,
 }: {
   notePath: string;
@@ -468,8 +572,13 @@ function Chords({
   typed: string[];
   /** Called with the new lines, to save them. */
   onType: (lines: string[]) => void;
-  /** Goes up to show all chords again. */
-  home: number;
+  /** Of the open note. Other tools can change them, too. */
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
+  /** If the settings could not be read. */
+  settingsProblem?: string;
+  /** Called with the chords that are used, and how far they are transposed, if that changes. */
+  onChords: (song: Chord[], semitones: number) => void;
   onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
@@ -482,8 +591,7 @@ function Chords({
   const isTyped = !selection;
   // Only those from before this was opened.
   const firstTyped = useRef(typed);
-  // Of the open note.
-  const settings = useRef<Settings>(new Map());
+  const settings = useRef(current);
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
 
@@ -491,17 +599,8 @@ function Chords({
     const open = async () => {
       const id = ++task.current;
       await afterRedraw();
-      let saved: Settings = new Map();
-      let problem: string | undefined;
-      try {
-        saved = await readSettings(notePath);
-      } catch (e) {
-        console.warn('Reading the settings failed', e);
-        problem =
-          'The settings for this note, such as the instrument and the tuning, could not be read. These are the usual shapes for a guitar in standard tuning without a capo.';
-      }
       if (id === task.current) {
-        settings.current = saved;
+        const saved = settings.current;
         setCards(
           selection
             ? selection.words.map(word => ({
@@ -514,11 +613,11 @@ function Chords({
                 (line, i) => line.map(chord => typedCard(chord, i, saved)),
               ),
         );
-        setScreen({name: 'chords', problem});
+        setScreen({name: 'chords', problem: settingsProblem});
       }
     };
     open();
-  }, [notePath, selection]);
+  }, [notePath, selection, settingsProblem]);
 
   // So that a write that ends later does not close Maestro after it was opened again.
   useEffect(
@@ -528,12 +627,26 @@ function Chords({
     [],
   );
 
+  /** Uses other settings. Shapes that were picked are wrong if all shapes depend on them. */
+  const applySettings = (next: Settings) => {
+    const before = settings.current;
+    settings.current = next;
+    if (
+      instrumentOf(before) !== instrumentOf(next) ||
+      !isSameTuning(tuningOf(before), tuningOf(next)) ||
+      capoOf(before) !== capoOf(next)
+    ) {
+      setCards(old => old.map(card => withUsualShape(card, semitones, next)));
+    }
+  };
+  const apply = useRef(applySettings);
+  apply.current = applySettings;
+  // Those that were changed in another tool.
   useEffect(() => {
-    // What the user is typing stays.
-    setScreen(old =>
-      old.name === 'working' || old.name === 'type' ? old : {name: 'chords'},
-    );
-  }, [home]);
+    if (current !== settings.current) {
+      apply.current(current);
+    }
+  }, [current]);
 
   /** Changes the chords. Typed ones are saved, too. */
   const changeCards = (next: Card[]) => {
@@ -613,6 +726,15 @@ function Chords({
   const song = chords.flatMap((chord, i) =>
     chord && !cards[i].leftOut ? chord : [],
   );
+  const songKey = song.map(chord => chord.name).join(' ');
+  const isReady = screen.name !== 'working';
+  const tell = useRef(() => {});
+  tell.current = () => onChords(song, semitones);
+  useEffect(() => {
+    if (isReady) {
+      tell.current();
+    }
+  }, [songKey, semitones, isReady]);
   const lastIndex = cards.reduce(
     (last, card, i) => (card.chord && !card.leftOut ? i : last),
     -1,
@@ -752,6 +874,7 @@ function Chords({
       return;
     }
     settings.current = next;
+    onSettings(next);
     const preferred = defaultShape(chord, next);
     setCards(
       cards.map((card, i) => {
@@ -765,84 +888,6 @@ function Chords({
           : card;
       }),
     );
-    setScreen({name: 'chords', problem});
-  };
-
-  const chooseInstrument = async (selected: Instrument) => {
-    if (selected === instrument) {
-      setScreen({name: 'chords'});
-      return;
-    }
-    await changeShapes(
-      'instrument',
-      () => saveInstrument(notePath, selected),
-      withInstrument(settings.current, selected),
-    );
-  };
-
-  const chooseTuning = async (tuning: Tuning) => {
-    if (isSameTuning(tuning, tuningOf(settings.current))) {
-      setScreen({name: 'chords'});
-      return;
-    }
-    await changeShapes(
-      'tuning',
-      () => saveTuning(notePath, tuning, settings.current),
-      withTuning(settings.current, tuning),
-    );
-  };
-
-  const openCapo = async () => {
-    const id = ++task.current;
-    setScreen({name: 'working', text: 'Looking for easier shapes…'});
-    await afterRedraw();
-    if (id === task.current) {
-      const suggestions = suggestCapos(song, settings.current);
-      setScreen({
-        name: 'capo',
-        suggestions,
-        // Without a choice so far, start with the best one.
-        selected:
-          (capo === 0 && suggestions[0]) ||
-          capoOption(song, capo, settings.current),
-      });
-    }
-  };
-
-  const chooseCapo = async (fret: number) => {
-    if (fret === capo) {
-      setScreen({name: 'chords'});
-      return;
-    }
-    await changeShapes(
-      'capo',
-      () => saveCapo(notePath, fret, settings.current),
-      withCapo(settings.current, fret),
-    );
-  };
-
-  /** Changes something that all shapes depend on. */
-  const changeShapes = async (
-    what: 'instrument' | 'tuning' | 'capo',
-    save: () => Promise<void>,
-    next: Settings,
-  ) => {
-    const id = ++task.current;
-    setScreen({name: 'working', text: `Changing the ${what}…`});
-    await afterRedraw();
-    let problem: string | undefined;
-    try {
-      await save();
-    } catch (e) {
-      console.warn(`Saving the ${what} failed`, e);
-      problem = `The ${what} could not be saved for this note. It is used for these diagrams only.`;
-    }
-    if (id !== task.current) {
-      return;
-    }
-    settings.current = next;
-    // Shapes that were picked before would be wrong now.
-    setCards(cards.map(card => withUsualShape(card, semitones, next)));
     setScreen({name: 'chords', problem});
   };
 
@@ -870,7 +915,7 @@ function Chords({
         })),
       );
       if (written) {
-        await chooseKey(moveKey(written, selected));
+        await changeKey(moveKey(written, selected));
       } else {
         setScreen({name: 'chords'});
       }
@@ -884,10 +929,9 @@ function Chords({
     setScreen({name: 'chords'});
   };
 
-  /** Null goes back to the key that Maestro finds. */
-  const chooseKey = async (selected: Key | null) => {
+  /** Moves the chosen key along with the typed chords. */
+  const changeKey = async (key: Key) => {
     const id = ++task.current;
-    const key = selected && moveKey(selected, -semitones);
     let problem: string | undefined;
     try {
       await saveKey(notePath, key);
@@ -898,53 +942,7 @@ function Chords({
     }
     if (id === task.current) {
       settings.current = withKey(settings.current, key);
-      setScreen({name: 'chords', problem});
-    }
-  };
-
-  /** Passes on the tempo that the user entered, or asks for another one. */
-  const enterTempo = (use: (entered: number) => void) => {
-    const text = input.trim();
-    if (isTempo(text)) {
-      use(Number(text));
-    } else {
-      setScreen({
-        name: 'tempo',
-        problem: `Please enter a whole number from ${MIN_TEMPO} to ${MAX_TEMPO}.`,
-      });
-    }
-  };
-
-  /** Null removes the tempo. */
-  const chooseTempo = async (selected: number | null) => {
-    const id = ++task.current;
-    let problem: string | undefined;
-    try {
-      await saveTempo(notePath, selected);
-    } catch (e) {
-      console.warn('Saving the tempo failed', e);
-      problem =
-        'The tempo could not be saved for this note. It is used only until you close Maestro.';
-    }
-    if (id === task.current) {
-      settings.current = withTempo(settings.current, selected);
-      setScreen({name: 'chords', problem});
-    }
-  };
-
-  /** Null removes the time signature. */
-  const chooseTimeSignature = async (selected: string | null) => {
-    const id = ++task.current;
-    let problem: string | undefined;
-    try {
-      await saveTimeSignature(notePath, selected);
-    } catch (e) {
-      console.warn('Saving the time signature failed', e);
-      problem =
-        'The time signature could not be saved for this note. It is used only until you close Maestro.';
-    }
-    if (id === task.current) {
-      settings.current = withTimeSignature(settings.current, selected);
+      onSettings(settings.current);
       setScreen({name: 'chords', problem});
     }
   };
@@ -965,8 +963,11 @@ function Chords({
         }
       },
       'Writing the tempo…',
-      {name: 'tempo'},
+      {name: 'setting', setting: 'tempo', tempo: entered},
     );
+
+  const openSetting = (setting: SettingName) =>
+    setScreen({name: 'setting', setting});
 
   const openIdeas = (kind: IdeasScreen['kind'], index: number) => {
     const chord = kind === 'next' ? chords[index]! : cards[index].chord!;
@@ -1223,243 +1224,32 @@ function Chords({
           </>
         );
       }
-      case 'instrument': {
-        const {selected} = screen;
+      case 'setting':
         return (
-          <>
-            <Text style={styles.text}>
-              Which instrument are the diagrams in this note for?
-            </Text>
-            <View style={styles.cards}>
-              {INSTRUMENTS.map(other => {
-                const isSelected = other === selected;
-                return (
-                  <Pressable
-                    key={other.id}
-                    accessibilityRole="button"
-                    accessibilityState={{selected: isSelected}}
-                    style={[styles.card, isSelected && styles.selected]}
-                    onPress={() =>
-                      setScreen({name: 'instrument', selected: other})
-                    }>
-                    <Text style={styles.text}>{other.name}</Text>
-                    <Text style={styles.text}>
-                      {usualTuning(other).map(noteName).join(' ')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text style={styles.text}>
-              Each instrument has its own tuning, capo and default shapes.
-              Diagrams that are already in the note do not change.
-            </Text>
-            <View style={styles.buttons}>
-              <Button
-                label="Use this instrument"
-                onPress={() => chooseInstrument(selected)}
-              />
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
-          </>
+          <SettingEditor
+            // It starts again with the reason if writing failed.
+            key={screen.problem}
+            name={screen.setting}
+            notePath={notePath}
+            settings={settings.current}
+            song={song}
+            semitones={semitones}
+            onWriteTempo={
+              !isTyped && !hasNewNames && chordsInNote.length > 0
+                ? insertTempo
+                : undefined
+            }
+            tempo={screen.tempo}
+            problem={screen.problem}
+            onDone={(next, problem) => {
+              if (next) {
+                applySettings(next);
+                onSettings(next);
+              }
+              setScreen({name: 'chords', problem});
+            }}
+          />
         );
-      }
-      case 'time': {
-        const {selected} = screen;
-        return (
-          <>
-            <Text style={styles.text}>
-              What is the time signature of the song?
-            </Text>
-            <View style={styles.cards}>
-              {TIME_SIGNATURES.map(other => (
-                <Pressable
-                  key={other}
-                  accessibilityRole="button"
-                  accessibilityState={{selected: other === selected}}
-                  style={[styles.card, other === selected && styles.selected]}
-                  onPress={() => setScreen({name: 'time', selected: other})}>
-                  <Text style={styles.chord}>{other}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.text}>
-              Maestro remembers it for this note and shows it with the chords.
-              When you write the tempo into the note, the time signature goes in
-              front of it.
-            </Text>
-            <View style={styles.buttons}>
-              <Button
-                label="Use this time signature"
-                onPress={() => chooseTimeSignature(selected)}
-              />
-              {timeSignature !== null && (
-                <Button
-                  label="Remove the time signature"
-                  onPress={() => chooseTimeSignature(null)}
-                />
-              )}
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
-          </>
-        );
-      }
-      case 'tempo': {
-        const {problem} = screen;
-        const canInsert = !isTyped && !hasNewNames && chordsInNote.length > 0;
-        const move = (by: number) => {
-          const next = (Number(input) || DEFAULT_TEMPO) + by;
-          setInput(
-            String(Math.round(Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, next)))),
-          );
-        };
-        return (
-          <>
-            <Text style={styles.text}>
-              How fast is the song, in beats per minute (BPM)?
-            </Text>
-            <View style={styles.row}>
-              <Button
-                label="−"
-                narrow
-                name="Slower by one"
-                onPress={() => move(-1)}
-              />
-              <TextInput
-                style={[styles.input, styles.number]}
-                accessibilityLabel="Beats per minute"
-                value={input}
-                onChangeText={setInput}
-                onSubmitEditing={() => enterTempo(chooseTempo)}
-                keyboardType="number-pad"
-                maxLength={3}
-                selectTextOnFocus
-                cursorColor="#000000"
-              />
-              <Button
-                label="+"
-                narrow
-                name="Faster by one"
-                onPress={() => move(1)}
-              />
-            </View>
-            {problem && <Text style={styles.text}>{problem}</Text>}
-            <Text style={styles.text}>
-              {'Maestro remembers the tempo for this note and shows it with the chords. ' +
-                (canInsert
-                  ? `It can also write ${
-                      timeSignature ? `${timeSignature} and the tempo` : 'it'
-                    } over the first chord you selected. A tempo that is already there stays, so erase that first.`
-                  : hasNewNames
-                  ? 'To write it into the note, replace the names of the changed chords first.'
-                  : 'To write it into the note, lasso a chord there and open Maestro again.')}
-            </Text>
-            <View style={styles.buttons}>
-              <Button
-                label="Use this tempo"
-                onPress={() => enterTempo(chooseTempo)}
-              />
-              {canInsert && (
-                <Button
-                  label="Write it into the note"
-                  onPress={() => enterTempo(insertTempo)}
-                />
-              )}
-              {tempo !== null && (
-                <Button
-                  label="Remove the tempo"
-                  onPress={() => chooseTempo(null)}
-                />
-              )}
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
-          </>
-        );
-      }
-      case 'tuning': {
-        const {selected} = screen;
-        const select = (tuning: Tuning) =>
-          setScreen({name: 'tuning', selected: tuning});
-        const tune = (string: number, by: number) => {
-          const tuning = selected.map((note, s) =>
-            s === string ? note + by : note,
-          );
-          if (isValidTuning(tuning, instrument)) {
-            select(tuning);
-          }
-        };
-        return (
-          <>
-            <Text style={styles.text}>
-              {`${instrument.name}: how is it tuned in this note? Tap a tuning, or change single strings below.`}
-            </Text>
-            <View style={styles.cards}>
-              {instrument.presets.map(({name, tuning}) => {
-                const isSelected = isSameTuning(tuning, selected);
-                return (
-                  <Pressable
-                    key={name}
-                    accessibilityRole="button"
-                    accessibilityState={{selected: isSelected}}
-                    style={[styles.card, isSelected && styles.selected]}
-                    onPress={() => select(tuning)}>
-                    <Text style={styles.text}>{name}</Text>
-                    <Text style={styles.text}>
-                      {tuning.map(noteName).join(' ')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={styles.cards}>
-              {selected.map((note, string) => (
-                <View key={string} style={styles.string}>
-                  <Button
-                    label="+"
-                    narrow
-                    name={`String ${selected.length - string} up`}
-                    onPress={() => tune(string, 1)}
-                  />
-                  <Text style={styles.chord}>{noteName(note)}</Text>
-                  <Button
-                    label="−"
-                    narrow
-                    name={`String ${selected.length - string} down`}
-                    onPress={() => tune(string, -1)}
-                  />
-                </View>
-              ))}
-            </View>
-            <Text style={styles.text}>
-              {instrument.drone
-                ? 'The short string is on the left. Diagrams show it open (o) if its note is in the chord, and otherwise not played (x). '
-                : 'The strings are in the same order as in the diagrams. '}
-              Maestro takes chord names as the notes that sound. If you tune all
-              strings down, but still write G for the usual G shape, keep the
-              usual tuning.
-            </Text>
-            <View style={styles.buttons}>
-              <Button
-                label="Use this tuning"
-                onPress={() => chooseTuning(selected)}
-              />
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
-          </>
-        );
-      }
       case 'transpose': {
         const {selected} = screen;
         const move = (by: number) =>
@@ -1505,182 +1295,6 @@ function Chords({
               <Button
                 label="Use these chords"
                 onPress={() => transpose(selected)}
-              />
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
-          </>
-        );
-      }
-      case 'key': {
-        const {selected} = screen;
-        const names = guesses.map(key => keyName(key, song));
-        const others = names.slice(1).join(' or ');
-        const roles = new Map(
-          song.map(chord => [chord.name, numeral(chord, selected)]),
-        );
-        const renderKey = (key: Key, label: string, narrow = false) => {
-          const isSelected = isSameKey(key, selected);
-          return (
-            <Pressable
-              key={label}
-              accessibilityRole="button"
-              accessibilityLabel={keyName(key, song)}
-              accessibilityState={{selected: isSelected}}
-              style={[
-                styles.card,
-                narrow && styles.narrow,
-                isSelected && styles.selected,
-              ]}
-              onPress={() => setScreen({name: 'key', selected: key})}>
-              <Text style={styles.chord}>{label}</Text>
-            </Pressable>
-          );
-        };
-        return (
-          <>
-            <Text style={styles.text}>
-              {chosen ? `You chose ${keyName(chosen, song)}. ` : ''}
-              {`The chords suggest ${names[0]}${
-                others && `, but it could also be ${others}`
-              }.`}
-              {isRoughGuess(song)
-                ? ' This is a rough guess, because there are only a few different chords.'
-                : ''}
-            </Text>
-            <View style={styles.cards}>
-              {guesses.map((key, i) => renderKey(key, names[i]))}
-            </View>
-            <Text style={styles.text}>Or choose another key:</Text>
-            {[false, true].map(minor => (
-              <View key={String(minor)} style={styles.keys}>
-                <Text style={[styles.text, styles.mode]}>
-                  {minor ? 'Minor' : 'Major'}
-                </Text>
-                {Array.from({length: 12}, (_, tonic) => {
-                  const key = {tonic, minor};
-                  return renderKey(key, tonicName(key, song), true);
-                })}
-              </View>
-            ))}
-            <Text style={styles.text}>
-              {`The chords in ${keyName(selected, song)}:`}
-            </Text>
-            <View style={styles.cards}>
-              {[...roles].map(([name, role]) => (
-                <View key={name} style={styles.card}>
-                  <Text style={styles.chord}>{name}</Text>
-                  <Text style={styles.text}>{role}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={styles.buttons}>
-              <Button
-                label="Use this key"
-                onPress={() => chooseKey(selected)}
-              />
-              {chosen && (
-                <Button
-                  label="Let Maestro find the key"
-                  onPress={() => chooseKey(null)}
-                />
-              )}
-              <Button
-                label="Back"
-                onPress={() => setScreen({name: 'chords'})}
-              />
-            </View>
-          </>
-        );
-      }
-      case 'capo': {
-        const {suggestions, selected} = screen;
-        const {fret, chords: list, barres, missing} = selected;
-        const select = (option: CapoOption) =>
-          setScreen({name: 'capo', suggestions, selected: option});
-        const move = (by: number) => {
-          const next = fret + by;
-          if (next >= 0 && next <= MAX_CAPO) {
-            select(capoOption(song, next, settings.current));
-          }
-        };
-        return (
-          <>
-            <Text style={styles.text}>
-              {suggestions.length > 0
-                ? 'With a capo, the song sounds the same, but these shapes are easier. The best one is first.'
-                : 'No capo makes these chords much easier. You can still choose one below.'}
-            </Text>
-            <View style={styles.cards}>
-              {suggestions.map(option => {
-                const isSelected = option.fret === fret;
-                return (
-                  <Pressable
-                    key={option.fret}
-                    accessibilityRole="button"
-                    accessibilityState={{selected: isSelected}}
-                    style={[styles.card, isSelected && styles.selected]}
-                    onPress={() => select(option)}>
-                    <Text style={styles.chord}>{capoName(option.fret)}</Text>
-                    <Text style={styles.text}>
-                      {option.chords.map(chord => chord.played).join(' ')}
-                    </Text>
-                    <Text style={styles.text}>{barreCount(option.barres)}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={styles.row}>
-              <Button
-                label="−"
-                narrow
-                name="One fret down"
-                onPress={() => move(-1)}
-              />
-              <Text style={[styles.chord, styles.distance]}>
-                {capoName(fret)}
-              </Text>
-              <Button
-                label="+"
-                narrow
-                name="One fret up"
-                onPress={() => move(1)}
-              />
-            </View>
-            <Text style={styles.text}>
-              {`${barreCount(barres)}${
-                missing > 0 ? `, and ${missing} without a shape` : ''
-              }. ${fret > 0 ? 'The chord to play is on the right:' : ''}`}
-            </Text>
-            <View style={styles.cards}>
-              {list.map(chord => (
-                <View key={chord.name} style={styles.card}>
-                  <Text style={styles.chord}>
-                    {arrow(chord.name, chord.played)}
-                  </Text>
-                  {chord.shape ? (
-                    <DiagramView shape={chord.shape} />
-                  ) : (
-                    <Text style={styles.text}>No shape found</Text>
-                  )}
-                </View>
-              ))}
-            </View>
-            <Text style={styles.text}>
-              The names in your note stay as they are, because they are the
-              chords that sound. New diagrams show what to play, counted from
-              the capo. They do not say where the capo is, so write that down
-              yourself.
-              {instrument.drone
-                ? ' Raise the short string by as many frets, too.'
-                : ''}
-            </Text>
-            <View style={styles.buttons}>
-              <Button
-                label={fret > 0 ? 'Use this capo' : 'Use no capo'}
-                onPress={() => chooseCapo(fret)}
               />
               <Button
                 label="Back"
@@ -1991,23 +1605,18 @@ function Chords({
                       ? `Key: ${keyName(chosen, song)}`
                       : `Key: probably ${keyName(guesses[0], song)}`
                   }
-                  onPress={() =>
-                    setScreen({name: 'key', selected: chosen ?? guesses[0]})
-                  }
+                  onPress={() => openSetting('key')}
                 />
               )}
               {song.length > 0 && (
                 <Button
                   label={capo > 0 ? capoName(capo) : 'Find a capo'}
-                  onPress={openCapo}
+                  onPress={() => openSetting('capo')}
                 />
               )}
               <Button
                 label={tempo === null ? 'Set the tempo' : `Tempo: ${tempo} BPM`}
-                onPress={() => {
-                  setInput(String(tempo ?? DEFAULT_TEMPO));
-                  setScreen({name: 'tempo'});
-                }}
+                onPress={() => openSetting('tempo')}
               />
               <Button
                 label={
@@ -2015,30 +1624,18 @@ function Chords({
                     ? 'Set the time signature'
                     : `Time signature: ${timeSignature}`
                 }
-                onPress={() =>
-                  setScreen({
-                    name: 'time',
-                    selected: timeSignature ?? TIME_SIGNATURES[0],
-                  })
-                }
+                onPress={() => openSetting('time')}
               />
               <Button
                 label={`Instrument: ${instrument.name}`}
-                onPress={() =>
-                  setScreen({name: 'instrument', selected: instrument})
-                }
+                onPress={() => openSetting('instrument')}
               />
               <Button
                 label={`Tuning: ${tuningName(
                   tuningOf(settings.current),
                   instrument,
                 )}`}
-                onPress={() =>
-                  setScreen({
-                    name: 'tuning',
-                    selected: tuningOf(settings.current),
-                  })
-                }
+                onPress={() => openSetting('tuning')}
               />
               <Button label="Close" onPress={close} />
             </View>
@@ -2084,17 +1681,6 @@ function renderCard(
     </>
   );
 }
-
-const arrow = (from: string, to: string) =>
-  from === to ? from : `${from} → ${to}`;
-
-const capoName = (fret: number) =>
-  fret > 0 ? `Capo: fret ${fret}` : 'No capo';
-
-const barreCount = (count: number) =>
-  count === 0
-    ? 'No barre chords'
-    : `${count} barre ${count === 1 ? 'chord' : 'chords'}`;
 
 const distance = (steps: number) => {
   const count = Math.abs(steps);

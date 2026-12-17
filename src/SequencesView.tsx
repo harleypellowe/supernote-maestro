@@ -12,7 +12,7 @@ import {
 } from './sequence';
 import {SequenceEditor} from './SequenceEditor';
 import {sequenceStore} from './sequenceStore';
-import {readSettings, type Settings} from './settings';
+import type {Settings} from './settings';
 import {songStore} from './songStore';
 import {
   barsOf,
@@ -37,21 +37,24 @@ type Screen =
 const nothing = () => {};
 
 /**
- * The sequences of a note. The lines of a selection can become a new one. Starts again
- * whenever `home` changes.
+ * The sequences of a note. The lines of a selection can become a new one.
  */
 export function SequencesView({
   notePath,
   found,
   isTyped,
-  home = 0,
+  settings,
+  chords,
   onWriting = nothing,
 }: {
   notePath: string;
   /** The lines of the selection, or those that the user typed. */
   found: SongLine[];
   isTyped: boolean;
-  home?: number;
+  /** Of the note. */
+  settings: Settings;
+  /** The names of the chords of the song, to choose from. */
+  chords: string[];
   /** Says when a sequence is being written into the note. */
   onWriting?: (isWriting: boolean) => void;
 }): React.JSX.Element {
@@ -62,7 +65,6 @@ export function SequencesView({
   const [sequences, setSequences] = useState<Sequence[]>([]);
   const [lines, setLines] = useState<SongLine[]>(found);
   const [saveProblem, setSaveProblem] = useState<string>();
-  const note = useRef({path: '', settings: new Map() as Settings});
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
   // The last change that is being saved.
@@ -74,9 +76,7 @@ export function SequencesView({
     await afterRedraw();
     try {
       const {items: saved, unreadable} = await sequenceStore.load(notePath);
-      const settings = await readSettings(notePath);
       if (id === task.current) {
-        note.current = {path: notePath, settings};
         setSequences(saved);
         setSaveProblem(undefined);
         setScreen({
@@ -98,13 +98,13 @@ export function SequencesView({
 
   useEffect(() => {
     open();
-  }, [open, home]);
+  }, [open]);
 
-  // What the user typed can change on the other tabs.
+  // What the user typed can change in the other tools.
   useEffect(() => setLines(found), [found]);
 
   const save = (sequence: Sequence) => {
-    const result = sequenceStore.save(note.current.path, sequence).then(
+    const result = sequenceStore.save(notePath, sequence).then(
       () => setSaveProblem(undefined),
       e => {
         console.warn('Saving a sequence failed', e);
@@ -136,14 +136,13 @@ export function SequencesView({
     setScreen({name: 'editor', id: sequence.id});
   };
 
-  const usualTime = () =>
-    timeSignatureOf(note.current.settings) ?? DEFAULT_TIME_SIGNATURE;
+  const usualTime = () => timeSignatureOf(settings) ?? DEFAULT_TIME_SIGNATURE;
 
   const askToDelete = async (sequence: Sequence) => {
     const id = ++task.current;
     let songs: Song[] = [];
     try {
-      const {items} = await songStore.load(note.current.path);
+      const {items} = await songStore.load(notePath);
       songs = items.filter(({parts}) => parts.includes(sequence.id));
     } catch (e) {
       // The songs then show that a sequence is missing.
@@ -159,7 +158,7 @@ export function SequencesView({
     setScreen({name: 'working', text: `Deleting ${name}…`});
     let problem: string | undefined;
     try {
-      await sequenceStore.remove(note.current.path, id);
+      await sequenceStore.remove(notePath, id);
     } catch (e) {
       console.warn('Deleting a sequence failed', e);
       problem = `${name} could not be deleted. Please try again.`;
@@ -168,7 +167,7 @@ export function SequencesView({
       try {
         for (const song of songs) {
           const parts = song.parts.filter(part => part !== id);
-          await songStore.save(note.current.path, {...song, parts});
+          await songStore.save(notePath, {...song, parts});
         }
       } catch (e) {
         // The songs show that it is missing, and it can be removed there.
@@ -210,8 +209,9 @@ export function SequencesView({
       <SequenceEditor
         key={screen.id}
         sequence={sequences.find(({id}) => id === screen.id)!}
-        notePath={note.current.path}
-        settings={note.current.settings}
+        notePath={notePath}
+        settings={settings}
+        chords={chords}
         problem={saveProblem}
         onChange={change}
         onDone={() => setScreen({name: 'list'})}
@@ -306,7 +306,7 @@ export function SequencesView({
             : 'This note has no sequences yet. A sequence is a part of a song, divided into bars with chords, strumming and lyrics.'}
           {lines.length > 0
             ? ''
-            : ' To make one from chords and lyrics, type them on the other tabs, or lasso them in the note and open Maestro again.'}
+            : ' To make one from chords and lyrics, type them in My lyrics and Chords, or lasso them in the note and open Maestro again.'}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         {saveProblem && <Text style={styles.text}>{saveProblem}</Text>}

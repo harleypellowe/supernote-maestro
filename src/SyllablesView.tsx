@@ -15,7 +15,15 @@ import {
 import {linesOf} from './draft';
 import {planSheet} from './insertChart';
 import {InsertView} from './InsertView';
-import {correctLine, typedLines, type LyricLine} from './lines';
+import {
+  correctLine,
+  hasKeptWords,
+  isStillThere,
+  typedLines,
+  writtenWords,
+  type LyricLine,
+  type WrittenWord,
+} from './lines';
 import {isLoaded, loadDictionary} from './rhymes';
 import {inTurn, type SavedForms} from './savedForms';
 import {ALL_NOTES, saveSetting} from './settings';
@@ -45,8 +53,11 @@ type Screen =
 
 const NOTHING_TYPED = {name: '', pattern: '', rhyme: ''};
 
+/** A dictionary to look a word up in. */
+export type LookUp = 'rhymes' | 'thesaurus';
+
 /**
- * The tab with the lyrics. It counts the syllables in each line, and compares them with a form.
+ * The lyrics. It counts the syllables in each line, and compares them with a form.
  * If nothing is selected, the user can type the lyrics here.
  */
 export function SyllablesView({
@@ -55,10 +66,10 @@ export function SyllablesView({
   notePath,
   isTyped,
   saved,
-  home,
+  note,
   timing,
   onReadAgain,
-  onFindRhymes,
+  onLookUp,
   onWriting,
 }: {
   lines: LyricLine[];
@@ -67,13 +78,13 @@ export function SyllablesView({
   /** Whether the user types the lines, instead of selecting them. */
   isTyped: boolean;
   saved: SavedForms;
-  /** Goes back to the main screen when this goes up. */
-  home: number;
+  /** What another tool changed in the lyrics. A new object shows the lyrics again. */
+  note: {text?: string} | null;
   /** How long reading took. */
   timing: string;
   onReadAgain: () => void;
-  /** Asks for rhymes for a word, to end this line with. */
-  onFindRhymes: (word: string, line: number) => void;
+  /** Looks up a word, to find another one in place of one of the lyrics. */
+  onLookUp: (tool: LookUp, word: string, replace: WrittenWord | null) => void;
   /** Says when the lyrics are being written into the note. */
   onWriting: (isWriting: boolean) => void;
 }): React.JSX.Element {
@@ -91,14 +102,21 @@ export function SyllablesView({
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
 
+  // The word that the user tapped, to do something with it.
+  const [tapped, setTapped] = useState<WrittenWord | null>(null);
+  const picked = tapped && isStillThere(lines, tapped) ? tapped : null;
+
   useEffect(() => {
-    if (home > 0) {
+    if (note) {
+      setTapped(null);
       // What the user is typing stays.
       setScreen(now =>
-        now.name === 'working' || now.name === 'type' ? now : {name: 'lines'},
+        now.name === 'working' || now.name === 'type'
+          ? now
+          : {name: 'lines', problem: note.text},
       );
     }
-  }, [home]);
+  }, [note]);
 
   const back = () => setScreen({name: 'lines'});
 
@@ -118,6 +136,7 @@ export function SyllablesView({
 
   const edit = (index: number) => {
     setInput(lines[index].text ?? '');
+    setTapped(null);
     setScreen({name: 'edit', index});
   };
 
@@ -235,13 +254,65 @@ export function SyllablesView({
     );
   }
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled">
-      {renderScreen()}
-    </ScrollView>
+    <>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
+        {renderScreen()}
+      </ScrollView>
+      {screen.name === 'lines' && picked && renderPicked(picked)}
+    </>
   );
+
+  function renderPicked(word: WrittenWord) {
+    return (
+      <View style={styles.footer}>
+        <Text style={styles.chord}>{`“${word.word}”`}</Text>
+        <View style={styles.keys}>
+          <Button
+            label="Find rhymes"
+            onPress={() => onLookUp('rhymes', word.word, word)}
+          />
+          <Button
+            label="Thesaurus"
+            onPress={() => onLookUp('thesaurus', word.word, word)}
+          />
+          <Button label="Correct the line" onPress={() => edit(word.line)} />
+          <Button label="Cancel" onPress={() => setTapped(null)} />
+        </View>
+      </View>
+    );
+  }
+
+  /** The words of a line, to tap, with their syllables. */
+  function renderWords(line: LyricLine, index: number) {
+    const words = writtenWords(lines, index);
+    return (
+      <View style={styles.lyrics}>
+        {words.map((word, i) => {
+          const isPicked =
+            !!picked &&
+            picked.line === index &&
+            picked.position === word.position &&
+            picked.before === word.before;
+          const count = line.count?.words[i];
+          return (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityState={{selected: isPicked}}
+              style={[styles.lyric, isPicked && styles.picked]}
+              onPress={() => setTapped(isPicked ? null : word)}>
+              <Text style={[styles.text, isPicked && styles.picked]}>
+                {count && !line.leftOut ? wordText(count) : word.word}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
 
   function renderScreen() {
     switch (screen.name) {
@@ -524,7 +595,7 @@ export function SyllablesView({
             guessed
               ? ' A question mark means the word is not in the dictionary, so Maestro guessed.'
               : ''
-          } Tap a line to correct it. Leave out lines that are not sung, such as “Chorus”.`}
+          } Tap a word for rhymes or other words, or next to the words to correct the line. Leave out lines that are not sung, such as “Chorus”.`}
         </Text>
         {lines.map((line, i) =>
           isTyped && line.text === '' ? (
@@ -549,7 +620,12 @@ export function SyllablesView({
                     : '?'}
                 </Text>
                 <View style={styles.lineText}>
-                  <Text style={styles.text}>{lineText(line)}</Text>
+                  {line.count?.words.length &&
+                  (!line.leftOut || hasKeptWords(line.text)) ? (
+                    renderWords(line, i)
+                  ) : (
+                    <Text style={styles.text}>{lineText(line)}</Text>
+                  )}
                   {!line.leftOut &&
                     line.count &&
                     line.count.words.length > 0 &&
@@ -575,7 +651,13 @@ export function SyllablesView({
                   <Button
                     label="Find rhymes"
                     name={`Find rhymes for line ${i + 1}`}
-                    onPress={() => onFindRhymes(rhymes[i]!.match!.word, i)}
+                    onPress={() =>
+                      onLookUp(
+                        'rhymes',
+                        rhymes[i]!.match!.word,
+                        writtenWords(lines, i).pop() ?? null,
+                      )
+                    }
                   />
                 )}
               </View>
@@ -650,7 +732,7 @@ function lineText({text, count, leftOut}: LyricLine): string {
   if (count === null) {
     return 'Maestro could not read this line. Tap it to type it.';
   }
-  return leftOut ? `${text} (left out)` : count.words.map(wordText).join(' ');
+  return leftOut ? `${text} (left out)` : text ?? '';
 }
 
 /** As in "alone (2)", "fire (1–2)" or "flurbing (2?)". One syllable needs no number. */

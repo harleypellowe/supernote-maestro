@@ -7,6 +7,13 @@ import {allSaved} from './store';
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : String(e);
 
+/** Such as "C → D", or only the name if nothing changes. */
+export const arrow = (from: string, to: string) =>
+  from === to ? from : `${from} → ${to}`;
+
+export const capoName = (fret: number) =>
+  fret > 0 ? `Capo: fret ${fret}` : 'No capo';
+
 /** Closes Maestro once everything is saved, whichever tab it was changed on. */
 export const close = async () => {
   await allSaved();
@@ -29,6 +36,23 @@ export function Button(props: {
       accessibilityRole="button"
       accessibilityLabel={props.name}
       style={[styles.button, props.narrow && styles.narrow]}
+      onPress={props.onPress}>
+      <Text style={styles.text}>{props.label}</Text>
+    </Pressable>
+  );
+}
+
+/** A button that stays marked while its choice is the open one. */
+export function Choice(props: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}): React.JSX.Element {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{selected: props.selected}}
+      style={[styles.button, props.selected && styles.chosen]}
       onPress={props.onPress}>
       <Text style={styles.text}>{props.label}</Text>
     </Pressable>
@@ -144,8 +168,6 @@ export const styles = StyleSheet.create({
   hidden: {display: 'none'},
   tabs: {
     flexDirection: 'row',
-    // Only on a narrow screen.
-    flexWrap: 'wrap',
     gap: 8,
     paddingHorizontal: 16,
     borderBottomWidth: 2,
@@ -153,9 +175,8 @@ export const styles = StyleSheet.create({
   },
   tab: {
     minHeight: 56,
-    // All five have to fit next to each other.
-    minWidth: 120,
-    paddingHorizontal: 16,
+    minWidth: 200,
+    paddingHorizontal: 24,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
@@ -277,10 +298,25 @@ export const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#000000',
   },
+  // A word of a line, wide and high enough to tap short ones, too.
+  lyric: {
+    minWidth: 28,
+    minHeight: 48,
+    paddingHorizontal: 5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  lyrics: {flexDirection: 'row', flexWrap: 'wrap'},
+  // A list of words with its title on the left.
+  labelled: {flexDirection: 'row', gap: 16},
+  // As high as a row of words.
+  label: {width: 120, lineHeight: 44},
+  settingName: {width: 200},
   // Between two verses.
   verseGap: {height: 12},
-  count: {minWidth: 72},
-  letter: {minWidth: 28},
+  // In line with the words.
+  count: {minWidth: 72, lineHeight: 48},
+  letter: {minWidth: 28, lineHeight: 48},
   lineText: {flex: 1, gap: 4},
   // The part of a line that is tapped to correct it, next to its button.
   lineMain: {flex: 1, flexDirection: 'row', gap: 16, minHeight: 48},
