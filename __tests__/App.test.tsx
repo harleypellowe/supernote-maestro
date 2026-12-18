@@ -1862,7 +1862,7 @@ describe('one tool for everything', () => {
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1500)));
     expect(textOf(app.root)).toContain('C G (left out)');
     expect(textOf(app.root)).toContain('alone (2) tonight (2)');
-    await go('Sequences');
+    await go('Sections');
     await act(wait);
     await press('New from the selection');
     await press('Make the bars');
@@ -1872,16 +1872,16 @@ describe('one tool for everything', () => {
     await act(wait);
     await go('Chords');
     expect(textOf(app.root)).toContain('C → Db');
-    await go('Sequences');
-    expect(textOf(app.root)).toContain('Sequence 1');
+    await go('Sections');
+    expect(textOf(app.root)).toContain('Section 1');
     expect(readSelection).toHaveBeenCalledTimes(2);
   });
 
   test('saves a sequence before it closes from another tab', async () => {
     await open('C');
-    await go('Sequences');
+    await go('Sections');
     await act(wait);
-    await press('New empty sequence');
+    await press('New empty section');
     await go('Chords');
     await press('×');
     expect(mockClose).toHaveBeenCalledTimes(1);
@@ -2385,9 +2385,9 @@ describe('without a selection', () => {
 
   test('has the typed chords as buttons for a bar', async () => {
     await typeChords('C G Am F');
-    await go('Sequences');
+    await go('Sections');
     await act(wait);
-    await press('New empty sequence');
+    await press('New empty section');
     await pressNamed('Bar 1');
     await press('Edit');
     await pressNamed('Chord 1: none');
@@ -2399,7 +2399,7 @@ describe('without a selection', () => {
     await press('Edit all chords');
     await type('C G Am F\nDm7');
     await press('Use these chords');
-    await go('Sequences');
+    await go('Sections');
     await pressNamed('Chord 2: none');
     await press('Dm7');
     await press('Done');
@@ -2427,20 +2427,20 @@ describe('without a selection', () => {
     await press('Tempo');
     await type('90');
     await press('Use this tempo');
-    await go('Sequences');
+    await go('Sections');
     await act(wait);
-    await press('New empty sequence');
-    expect(textOf(app.root)).toContain('Sequence 1, 6/8');
+    await press('New empty section');
+    expect(textOf(app.root)).toContain('Section 1, 6/8');
     await go('Songs');
     await act(wait);
     await press('New song');
-    expect(textOf(app.root)).toContain('Night Train, 0 parts');
-    await pressNamed('Add Sequence 1');
+    expect(textOf(app.root)).toContain('Night Train, 0 sections');
+    await pressNamed('Add Section 1');
     await press('Insert into the note');
     await press('Insert on this page');
     expect(
       jest.mocked(planChart).mock.calls[0][0].map(section => section.title),
-    ).toEqual(['Night Train', 'Sequence 1']);
+    ).toEqual(['Night Train', 'Section 1']);
 
     await reopenBlank('Song settings');
     const text = textOf(app.root);
@@ -2472,12 +2472,12 @@ describe('without a selection', () => {
 
   test('makes a sequence from typed chords and lyrics', async () => {
     await typeChords('C G');
-    await go('Sequences');
+    await go('Sections');
     await act(wait);
     expect(labels()).toContain('New from what you typed');
     await go('My lyrics');
     await type('one two');
-    await go('Sequences');
+    await go('Sections');
     await press('New from what you typed');
     await press('Make the bars');
     const text = textOf(app.root);
@@ -2524,7 +2524,7 @@ describe('sequences', () => {
     });
   /** The list, which opens a moment after the tab. */
   const openSequences = async () => {
-    await go('Sequences');
+    await go('Sections');
     await act(wait);
   };
   const makeBars = async () => {
@@ -2549,7 +2549,7 @@ describe('sequences', () => {
       // Only says that it is played again.
       name('Chorus'),
     ];
-    const CREATE = 'Create sequences from my handwriting';
+    const CREATE = 'Create sections from my handwriting';
 
     test('offers them without a selection, and makes a sequence of each', async () => {
       mockButton = 303;
@@ -2564,7 +2564,7 @@ describe('sequences', () => {
       expect(readPageLines).not.toHaveBeenCalled();
       await press(CREATE);
       await act(wait);
-      await press('Create 3 sequences');
+      await press('Create ');
       const text = textOf(app.root);
       expect(text).toContain('Verse 1 2 bars in 4/4: one two');
       expect(text).toContain('Chorus 1 bar in 4/4');
@@ -2576,10 +2576,10 @@ describe('sequences', () => {
       await act(async () => app.unmount());
       await open();
       await openSequences();
-      expect(textOf(app.root)).toContain('already has sequences');
+      expect(textOf(app.root)).toContain('already has sections');
       await press(CREATE);
       await act(wait);
-      await press('Create 3 sequences');
+      await press('Create ');
       expect(textOf(app.root)).toContain('Verse 1 (2) 2 bars');
     });
 
@@ -2596,7 +2596,7 @@ describe('sequences', () => {
       await press('Use this line');
       // The title becomes a section, too.
       await pressNamed('Line 1 has lyrics. Change it');
-      await press('Create 4 sequences');
+      await press('Create ');
       const text = textOf(app.root);
       expect(text).toContain('Bridge 1 bar');
       expect(text).toContain('My song 1 bar');
@@ -2625,7 +2625,7 @@ describe('sequences', () => {
       await press('three four');
       expect(labels()).not.toContain('Join with the next line');
       await press('Cancel');
-      await press('Create 2 sequences');
+      await press('Create ');
       expect(textOf(app.root)).toContain('Chorus 1 bar in 4/4: three four');
     });
 
@@ -2670,7 +2670,7 @@ describe('sequences', () => {
         await open();
         await openSequences();
         expect(labels()).toEqual(
-          expect.arrayContaining(['New empty sequence']),
+          expect.arrayContaining(['New empty section']),
         );
         expect(labels()).not.toContain(CREATE);
         expect(textOf(app.root)).not.toContain('Looking for');
@@ -2692,13 +2692,13 @@ describe('sequences', () => {
     mockLyrics = [];
     await open();
     await openSequences();
-    await press('Sequence 1');
+    await press('Section 1');
     expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
     mockPath = '/Note/Other.note';
     await act(async () => app.unmount());
     await open();
     await openSequences();
-    expect(textOf(app.root)).toContain('no sequences yet');
+    expect(textOf(app.root)).toContain('no sections yet');
     await press('×');
     expect(mockClose).toHaveBeenCalled();
   });
@@ -2713,7 +2713,7 @@ describe('sequences', () => {
     await act(async () => app.unmount());
     await open();
     await openSequences();
-    await press('Sequence 1');
+    await press('Section 1');
     expect(bars()[0]).toBe('1 C sing');
   });
 
@@ -2783,7 +2783,7 @@ describe('sequences', () => {
     await press('2/4');
     expect(textOf(app.root)).toContain('This removes 6 strums');
     await press('Change to 2/4');
-    expect(textOf(app.root)).toContain('Sequence 1, 2/4');
+    expect(textOf(app.root)).toContain('Section 1, 2/4');
   });
 
   test('duplicates only the music, and deletes', async () => {
@@ -2793,10 +2793,10 @@ describe('sequences', () => {
     await press('Only the music');
     expect(bars()).toEqual(['1 C', '2 Am', '3 F']);
     await press('Done');
-    await pressNamed('Delete Sequence 1');
+    await pressNamed('Delete Section 1');
     await press('Delete it');
-    expect(textOf(app.root)).not.toContain('Sequence 1');
-    expect(textOf(app.root)).toContain('Sequence 2');
+    expect(textOf(app.root)).not.toContain('Section 1');
+    expect(textOf(app.root)).toContain('Section 2');
   });
 
   test('corrects lines, and says which chords it does not know', async () => {
@@ -2914,9 +2914,9 @@ describe('sequences', () => {
         .findAllByType(Pressable)
         .filter(b => isVisible(b))
         .map(b => b.props.accessibilityLabel)
-        .filter(name => /^Part \d/.test(name ?? ''))
-        .map(name => name.replace('Part ', ''));
-    /** Sequence 1 with three bars, and Sequence 2 without lyrics. */
+        .filter(name => /^Section \d+:/.test(name ?? ''))
+        .map(name => name.replace('Section ', ''));
+    /** Section 1 with three bars, and Section 2 without lyrics. */
     const makeTwo = async () => {
       await makeBars();
       await press('Done');
@@ -2929,23 +2929,23 @@ describe('sequences', () => {
       await makeTwo();
       expect(textOf(app.root)).toContain('no songs yet');
       await press('New song');
-      await pressNamed('Add Sequence 1');
-      await pressNamed('Add Sequence 2');
-      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Section 1');
+      await pressNamed('Add Section 2');
+      await pressNamed('Add Section 1');
       expect(parts()).toEqual([
-        '1: Sequence 1',
-        '2: Sequence 2',
-        '3: Sequence 1',
+        '1: Section 1',
+        '2: Section 2',
+        '3: Section 1',
       ]);
-      expect(textOf(app.root)).toContain('Song 1, 3 parts, 9 bars');
-      await pressNamed('Part 2: Sequence 2');
+      expect(textOf(app.root)).toContain('Song 1, 3 sections, 9 bars');
+      await pressNamed('Section 2: Section 2');
       await press('Move up');
-      const moved = ['1: Sequence 2', '2: Sequence 1', '3: Sequence 1'];
+      const moved = ['1: Section 2', '2: Section 1', '3: Section 1'];
       expect(parts()).toEqual(moved);
       expect(labels()).not.toContain('Move up');
       // After the selected part.
-      await pressNamed('Add Sequence 2');
-      expect(parts()[1]).toBe('2: Sequence 2');
+      await pressNamed('Add Section 2');
+      expect(parts()[1]).toBe('2: Section 2');
       await press('Remove');
       expect(parts()).toEqual(moved);
       await press('Undo');
@@ -2960,23 +2960,23 @@ describe('sequences', () => {
       await open();
       await openSongs();
       expect(textOf(app.root)).toContain(
-        'Sequence 2 → Sequence 1 → Sequence 1',
+        'Section 2 → Section 1 → Section 1',
       );
     });
 
     test('keeps versions of a song apart, and deletes one', async () => {
       await makeTwo();
       await press('New song');
-      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Section 1');
       await press('Rename');
       await type('Ballad');
       await press('Use this name');
       await press('Done');
       await pressNamed('Duplicate Ballad');
-      await pressNamed('Add Sequence 2');
+      await pressNamed('Add Section 2');
       await press('Done');
-      expect(textOf(app.root)).toContain('1 part, 3 bars');
-      expect(textOf(app.root)).toContain('Sequence 1 → Sequence 2');
+      expect(textOf(app.root)).toContain('1 section, 3 bars');
+      expect(textOf(app.root)).toContain('Section 1 → Section 2');
       await pressNamed('Delete Ballad');
       await press('Delete it');
       expect(textOf(app.root)).not.toContain('Ballad');
@@ -2986,34 +2986,34 @@ describe('sequences', () => {
     test('follows changes to the sequences, and stays open', async () => {
       await makeTwo();
       await press('New song');
-      await pressNamed('Add Sequence 1');
-      await pressNamed('Add Sequence 2');
-      await go('Sequences');
+      await pressNamed('Add Section 1');
+      await pressNamed('Add Section 2');
+      await go('Sections');
       await press('Done');
-      await press('Sequence 1');
+      await press('Section 1');
       await pressNamed('Bar 1');
       await press('Delete');
       await openSongs();
-      expect(textOf(app.root)).toContain('Song 1, 2 parts, 5 bars');
-      await go('Sequences');
+      expect(textOf(app.root)).toContain('Song 1, 2 sections, 5 bars');
+      await go('Sections');
       await press('Done');
-      await pressNamed('Delete Sequence 2');
+      await pressNamed('Delete Section 2');
       expect(textOf(app.root)).toContain('also taken out of Song 1');
       await press('Delete it');
       await openSongs();
-      expect(parts()).toEqual(['1: Sequence 1']);
+      expect(parts()).toEqual(['1: Section 1']);
     });
 
     test('inserts a song, with repeated parts by name or in full', async () => {
       await makeTwo();
       await press('New song');
       expect(labels()).not.toContain('Insert into the note');
-      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Section 1');
       await press('Insert into the note');
-      expect(textOf(app.root)).not.toContain('Repeated parts');
+      expect(textOf(app.root)).not.toContain('Repeated sections');
       await press('Cancel');
-      await pressNamed('Add Sequence 2');
-      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Section 2');
+      await pressNamed('Add Section 1');
       mockHasRoom = false;
       await press('Insert into the note');
       await press('Insert on a new page');
@@ -3025,16 +3025,16 @@ describe('sequences', () => {
             chart?.bars.length,
           ]);
       expect(sectionsIn(0)).toEqual([
-        ['Sequence 1', 3],
-        ['Sequence 2', 3],
-        ['Sequence 1', undefined],
+        ['Section 1', 3],
+        ['Section 2', 3],
+        ['Section 1', undefined],
       ]);
       // More than one page, so it asks first.
       expect(textOf(app.root)).toContain('The chart needs 2 new pages');
       await press('Cancel');
       await press('In full');
       await press('Insert on a new page');
-      expect(sectionsIn(1)[2]).toEqual(['Sequence 1', 3]);
+      expect(sectionsIn(1)[2]).toEqual(['Section 1', 3]);
       await press('Add 2 new pages');
       await act(wait);
       expect(writeChart).toHaveBeenCalledTimes(1);
@@ -3046,13 +3046,13 @@ describe('sequences', () => {
       await makeTwo();
       await press('New song');
       mockFails = true;
-      await pressNamed('Add Sequence 1');
+      await pressNamed('Add Section 1');
       expect(textOf(app.root)).toContain('could not be saved');
-      await go('Sequences');
+      await go('Sections');
       await openSongs();
-      expect(parts()).toEqual(['1: Sequence 1']);
+      expect(parts()).toEqual(['1: Section 1']);
       mockFails = false;
-      await pressNamed('Add Sequence 2');
+      await pressNamed('Add Section 2');
       expect(textOf(app.root)).not.toContain('could not be saved');
     });
   });
@@ -3063,7 +3063,7 @@ describe('sequences', () => {
     expect(shapes()).toHaveLength(3);
     await press('Read them as chords');
     expect(textOf(app.root)).toContain('Not a chord: “one”');
-    await go('Sequences');
+    await go('Sections');
     expect(bars()).toHaveLength(3);
     await press('Done');
     expect(textOf(app.root)).toContain('3 bars in 4/4');

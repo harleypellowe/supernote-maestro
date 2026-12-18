@@ -1,11 +1,6 @@
 import {findPart, type Song} from './arrangement';
 import {parseChord, type Chord} from './chord';
-import {
-  capoOf,
-  chosenKey,
-  tempoOf,
-  titleOf,
-} from './defaults';
+import {capoOf, chosenKey, tempoOf, titleOf} from './defaults';
 import {keyName, moveKey, tonicName, type Key} from './key';
 import {slotsOf, type Bar, type Sequence} from './sequence';
 import type {Settings} from './settings';
@@ -68,9 +63,9 @@ export function sheetOf(
     const sequence = findPart(sequences, id);
     if (!sequence) {
       throw new Error(
-        `Part ${
+        `Section ${
           i + 1
-        } is missing. Please go back and remove it from the song first.`,
+        } of the song is missing. Please go back and remove it from the song first.`,
       );
     }
     return sequence;
@@ -104,8 +99,7 @@ export function sheetOf(
       name: keyName(key, playedChords),
       short: tonicName(key, playedChords) + (key.minor ? 'm' : ''),
     },
-    soundingKey:
-      chosen && capo > 0 ? keyName(chosen, soundingChords) : null,
+    soundingKey: chosen && capo > 0 ? keyName(chosen, soundingChords) : null,
     capo,
     tempo: tempoOf(settings),
     timeSignature,

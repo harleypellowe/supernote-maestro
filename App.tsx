@@ -205,7 +205,7 @@ const TILES: Record<Tab, Tile<Tool>[]> = {
     },
     {
       tool: 'sequences',
-      title: 'Sequences',
+      title: 'Sections',
       image: require('./assets/tiles/sequences.png'),
     },
     {

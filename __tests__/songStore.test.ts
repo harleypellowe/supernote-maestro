@@ -43,7 +43,7 @@ test('moves parts, and shows those that are missing', () => {
   expect(shiftPart(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
   const verse = {id: 'a', name: 'Verse', timeSignature: '4/4', bars: []};
   expect(outline({id: 's', name: '', parts: ['a', 'x']}, [verse])).toBe(
-    'Verse → Missing sequence',
+    'Verse → Missing section',
   );
   expect(() =>
     sectionsOf(
@@ -52,5 +52,5 @@ test('moves parts, and shows those that are missing', () => {
       new Map(),
       'name',
     ),
-  ).toThrow('Part 2 is missing');
+  ).toThrow('Section 2 of the song is missing');
 });

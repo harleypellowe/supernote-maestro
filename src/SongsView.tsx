@@ -226,7 +226,7 @@ export function SongsView({
         return (
           <>
             <Text style={styles.text}>
-              {`Delete ${song.name}? This cannot be undone. Its sequences stay.`}
+              {`Delete ${song.name}? This cannot be undone. Its sections stay.`}
             </Text>
             <View style={styles.buttons}>
               <Button primary label="Delete it" onPress={() => remove(song)} />
@@ -251,9 +251,9 @@ export function SongsView({
         <Text style={styles.text}>
           {songs.length > 0
             ? 'The songs of this note. Tap one to open it. To try another order, duplicate it first.'
-            : 'This note has no songs yet. A song puts your sequences in order, such as Intro, Verse, Chorus, Verse. You can make several, to compare them.'}
+            : 'This note has no songs yet. A song puts your sections in order, such as Intro, Verse, Chorus, Verse. You can make several, to compare them.'}
           {sequences.length === 0
-            ? ' Make some sequences first, in the Sequences tool.'
+            ? ' Make some sections first, in the Sections tool.'
             : ''}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}

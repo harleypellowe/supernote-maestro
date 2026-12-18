@@ -95,7 +95,7 @@ test('keeps the old version if saving stops in the middle', async () => {
     )
     .mockResolvedValueOnce(false);
   await expect(sequenceStore.save(NOTE, song('a', 'New', 20))).rejects.toThrow(
-    'Saving the sequence failed',
+    'Saving the section failed',
   );
   expect(await load()).toEqual([old]);
   // The next change goes through.

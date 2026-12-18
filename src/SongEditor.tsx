@@ -138,7 +138,7 @@ export function SongEditor(props: {
             <Pressable
               key={i}
               accessibilityRole="button"
-              accessibilityLabel={`Part ${i + 1}: ${name}`}
+              accessibilityLabel={`Section ${i + 1}: ${name}`}
               accessibilityState={{selected: i === selected}}
               style={[styles.line, i === selected && own.selected]}
               onPress={() => setSelected(i === selected ? null : i)}>
@@ -176,12 +176,12 @@ export function SongEditor(props: {
         )}
         <Text style={styles.text}>
           {sequences.length === 0
-            ? 'This note has no sequences. Make them in the Sequences tool first.'
+            ? 'This note has no sections. Make them in the Sections tool first.'
             : selected !== null
-            ? `Add after part ${selected + 1}:`
+            ? `Add after section ${selected + 1}:`
             : parts.length > 0
-            ? 'Tap a part to move or remove it. Add to the end:'
-            : 'Tap your sequences in the order of the song. You can use one more than once.'}
+            ? 'Tap a section to move or remove it. Add to the end:'
+            : 'Tap your sections in the order of the song. You can use one more than once.'}
         </Text>
         <Scroll style={own.sequences}>
           <View style={own.buttons}>

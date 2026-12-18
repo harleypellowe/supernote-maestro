@@ -64,7 +64,7 @@ export function decode(id: string, text: string): Sequence | null {
 /** The sequences of a note. */
 export const sequenceStore = createStore<Sequence>({
   kind: 'sequences',
-  thing: 'the sequence',
+  thing: 'the section',
   encode,
   decode,
 });

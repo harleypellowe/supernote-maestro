@@ -114,11 +114,11 @@ test('counts what a shorter bar loses', () => {
 test('finds free names and growing IDs', () => {
   const one = {
     id: 'zzzzzzzzz',
-    name: 'Sequence 1',
+    name: 'Section 1',
     timeSignature: '4/4',
     bars: [],
   };
-  expect(newName([one, {...one, name: 'Verse'}])).toBe('Sequence 2');
+  expect(newName([one, {...one, name: 'Verse'}])).toBe('Section 2');
   expect(parseInt(newId([one]), 36)).toBeGreaterThan(parseInt(one.id, 36));
 });
 

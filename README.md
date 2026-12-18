@@ -21,7 +21,7 @@ yet.
 * Suggests chords that could come next, or that could replace one, and writes them into the note.
 * Has a rhyming dictionary, a thesaurus, and words for themes such as lost love.
 * Divides a song into bars, with chords, strumming and lyrics in each, and keeps them with the note.
-* Puts those parts in order as a song, with several versions to compare.
+* Puts those sections in order as a song, with several versions to compare.
 * Exports a song as a PDF, a ChordPro file or plain text, with the chords over the lyrics.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
@@ -41,8 +41,8 @@ open the same screen. It has two tabs, with a tile for each tool:
 | | **Themes** | Words for subjects such as lost love or leaving home |
 | **Music** | **Song settings** | Title, tempo, key signature, time signature, instrument, tuning and capo |
 | | **Chords** | Diagrams, transposing, ideas and more |
-| | **Sequences** | Parts of a song, divided into bars |
-| | **Songs** | Your sequences in order |
+| | **Sections** | The parts of a song, such as a verse or a chorus, divided into bars |
+| | **Songs** | Your sections in order |
 
 * **To work on what is in the note,** lasso it and tap **Maestro** in the toolbar of the lasso. Maestro reads the selection once, for
   all tools. The button in the toolbar of the note removes the selection, so it can't be used for this.
@@ -54,7 +54,7 @@ tiles. Each tool stays as you left it. If there is more than fits on the screen,
 **×** in the top right corner closes Maestro, and **i** next to it shows the credits. Both **← Back** and **×** keep lyrics and chords that
 you are typing, and what you changed in Forms. Only **Cancel** gives them up.
 
-**Maestro closes when it writes something into the note.** Sequences, songs and what you typed are saved, but changes to
+**Maestro closes when it writes something into the note.** Sections, songs and what you typed are saved, but changes to
 selected chords and words that you have not written into the note yet are lost.
 
 ### Type lyrics and chords
@@ -66,11 +66,11 @@ Without a selection, you can type in Maestro instead of writing by hand first:
 * **Rhyming Dictionary** and **Thesaurus:** type any word, or tap one of your lyrics.
 * **Chords:** type chords such as `C G Am F`, with a new line for each line of the song. **What comes next?** adds more with a tap.
   Transposing, a capo and other chords work as for handwritten ones, but change only what you typed.
-* **Sequences:** **New from what you typed** puts the first line of chords over the first line of lyrics, and so on. In a bar, your
+* **Sections:** **New from what you typed** puts the first line of chords over the first line of lyrics, and so on. In a bar, your
   chords are there as buttons.
 
 **Insert into the note** writes your lyrics, or your chords with diagrams, where the page is free, or on a new page. What is written is
-a copy, so later changes in Maestro do not change it. To have chords over the lyrics, make a sequence and insert that.
+a copy, so later changes in Maestro do not change it. To have chords over the lyrics, make a section and insert that.
 
 Maestro keeps what you typed for this note, until you change it. It is lost if you rename or move the note. When something is
 selected, the lyrics and chords that Maestro shows are those of the selection.
@@ -98,7 +98,7 @@ picks up the old ones. Two names for the same chord, such as `Db` and `C#`, shar
 ### Chords that are misread
 
 The handwriting recognition of the Supernote sometimes reads a chord as something else, such as an `A` as `n`. Tap the chord, or
-the line in Sequences, and correct it. For a name that it can't read, Maestro offers chords to tap: first those that came after the
+the line in Sections, and correct it. For a name that it can't read, Maestro offers chords to tap: first those that came after the
 chord before it elsewhere in the song, then the other chords of the song, and then chords of its key.
 
 **Maestro learns from your corrections.** The next time it reads `n`, in any note, it takes it for `A` and asks **Is this right?**
@@ -234,7 +234,7 @@ buttons. Tap a word that you like there, and then choose what to do with it:
 * **Replace “mother”** puts it where your own word is. The button names the word that goes away. This is there if you came from a word
   of your lyrics, or tapped one of them in the tool.
 * **Add to the end of my lyrics** keeps it for later. You can choose several words first. They go into a last line that starts with
-  `Words:`. This line is not counted, and does not go into sequences. To take a word out of it, change it in My lyrics.
+  `Words:`. This line is not counted, and does not go into sections. To take a word out of it, change it in My lyrics.
 * **Add to the note** writes it on the page.
 
 With a selection, Maestro changes your handwriting in the note instead of typed lyrics:
@@ -362,10 +362,10 @@ letter, and Maestro compares its last word with the earlier lines of the verse t
 Common meter and long meter are often written with only the second and fourth lines rhyming. Choose the ballad
 stanza, or make your own form with `ABCB`, if yours are.
 
-### Sequences
+### Sections
 
-A sequence is a part of a song, such as a verse, divided into bars. Lasso the chords together with the lyrics under them, tap
-**Maestro**, and then **Sequences** on the Music tab and **New from the selection**. Maestro shows which lines it read as chords and which as
+A section is a part of a song, such as a verse or a chorus, divided into bars. Lasso the chords together with the lyrics under them, tap
+**Maestro**, and then **Sections** on the Music tab and **New from the selection**. Maestro shows which lines it read as chords and which as
 lyrics. Correct them if needed, and tap **Make the bars**.
 
 Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
@@ -375,12 +375,12 @@ is missing, tap the line and type it.
 If Maestro joined two lines, tap it and start a new line where the first should end. Maestro guesses again what each part is: a name,
 chords or lyrics. If it divided a line, tap the first part and **Join with the next line**.
 
-The sequence starts with the time signature of the note, or with 4/4 if you have not set one.
+The section starts with the time signature of the note, or with 4/4 if you have not set one.
 
 **From the names of sections:** if you write names such as `Verse 1`, `Chorus` or `Bridge` over the parts of your song, Maestro can make all
-sequences at once. When you open **Sequences**, it looks for them in the selection, or on the open page if nothing is selected, and
-says which ones it found. Tap **Create sequences from my handwriting** to check what it read, and then **Create**. Each part
-becomes a sequence with that name.
+sections at once. When you open **Sections**, it looks for them in the selection, or on the open page if nothing is selected, and
+says which ones it found. Tap **Create sections from my handwriting** to check what it read, and then **Create**. Each part
+becomes a section with that name.
 
 * A name has to be alone on its line, or be a Supernote heading or highlighted with the marker. Then chords or lyrics can be next to it.
 * Short forms work, too, in capitals or small letters: `V2`, `Ch`, `Br`, `In`, `Out`, `Pre-Chorus`, `Solo` and others.
@@ -388,7 +388,7 @@ becomes a sequence with that name.
 * What is above the first name, such as the title, is left out. So is a name with nothing under it, if that part is there already.
 * Only the open page is read. For a song on several pages, do this on each page.
 
-In an open sequence:
+In an open section:
 
 * **Bars:** tap a bar to edit, copy, cut or delete it, or to add one after it. After **Copy** or **Cut**, tap another bar and then
   **Paste before** or **Paste after**. The chords, strumming and lyrics go along with the bar.
@@ -397,10 +397,10 @@ In an open sequence:
 * **Chords and strumming:** **Edit** shows the bar as eighth notes. Tap one to set a chord there, with a button for each chord
   from the Chords tool or by typing another one, or to change the strum: down, up
   or none. **Use this strumming in all bars** copies it to the others.
-* **Undo** takes back your changes one by one, until you leave the sequence.
-* **Duplicate** copies a sequence with its lyrics, or only the music for another verse.
+* **Undo** takes back your changes one by one, until you leave the section.
+* **Duplicate** copies a section with its lyrics, or only the music for another verse.
 
-Every change is saved right away. To open the sequences of a note again, tap **Maestro** in its toolbar and then **Sequences**. No selection is needed.
+Every change is saved right away. To open the sections of a note again, tap **Maestro** in its toolbar and then **Sections**. No selection is needed.
 Like the other settings, they are lost if you rename or move the note.
 
 **Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a
@@ -409,25 +409,25 @@ and never over your writing. If there is not enough space, Maestro asks before i
 chart needs more than one new page. They get the same
 template where possible, and otherwise a white one. A verse of 16 bars takes about 7 seconds.
 
-The chart is a copy, so later changes to the sequence do not change it. Maestro can write Latin letters with the usual accents, but
-no other alphabets. Transposing the chords does not change sequences.
+The chart is a copy, so later changes to the section do not change it. Maestro can write Latin letters with the usual accents, but
+no other alphabets. Transposing the chords does not change sections.
 
 ### Songs
 
-**Songs** puts your sequences in order, such as Intro, Verse, Chorus, Verse. Make the sequences
-first, and give them names with **Rename**. Then tap **New song**, and tap the sequences in the order of the song. You can use one as
+**Songs** puts your sections in order, such as Intro, Verse, Chorus, Verse. Make the sections
+first, and give them names with **Rename**. Then tap **New song**, and tap the sections in the order of the song. You can use one as
 often as you like.
 
-* Tap a part to move it up or down, or to remove it. While it is selected, the next sequence that you tap goes after it.
+* Tap a section to move it up or down, or to remove it. While it is selected, the next section that you tap goes after it.
 * **Undo** takes back your changes one by one, until you leave the song.
 * To try another order, go back to the list with **Done** and tap **Duplicate**. The list shows the order and the number of bars of
   each song.
 
-A song does not copy the sequences. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
-different, duplicate the sequence and use both. Before you delete a sequence, Maestro says which songs it is taken out of.
+A song does not copy the sections. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
+different, duplicate the section and use both. Before you delete a section, Maestro says which songs it is taken out of.
 
-**Insert into the note** writes the whole song as a chart, with the title of the song at the top and the name of each sequence over its bars. It works as for a single
-sequence. If a part comes more than once, choose how to write it the next times: **Only the name**, which is shorter and faster, or
+**Insert into the note** writes the whole song as a chart, with the title of the song at the top and the name of each section over its bars. It works as for a single
+section. If a section comes more than once, choose how to write it the next times: **Only the name**, which is shorter and faster, or
 **In full**. The time signature is only written where it changes. A long song needs several pages, and Maestro asks before it adds
 them.
 
@@ -440,7 +440,7 @@ drive. If a file with the same name is there, Maestro asks whether to replace it
 * **Text** (`.txt`), with the chords over the lyrics, to paste into an email or a message.
 
 A bar does not say over which word a chord is, so Maestro spreads the chords over the words of a bar as they are over its beats. It
-starts a new line after four bars, or earlier if the line gets long. Parts without lyrics are written as bars, such as `| G | % | C D |`,
+starts a new line after four bars, or earlier if the line gets long. Sections without lyrics are written as bars, such as `| G | % | C D |`,
 where `%` means that the chord before goes on. With a capo, the chords in the file are the shapes to play, as in most song books, and
 the file says which key sounds. Diagrams and strums are not exported.
 
@@ -462,11 +462,11 @@ To update, install the new version over the old one.
 
 ## Privacy
 
-Maestro has no internet permission. It passes the selected writing, and that on the open page when you open Sequences without a selection, to the handwriting recognition of
+Maestro has no internet permission. It passes the selected writing, and that on the open page when you open Sections without a selection, to the handwriting recognition of
 the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection and to find the sections of a song on the open page, and to write files for the
 diagrams, charts and words, for replacing names and words, and for saving exported songs in the `EXPORT` folder.
 
-The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to. The chords that you corrected, with what the recognition read, are kept there too, for all notes.
 
 ## Development

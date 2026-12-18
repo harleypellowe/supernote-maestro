@@ -64,7 +64,7 @@ const listOf = (names: string[]) =>
     : names.join('');
 
 const count = (number: number) =>
-  `${number} ${number === 1 ? 'sequence' : 'sequences'}`;
+  `${number} ${number === 1 ? 'section' : 'sections'}`;
 
 /**
  * The sequences of a note. The lines of a selection can become a new one.
@@ -90,7 +90,7 @@ export function SequencesView({
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({
     name: 'working',
-    text: 'Opening the sequences…',
+    text: 'Opening the sections…',
   });
   const [sequences, setSequences] = useState<Sequence[]>([]);
   const [foundLines, setFoundLines] = useState<SongLine[]>(found);
@@ -110,7 +110,7 @@ export function SequencesView({
 
   const open = useCallback(async () => {
     const id = ++task.current;
-    setScreen({name: 'working', text: 'Opening the sequences…'});
+    setScreen({name: 'working', text: 'Opening the sections…'});
     await afterRedraw();
     try {
       const {items: saved, unreadable} = await sequenceStore.load(notePath);
@@ -122,7 +122,7 @@ export function SequencesView({
           problem:
             unreadable > 0
               ? `${unreadable} saved ${
-                  unreadable === 1 ? 'sequence' : 'sequences'
+                  unreadable === 1 ? 'section' : 'sections'
                 } could not be read. If you used a later version of Maestro before, install that one again.`
               : undefined,
         });
@@ -306,7 +306,7 @@ export function SequencesView({
         await saving.current;
       } catch {
         throw new Error(
-          'The last change to a sequence could not be saved. Tap × again to close Maestro anyway.',
+          'The last change to a section could not be saved. Tap × again to close Maestro anyway.',
         );
       }
     }
@@ -509,13 +509,13 @@ export function SequencesView({
             names,
           )}. `}
           {isKnown
-            ? 'This note already has sequences with these names. Creating them again does not change those.'
-            : 'Maestro can make a sequence from each, with the chords and lyrics under its name.'}
+            ? 'This note already has sections with these names. Creating them again does not change those.'
+            : 'Maestro can make each one into a section, with the chords and lyrics under its name.'}
         </Text>
         <View style={styles.buttons}>
           <Button
             primary
-            label="Create sequences from my handwriting"
+            label="Create sections from my handwriting"
             onPress={checkSections}
           />
         </View>
@@ -529,8 +529,8 @@ export function SequencesView({
         {renderSections()}
         <Text style={styles.text}>
           {sequences.length > 0
-            ? 'The sequences of this note. Tap one to open it.'
-            : 'This note has no sequences yet. A sequence is a part of a song, divided into bars with chords, strumming and lyrics.'}
+            ? 'The sections of this note. Tap one to open it.'
+            : 'This note has no sections yet. A section, such as a verse or a chorus, is divided into bars with chords, strumming and lyrics.'}
           {foundLines.length > 0
             ? ''
             : ' To make one from chords and lyrics, type them in My lyrics and Chords, or lasso them in the note and open Maestro again.'}
@@ -580,7 +580,7 @@ export function SequencesView({
             />
           )}
           <Button
-            label="New empty sequence"
+            label="New empty section"
             onPress={() => create([emptyBar(usualTime())], usualTime())}
           />
         </View>
@@ -592,7 +592,8 @@ export function SequencesView({
     const lines = linesFor(isBySection);
     const song = lines.filter(line => !line.isName);
     const unknown = song.flatMap(unknownChords);
-    const sections = sectionsIn(lines).length;
+    const names = sectionsIn(lines).map(section => section.name);
+    const sections = names.length;
     const hasBarLines = lines.some(line => line.barLines.length > 0);
     const chordItems = lines.flatMap((line, index) =>
       line.kind === 'chords' && !line.isName
@@ -650,7 +651,7 @@ export function SequencesView({
         />
         <Text style={styles.text}>
           {`${
-            isBySection ? 'The sequences are' : 'The sequence is'
+            isBySection ? 'The sections are' : 'The section is'
           } in ${usualTime()}. `}
           {hasBarLines
             ? 'The bar lines divide the song into bars. In lines without them, each chord starts a new bar.'
@@ -708,7 +709,11 @@ export function SequencesView({
           {isBySection && sections > 0 && (
             <Button
               primary
-              label={`Create ${count(sections)}`}
+              label={`Create ${
+                names.join('').length <= 40
+                  ? listOf(names)
+                  : count(names.length)
+              }`}
               onPress={() => createSections(lines)}
             />
           )}

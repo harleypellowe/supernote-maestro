@@ -182,7 +182,7 @@ test('gives chords that come close together room', () => {
 test('refuses a song with a missing part', () => {
   expect(() =>
     sheetOf({id: 's', name: 'S', parts: ['v', 'gone']}, [VERSE], new Map()),
-  ).toThrow('Part 2 is missing');
+  ).toThrow('Section 2 of the song is missing');
 });
 
 test('makes file names that any folder accepts', () => {

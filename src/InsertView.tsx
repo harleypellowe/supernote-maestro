@@ -140,7 +140,7 @@ export function InsertView(props: {
             )}
             {props.hasRepeats && (
               <Toggle
-                title="Repeated parts"
+                title="Repeated sections"
                 options={REPEATS}
                 selected={repeats}
                 onSelect={setRepeats}
