@@ -382,7 +382,7 @@ function Tools({
         </Text>
         <View style={styles.buttons}>
           {opening.name === 'failed' && (
-            <Button label="Try again" onPress={open} />
+            <Button primary label="Try again" onPress={open} />
           )}
         </View>
       </>
@@ -1227,7 +1227,11 @@ function Chords({
         />
         {problem && <Text style={styles.text}>{problem}</Text>}
         <View style={styles.buttons}>
-          <Button label="Use these chords" onPress={() => applyTyped(text)} />
+          <Button
+            primary
+            label="Use these chords"
+            onPress={() => applyTyped(text)}
+          />
           {cards.length > 0 && <Button label="Cancel" onPress={showChords} />}
         </View>
       </>
@@ -1299,6 +1303,7 @@ function Chords({
             </Pressable>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this shape"
                 onPress={() => chooseShape(index, selected, isDefault)}
               />
@@ -1381,6 +1386,7 @@ function Chords({
             </View>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use these chords"
                 onPress={() => transpose(selected)}
               />
@@ -1571,7 +1577,11 @@ function Chords({
               </View>
             )}
             <View style={styles.buttons}>
-              <Button label="Use this chord" onPress={() => correct(index)} />
+              <Button
+                primary
+                label="Use this chord"
+                onPress={() => correct(index)}
+              />
               <Button
                 label={isTyped ? 'Remove it' : 'Leave it out'}
                 onPress={() => leaveOut(index)}
@@ -1638,22 +1648,15 @@ function Chords({
               {isTyped && cards.length > 0 && (
                 <>
                   <Button
+                    primary
                     label="Insert into the note"
                     onPress={() => setScreen({name: 'insert'})}
-                  />
-                  <Button
-                    label="Edit all chords"
-                    onPress={() =>
-                      setScreen({
-                        name: 'type',
-                        text: textsOf(cards).join('\n'),
-                      })
-                    }
                   />
                 </>
               )}
               {!isTyped && !hasNewNames && hasDiagrams && (
                 <Button
+                  primary
                   label="Insert"
                   onPress={() =>
                     write(
@@ -1665,6 +1668,7 @@ function Chords({
               )}
               {hasNewNames && newChords.length > 0 && (
                 <Button
+                  primary={!hasDiagrams}
                   label="Replace names"
                   onPress={() =>
                     write(
@@ -1678,12 +1682,26 @@ function Chords({
               )}
               {hasNewNames && hasDiagrams && (
                 <Button
+                  primary
                   label="Replace names and add diagrams"
                   onPress={() =>
                     write(
                       newChords,
                       'Replacing the names and drawing the diagrams…',
                     )
+                  }
+                />
+              )}
+            </View>
+            <View style={styles.more}>
+              {isTyped && cards.length > 0 && (
+                <Button
+                  label="Edit all chords"
+                  onPress={() =>
+                    setScreen({
+                      name: 'type',
+                      text: textsOf(cards).join('\n'),
+                    })
                   }
                 />
               )}

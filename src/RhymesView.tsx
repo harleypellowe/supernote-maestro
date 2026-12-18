@@ -171,6 +171,7 @@ export function RhymesView({
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Try again"
                 onPress={() => show(...lastTry.current)}
               />

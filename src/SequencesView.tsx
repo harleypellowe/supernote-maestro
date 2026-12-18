@@ -21,6 +21,7 @@ import {
   sequencesFrom,
   splitLine,
 } from './sections';
+import {kindOfLine, LineSheet} from './LineSheet';
 import {SequenceEditor} from './SequenceEditor';
 import {sequenceStore} from './sequenceStore';
 import type {Settings} from './settings';
@@ -55,11 +56,6 @@ type Screen =
   | {name: 'editor'; id: string};
 
 const nothing = () => {};
-
-const KINDS = {chords: 'Chords', lyrics: 'Lyrics', name: 'Section'};
-
-/** What a line is, which the user can change. */
-const kindOfLine = ({isName, kind}: SongLine) => (isName ? 'name' : kind);
 
 /** Such as "Intro, Verse 1 and Chorus". */
 const listOf = (names: string[]) =>
@@ -423,7 +419,7 @@ export function SequencesView({
           <>
             <Text style={styles.text}>{shown.text}</Text>
             <View style={styles.buttons}>
-              <Button label="Try again" onPress={open} />
+              <Button primary label="Try again" onPress={open} />
             </View>
           </>
         );
@@ -442,6 +438,7 @@ export function SequencesView({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="With the lyrics"
                 onPress={() => create(bars, timeSignature)}
               />
@@ -474,6 +471,7 @@ export function SequencesView({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Delete it"
                 onPress={() => remove(shown.sequence, shown.songs)}
               />
@@ -516,6 +514,7 @@ export function SequencesView({
         </Text>
         <View style={styles.buttons}>
           <Button
+            primary
             label="Create sequences from my handwriting"
             onPress={checkSections}
           />
@@ -637,39 +636,18 @@ export function SequencesView({
             song.length < lines.length &&
             ' Lines that say Section are left out.'}
         </Text>
-        {lines.map((line, index) => (
-          <View key={index} style={styles.row}>
-            <Button
-              label={KINDS[kindOfLine(line)]}
-              name={`Line ${index + 1} has ${
-                line.isName ? 'the name of a section' : line.kind
-              }. Change it`}
-              onPress={() => changeKind(isBySection, index)}
-            />
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.line, styles.lineText]}
-              onPress={() =>
-                setScreen({
-                  name: 'correct',
-                  index,
-                  input: textOfLine(line),
-                  isBySection,
-                })
-              }>
-              <Text
-                style={
-                  line.isName
-                    ? styles.title
-                    : line.kind === 'chords'
-                    ? styles.chord
-                    : styles.text
-                }>
-                {textOfLine(line)}
-              </Text>
-            </Pressable>
-          </View>
-        ))}
+        <LineSheet
+          lines={lines}
+          onChangeKind={index => changeKind(isBySection, index)}
+          onCorrect={index =>
+            setScreen({
+              name: 'correct',
+              index,
+              input: textOfLine(lines[index]),
+              isBySection,
+            })
+          }
+        />
         <Text style={styles.text}>
           {`${
             isBySection ? 'The sequences are' : 'The sequence is'
@@ -696,9 +674,11 @@ export function SequencesView({
           </Text>
         )}
         {unread.map(({index, item, text, ideas}) => (
-          <View key={`${index} ${item}`} style={styles.labelled}>
-            <Text style={[styles.chord, styles.label]}>{`“${text}”`}</Text>
-            <View style={[styles.keys, styles.lineText]}>
+          <View key={`${index} ${item}`} style={styles.group}>
+            <Text style={styles.text}>
+              {`In place of “${text === '?' ? 'not read' : text}”:`}
+            </Text>
+            <View style={styles.keys}>
               {ideas.map(name => (
                 <Button
                   key={name}
@@ -714,6 +694,7 @@ export function SequencesView({
         <View style={styles.buttons}>
           {!isBySection && (
             <Button
+              primary
               label="Make the bars"
               onPress={() => {
                 const bars = barsOf(song, usualTime());
@@ -726,6 +707,7 @@ export function SequencesView({
           )}
           {isBySection && sections > 0 && (
             <Button
+              primary
               label={`Create ${count(sections)}`}
               onPress={() => createSections(lines)}
             />
@@ -790,6 +772,7 @@ export function SequencesView({
         />
         <View style={styles.buttons}>
           <Button
+            primary
             label={isSplit ? 'Use these lines' : 'Use this line'}
             onPress={use}
           />

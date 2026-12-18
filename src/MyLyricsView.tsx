@@ -163,6 +163,7 @@ export function MyLyricsView({
         ) : (
           text.trim() !== '' && (
             <Button
+              primary
               label="Insert into the note"
               onPress={() => setIsInserting(true)}
             />

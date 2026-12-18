@@ -285,7 +285,11 @@ export function SequenceEditor(props: {
         <View style={own.buttons}>
           {isOpen && (
             <>
-              <Button label="Edit" onPress={() => openBar(selected)} />
+              <Button
+                primary
+                label="Edit"
+                onPress={() => openBar(selected)}
+              />
               <Button
                 label="Copy"
                 onPress={() => {
@@ -336,10 +340,17 @@ export function SequenceEditor(props: {
             <>
               {bars.length > 0 && cut === null && (
                 <Button
+                  primary
                   label="Insert into the note"
                   onPress={() => setScreen({name: 'insert'})}
                 />
               )}
+            </>
+          )}
+        </View>
+        <View style={styles.more}>
+          {!isOpen && (
+            <>
               <Button
                 label={`Time signature: ${timeSignature}`}
                 onPress={() =>
@@ -453,7 +464,7 @@ export function SequenceEditor(props: {
         />
         {props.problem && <Text style={styles.text}>{props.problem}</Text>}
         <View style={styles.buttons}>
-          <Button label="Done" onPress={() => closeBar(open)} />
+          <Button primary label="Done" onPress={() => closeBar(open)} />
         </View>
       </Scroll>
     );
@@ -519,7 +530,7 @@ export function SequenceEditor(props: {
         />
         {open.problem && <Text style={styles.text}>{open.problem}</Text>}
         <View style={styles.buttons}>
-          <Button label="Use this chord" onPress={enter} />
+          <Button primary label="Use this chord" onPress={enter} />
           {current && (
             <Button
               label={`Remove ${current.name}`}
@@ -609,7 +620,7 @@ export function SequenceEditor(props: {
           cursorColor="#000000"
         />
         <View style={styles.buttons}>
-          <Button label="Use this name" onPress={rename} />
+          <Button primary label="Use this name" onPress={rename} />
           <Button label="Cancel" onPress={showBars} />
         </View>
       </>

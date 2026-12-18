@@ -63,15 +63,23 @@ export function Button(props: {
   /** For screen readers, if the label is not clear enough. */
   name?: string;
   narrow?: boolean;
+  /** The main action of a screen, in black. A screen has at most one. */
+  primary?: boolean;
   onPress: () => void;
 }): React.JSX.Element {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.name}
-      style={[styles.button, props.narrow && styles.narrow]}
+      style={[
+        styles.button,
+        props.narrow && styles.narrow,
+        props.primary && styles.primary,
+      ]}
       onPress={props.onPress}>
-      <Text style={styles.text}>{props.label}</Text>
+      <Text style={[styles.text, props.primary && styles.primaryText]}>
+        {props.label}
+      </Text>
     </Pressable>
   );
 }
@@ -409,4 +417,8 @@ export const styles = StyleSheet.create({
   },
   // The same size as a button, with the extra border taken from the padding.
   chosen: {borderWidth: 6, paddingHorizontal: 20},
+  primary: {backgroundColor: '#000000'},
+  primaryText: {color: '#ffffff', fontWeight: '700'},
+  // Actions that are used less, in a row of their own under the main ones.
+  more: {flexDirection: 'row', flexWrap: 'wrap', gap: 24},
 });

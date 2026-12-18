@@ -271,7 +271,7 @@ export function LyricsView({
         <View style={styles.buttons}>
           {screen.name === 'failed' && (
             // With the lines that were read when Maestro opened.
-            <Button label="Try again" onPress={open} />
+            <Button primary label="Try again" onPress={open} />
           )}
         </View>
       </>

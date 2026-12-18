@@ -265,3 +265,34 @@ function placeChords(names: string[], timeSignature: string): BarChord[] {
     name,
   }));
 }
+
+/** A word of a line of lyrics, with the chords that were written over it. */
+export interface Column {
+  word: string;
+  chords: string[];
+}
+
+/**
+ * Puts each chord, and each bar line, over the word under its middle, as it was written. Those
+ * before the first word go over that one.
+ */
+export function chordsOverWords(chords: SongLine, lyrics: SongLine): Column[] {
+  const words = withBarLines(lyrics);
+  const columns: Column[] = words.map(({text}) => ({word: text, chords: []}));
+  if (columns.length === 0) {
+    return [];
+  }
+  for (const item of withBarLines(chords)) {
+    const middle = middleOf(item);
+    const index = words.reduce(
+      (found, word, i) => (word.left <= middle ? i : found),
+      0,
+    );
+    columns[index].chords.push(item.text);
+  }
+  return columns;
+}
+
+/** Whether a chord name is one that Maestro does not know, but not a bar line. */
+export const isUnknownChord = (text: string) =>
+  text !== BAR_LINE && !readHandwritten(text).chord;

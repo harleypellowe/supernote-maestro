@@ -286,6 +286,7 @@ export function SettingEditor({
             )}
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this title"
                 onPress={() => chooseTitle(input)}
               />
@@ -332,6 +333,7 @@ export function SettingEditor({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this instrument"
                 onPress={() => chooseInstrument(selected)}
               />
@@ -366,6 +368,7 @@ export function SettingEditor({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this time signature"
                 onPress={() => chooseTimeSignature(selected)}
               />
@@ -429,6 +432,7 @@ export function SettingEditor({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this tempo"
                 onPress={() => enterTempo(chooseTempo)}
               />
@@ -513,6 +517,7 @@ export function SettingEditor({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this tuning"
                 onPress={() => chooseTuning(selected)}
               />
@@ -592,6 +597,7 @@ export function SettingEditor({
             </View>
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Use this key"
                 onPress={() => chooseKey(selected)}
               />
@@ -694,6 +700,7 @@ export function SettingEditor({
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label={fret > 0 ? 'Use this capo' : 'Use no capo'}
                 onPress={() => chooseCapo(fret)}
               />

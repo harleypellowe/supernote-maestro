@@ -148,6 +148,7 @@ export function InsertView(props: {
             )}
             <View style={styles.buttons}>
               <Button
+                primary
                 label="Insert on this page"
                 onPress={() => start('this')}
               />
@@ -176,6 +177,7 @@ export function InsertView(props: {
             </Text>
             <View style={styles.buttons}>
               <Button
+                primary
                 label={`Add ${pages}`}
                 onPress={() => work(`Adding the ${what}…`, () => write(plan))}
               />

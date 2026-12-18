@@ -246,7 +246,7 @@ export function FormsView({
   function renderFooter() {
     return (
       <View style={[styles.footer, styles.keys]}>
-        <Button label="Save" onPress={onSave} />
+        <Button primary label="Save" onPress={onSave} />
         <Button label="Cancel" onPress={onCancel} />
       </View>
     );
@@ -321,7 +321,7 @@ export function FormsView({
               autoFocus
             />
             <View style={styles.buttons}>
-              <Button label="Save" onPress={() => save(screen.index)} />
+              <Button primary label="Save" onPress={() => save(screen.index)} />
               <Button label="Cancel" onPress={back} />
             </View>
           </>
@@ -337,7 +337,11 @@ export function FormsView({
               {`Delete “${screen.form.name}”? Notes that use it will have no form.`}
             </Text>
             <View style={styles.buttons}>
-              <Button label="Delete" onPress={() => remove(screen.form)} />
+              <Button
+                primary
+                label="Delete"
+                onPress={() => remove(screen.form)}
+              />
               <Button
                 label="Cancel"
                 onPress={() => setScreen({name: 'forms'})}
@@ -462,7 +466,7 @@ export function FormsView({
           'Rhymes, such as ABAB, if you like. Lines with the same letter should rhyme.',
         )}
         <View style={styles.buttons}>
-          <Button label="Save" onPress={make} />
+          <Button primary label="Save" onPress={make} />
           <Button label="Cancel" onPress={() => setScreen({name: 'forms'})} />
         </View>
       </>
@@ -526,7 +530,7 @@ export function FormsView({
             <Text style={[styles.text, styles.lineText]}>
               There are no lyrics to count yet.
             </Text>
-            <Button label="Write lyrics" onPress={onShowLyrics} />
+            <Button primary label="Write lyrics" onPress={onShowLyrics} />
           </View>
         ) : (
           <Text style={styles.text}>

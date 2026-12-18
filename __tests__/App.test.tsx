@@ -2641,7 +2641,7 @@ describe('sequences', () => {
       expect(textOf(app.root)).toContain('does not know “n”');
       await pressNamed('G for “n” in line 1');
       expect(textOf(app.root)).not.toContain('does not know');
-      expect(textOf(app.root)).toContain('G C');
+      expect(textOf(app.root)).toContain('G one C two');
       await press('Make the bars');
       expect(bars()).toEqual(['1 G one', '2 C two']);
       act(() => app.unmount());

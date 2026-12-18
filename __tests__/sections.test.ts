@@ -136,3 +136,30 @@ describe('dividing and joining lines', () => {
     ]);
   });
 });
+
+describe('chordsOverWords', () => {
+  const {chordsOverWords, lineOf} = require('../src/song');
+  const box = (left: number) => ({left, right: left + 100});
+  test('puts chords over the word they were written over', () => {
+    const chords = lineOf('chords', 'A C', [box(300), box(1050)]);
+    const lyrics = lineOf(
+      'lyrics',
+      'Happy birthday to you',
+      [0, 300, 700, 1000].map(box),
+    );
+    expect(chordsOverWords(chords, lyrics)).toEqual([
+      {word: 'Happy', chords: []},
+      {word: 'birthday', chords: ['A']},
+      {word: 'to', chords: []},
+      {word: 'you', chords: ['C']},
+    ]);
+  });
+  test('puts chords before the first word over it, and keeps bar lines', () => {
+    const chords = lineOf('chords', 'G | D', [box(0), box(150), box(480)]);
+    const lyrics = lineOf('lyrics', 'la la', [box(200), box(500)]);
+    expect(chordsOverWords(chords, lyrics)).toEqual([
+      {word: 'la', chords: ['G', '|']},
+      {word: 'la', chords: ['D']},
+    ]);
+  });
+});

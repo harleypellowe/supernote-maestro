@@ -112,8 +112,8 @@ export function ExportView(props: {
           <>
             <Text style={styles.text}>
               Maestro saves the song as a file in the EXPORT folder of your
-              Supernote. From there, you can send it to your computer or a
-              cloud drive.
+              Supernote. From there, you can send it to your computer or a cloud
+              drive.
             </Text>
             {FORMATS.map(({format, label, about}) => (
               <View key={format} style={styles.row}>
@@ -142,6 +142,7 @@ export function ExportView(props: {
             <View style={styles.buttons}>
               <Button label="Replace it" onPress={() => write(plan)} />
               <Button
+                primary
                 label="Keep both"
                 onPress={() =>
                   work('Finding a new name…', async () => {
@@ -165,7 +166,11 @@ export function ExportView(props: {
               {`${screen.plan.name} is saved in the EXPORT folder.`}
             </Text>
             <View style={styles.buttons}>
-              <Button label="Show the file" onPress={() => show(screen.path)} />
+              <Button
+                primary
+                label="Show the file"
+                onPress={() => show(screen.path)}
+              />
               <Button
                 label="Another format"
                 onPress={() => setScreen({name: 'options'})}

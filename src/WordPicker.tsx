@@ -116,7 +116,7 @@ export function WordPicker({
           autoCorrect={false}
           cursorColor="#000000"
         />
-        <Button label={action} onPress={enter} />
+        <Button primary label={action} onPress={enter} />
       </View>
       {problem && (
         <Text style={styles.text}>Type a word, with letters only.</Text>

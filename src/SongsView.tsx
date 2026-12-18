@@ -217,7 +217,7 @@ export function SongsView({
           <>
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
-              <Button label="Try again" onPress={load} />
+              <Button primary label="Try again" onPress={load} />
             </View>
           </>
         );
@@ -229,7 +229,7 @@ export function SongsView({
               {`Delete ${song.name}? This cannot be undone. Its sequences stay.`}
             </Text>
             <View style={styles.buttons}>
-              <Button label="Delete it" onPress={() => remove(song)} />
+              <Button primary label="Delete it" onPress={() => remove(song)} />
               <Button
                 label="Cancel"
                 onPress={() => setScreen({name: 'list'})}
@@ -286,7 +286,7 @@ export function SongsView({
         ))}
         <View style={styles.buttons}>
           {sequences.length > 0 && (
-            <Button label="New song" onPress={() => create([])} />
+            <Button primary label="New song" onPress={() => create([])} />
           )}
         </View>
       </>

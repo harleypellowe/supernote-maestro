@@ -196,9 +196,9 @@ export function SongEditor(props: {
           </View>
         </Scroll>
         <View style={[own.buttons, own.actions]}>
-          {history.length > 0 && <Button label="Undo" onPress={undo} />}
           {parts.length > 0 && (
             <Button
+              primary
               label="Insert into the note"
               onPress={() => setIsInserting(true)}
             />
@@ -206,6 +206,9 @@ export function SongEditor(props: {
           {parts.length > 0 && (
             <Button label="Export" onPress={() => setIsExporting(true)} />
           )}
+          {history.length > 0 && <Button label="Undo" onPress={undo} />}
+        </View>
+        <View style={styles.more}>
           <Button label="Rename" onPress={() => setInput(song.name)} />
           <Button label="Done" onPress={props.onDone} />
         </View>
@@ -236,7 +239,7 @@ export function SongEditor(props: {
           cursorColor="#000000"
         />
         <View style={styles.buttons}>
-          <Button label="Use this name" onPress={rename} />
+          <Button primary label="Use this name" onPress={rename} />
           <Button label="Cancel" onPress={() => setInput(null)} />
         </View>
       </>
