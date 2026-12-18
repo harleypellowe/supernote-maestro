@@ -15,11 +15,12 @@ import {
   type Row,
   type Section,
 } from './chart';
-import {countStrokes, insert, recycle, selectOnly} from './insert';
-import {readPage, unwrap, type Target} from './lasso';
+import {countStrokes, insert, selectOnly} from './insert';
+import type {Target} from './lasso';
 import {canDraw} from './lettering';
 import {mapPage} from './pageMap';
 import {ensurePermission, FILE_READ, FILE_WRITE} from './permissions';
+import {message, openPage, readPage, recycle, unwrap} from './sdk';
 
 // Relative to the width of the page.
 const MARGIN = 0.05;
@@ -89,7 +90,7 @@ async function planRows(
     FILE_WRITE,
     'Maestro needs this to write into your note.',
   );
-  const {path, page} = await openPage();
+  const {notePath: path, page} = await openPage();
   if (path !== notePath) {
     throw new Error(
       'Another note is open now. Nothing was added. Please close Maestro and open it again.',
@@ -225,7 +226,7 @@ async function findSpace(
  */
 export async function writeChart(plan: ChartPlan): Promise<void> {
   const {notePath, pageSize, isNew, pages} = plan;
-  const {path, page} = await openPage();
+  const {notePath: path, page} = await openPage();
   if (path !== notePath || page !== plan.page) {
     throw new Error(
       'Another page is open now. Nothing was added. Please try again.',
@@ -248,7 +249,7 @@ export async function writeChart(plan: ChartPlan): Promise<void> {
     throw new Error(
       `${
         pages.length === 1 ? 'A new page was' : `${pages.length} new pages were`
-      } added after this one, but something went wrong there. Please look at the note before trying again. ${messageOf(
+      } added after this one, but something went wrong there. Please look at the note before trying again. ${message(
         e,
       )}`,
     );
@@ -259,8 +260,6 @@ export async function writeChart(plan: ChartPlan): Promise<void> {
   }
 }
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 const targetOf = ({notePath, pageSize}: ChartPlan, page: number): Target => ({
   notePath,
   page,
@@ -269,19 +268,6 @@ const targetOf = ({notePath, pageSize}: ChartPlan, page: number): Target => ({
   pen: PEN,
   writingHeight: pageSize.width * SIZE,
 });
-
-async function openPage(): Promise<{path: string; page: number}> {
-  return {
-    path: unwrap<string>(
-      await PluginCommAPI.getCurrentFilePath(),
-      'Reading the note path',
-    ),
-    page: unwrap<number>(
-      await PluginCommAPI.getCurrentPageNum(),
-      'Reading the page number',
-    ),
-  };
-}
 
 async function writePage(strokes: Point[][], target: Target): Promise<void> {
   const existing = await readPage(target);
@@ -346,7 +332,7 @@ async function addPages({notePath, page, pages}: ChartPlan): Promise<void> {
       await add(used);
     }
   } catch (e) {
-    problem = messageOf(e);
+    problem = message(e);
   }
   const added = (await total()) - before;
   if (added === 0) {

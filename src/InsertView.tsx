@@ -5,7 +5,8 @@ import type {Repeats} from './arrangement';
 import type {Diagrams} from './chart';
 import {writeChart, type ChartPlan, type Where} from './insertChart';
 import {Scroll} from './Scroll';
-import {afterRedraw, Button, message, styles, Toggle} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, styles, Toggle} from './ui';
 
 type Screen =
   | {name: 'options'}

@@ -28,13 +28,13 @@ import {SongSettingsView} from './src/SongSettingsView';
 import {SongsView} from './src/SongsView';
 import {Tiles, type Tile} from './src/Tiles';
 import {Scroll} from './src/Scroll';
+import {message} from './src/sdk';
 import {
   afterRedraw,
   Button,
   closeSafely,
   Corner,
   Credits,
-  message,
   styles,
   Tabs,
 } from './src/ui';
@@ -212,7 +212,6 @@ type Opening =
       /** If the settings could not be read. */
       settingsProblem?: string;
     };
-
 
 const typedChords = ({chords}: Draft) =>
   parseChords(chords.join('\n')).lines.flat();
@@ -510,6 +509,5 @@ function Tools({
     </>
   );
 }
-
 
 export default App;

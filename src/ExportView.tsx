@@ -14,7 +14,8 @@ import {
 import type {Sequence} from './sequence';
 import type {Settings} from './settings';
 import {Scroll} from './Scroll';
-import {afterRedraw, Button, message, styles} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, styles} from './ui';
 
 type Screen =
   | {name: 'options'}

@@ -7,13 +7,14 @@ import {
   type Rect,
 } from 'sn-plugin-lib';
 import {boundsOf} from './bounds';
-import {readPage, unwrap, type Pen, type Target} from './lasso';
+import type {Pen, Target} from './lasso';
 import {canDraw} from './lettering';
 import {mapPage, type PageMap} from './pageMap';
 import {placeDiagrams, type Item} from './place';
 import {placeTempo} from './placeTempo';
 import {placeWords} from './placeWords';
 import {placeNames, placeNext, placeWord} from './rename';
+import {openPage, readPage, recycle, unwrap} from './sdk';
 import type {Shape} from './shapes';
 
 const PRESSURE = 2000; // Of 4096.
@@ -241,15 +242,8 @@ export async function writeWords(
 
 /** Checks that the same page is still open, and saves the note for the file functions. */
 async function prepare(target: Target, what: string): Promise<void> {
-  const path = unwrap(
-    await PluginCommAPI.getCurrentFilePath(),
-    'Reading the note path',
-  );
-  const page = unwrap(
-    await PluginCommAPI.getCurrentPageNum(),
-    'Reading the page number',
-  );
-  if (path !== target.notePath || page !== target.page) {
+  const {notePath, page} = await openPage();
+  if (notePath !== target.notePath || page !== target.page) {
     throw new Error(`Another page is open now. Please select ${what} again.`);
   }
   unwrap(await PluginNoteAPI.saveCurrentNote(), 'Saving the note');
@@ -551,9 +545,4 @@ async function createStroke(
 
 export function countStrokes(elements: Element[]): number {
   return elements.filter(e => e.type === Element.TYPE_STROKE).length;
-}
-
-// Point data lives in a native cache until it is released.
-export function recycle(elements: Element[]) {
-  elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
 }

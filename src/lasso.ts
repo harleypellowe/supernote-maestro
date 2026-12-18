@@ -11,6 +11,7 @@ import {boundsOf, typicalHeight} from './bounds';
 import {readHandwritten, type Reading} from './chord';
 import {groupWords, joinMarks, rowsOf, type Group} from './groups';
 import {ensurePermission, FILE_READ} from './permissions';
+import {openPage, readPage, recycle, unwrap} from './sdk';
 import {nameLine, sectionName, splitName} from './sections';
 import {kindOf, lineOf, type SongLine} from './song';
 
@@ -76,23 +77,6 @@ const ENOUGH_WORDS = 3;
 const isChordName = ({chord, raw}: Word) =>
   chord !== null && !/^(a|am)$/.test(raw?.trim() ?? '');
 
-/** Returns the result of an SDK call, or throws with the SDK's error message. */
-export function unwrap<T>(response: unknown, action: string): T {
-  const r = response as {
-    success?: boolean;
-    result?: T;
-    error?: {code?: number; message?: string};
-  } | null;
-  if (!r?.success || r.result == null) {
-    throw new Error(
-      `${action} failed: ${r?.error?.message ?? 'no details'} (${
-        r?.error?.code ?? '?'
-      })`,
-    );
-  }
-  return r.result;
-}
-
 /** The note that is open now. */
 export async function openNotePath(): Promise<string> {
   await ensurePermission(
@@ -150,7 +134,7 @@ export async function findSectionNames(): Promise<string[]> {
     }
     return [...new Set(names)];
   } finally {
-    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
+    recycle(elements);
   }
 }
 
@@ -478,7 +462,7 @@ async function readAll({
     };
   } finally {
     // Not earlier, because recognition skips elements that are released.
-    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
+    recycle(elements);
   }
 }
 
@@ -575,7 +559,7 @@ export async function findWord(
     }
     throw unclear(parts[position]);
   } finally {
-    elements.forEach(element => PluginCommAPI.recycleElement(element.uuid));
+    recycle(elements);
   }
 }
 
@@ -630,14 +614,7 @@ function targetOf(
 /** The open note and page. */
 async function openPlace(reason: string) {
   await ensurePermission(FILE_READ, reason);
-  const notePath = unwrap<string>(
-    await PluginCommAPI.getCurrentFilePath(),
-    'Reading the note path',
-  );
-  const page = unwrap<number>(
-    await PluginCommAPI.getCurrentPageNum(),
-    'Reading the page number',
-  );
+  const {notePath, page} = await openPage();
   const pageSize = unwrap<{width: number; height: number}>(
     await PluginFileAPI.getPageSize(notePath, page),
     'Reading the page size',
@@ -658,21 +635,6 @@ async function openWholePage(): Promise<OpenPage> {
     console.warn('Saving the note before reading it failed', e);
   }
   return {...place, elements: await readPage(place)};
-}
-
-/** Everything on a page of the saved note. Release the elements when done. */
-export async function readPage({
-  notePath,
-  page,
-}: Pick<Target, 'notePath' | 'page'>): Promise<Element[]> {
-  const response = (await PluginFileAPI.getElements(page, notePath)) as {
-    success?: boolean;
-    result?: Element[] | null;
-  } | null;
-  // An empty page may have no list at all.
-  return response?.success && !response.result
-    ? []
-    : unwrap<Element[]>(response, 'Reading the page');
 }
 
 /** The open note and page, and what is selected on it. Release the elements when done. */

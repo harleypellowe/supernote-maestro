@@ -7,7 +7,8 @@ import {
   type Sense,
   type Synonyms,
 } from './thesaurus';
-import {afterRedraw, Button, message, styles} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, styles} from './ui';
 import {findReplaced, WordPicker, type Asked} from './WordPicker';
 import {toggled, WordList, WordTool, type LyricsProps} from './WordTool';
 

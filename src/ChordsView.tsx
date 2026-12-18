@@ -31,15 +31,8 @@ import {drawChords} from './sheet';
 import {transposeChords} from './transpose';
 import {isSameTuning} from './tuning';
 import {Scroll} from './Scroll';
-import {
-  afterRedraw,
-  arrow,
-  Button,
-  close,
-  message,
-  styles,
-  useBeforeClose,
-} from './ui';
+import {message} from './sdk';
+import {afterRedraw, arrow, Button, close, styles, useBeforeClose} from './ui';
 
 /** The chords that all tools know of. */
 export interface KnownChords {
@@ -111,7 +104,11 @@ type Screen =
     }
   | {name: 'correct'; index: number; problem?: string};
 
-export const withChord = (chord: Chord | null, steps: number, settings: Settings) => {
+export const withChord = (
+  chord: Chord | null,
+  steps: number,
+  settings: Settings,
+) => {
   const [transposed] = transposeChords([chord], steps);
   return {
     chord,

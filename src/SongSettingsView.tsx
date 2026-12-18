@@ -16,7 +16,8 @@ import {SettingEditor, type SettingName} from './SettingEditor';
 import type {Settings} from './settings';
 import {tuningName} from './tuning';
 import {Scroll} from './Scroll';
-import {afterRedraw, close, message, styles} from './ui';
+import {message} from './sdk';
+import {afterRedraw, close, styles} from './ui';
 
 /** What belongs to the whole song, for all tools. */
 export function SongSettingsView({

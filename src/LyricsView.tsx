@@ -11,7 +11,8 @@ import {RhymesView} from './RhymesView';
 import {readForms, type SavedForms} from './savedForms';
 import {ThemesView} from './ThemesView';
 import {ThesaurusView} from './ThesaurusView';
-import {afterRedraw, Button, message, styles, useBeforeClose} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, styles, useBeforeClose} from './ui';
 import type {Asked} from './WordPicker';
 
 export const LYRIC_TOOLS = [

@@ -4,9 +4,6 @@ import {PluginManager} from 'sn-plugin-lib';
 import {CREDITS} from './notices';
 import {allSaved} from './store';
 
-export const message = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
-
 /** Such as "C → D", or only the name if nothing changes. */
 export const arrow = (from: string, to: string) =>
   from === to ? from : `${from} → ${to}`;

@@ -8,7 +8,8 @@ import {
   type Rhymes,
   type WordList as Syllables,
 } from './rhymes';
-import {afterRedraw, Button, Choice, message, styles, Toggle} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, Choice, styles, Toggle} from './ui';
 import type {WrittenWord} from './lines';
 import {
   findReplaced,

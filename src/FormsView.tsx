@@ -35,7 +35,8 @@ import {
   type WordCount,
 } from './syllables';
 import {Scroll} from './Scroll';
-import {Button, message, styles, useBeforeClose} from './ui';
+import {message} from './sdk';
+import {Button, styles, useBeforeClose} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}

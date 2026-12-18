@@ -35,7 +35,8 @@ import {
 } from './song';
 import {Scroll} from './Scroll';
 import {unreadableText, useSaving} from './saving';
-import {afterRedraw, Button, message, styles} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, styles} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}

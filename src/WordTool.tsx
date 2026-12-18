@@ -14,7 +14,8 @@ import {ensurePermission, FILE_WRITE} from './permissions';
 import {isLoaded, loadDictionary} from './rhymes';
 import {drawLyrics} from './sheet';
 import {Scroll} from './Scroll';
-import {afterRedraw, Button, close, message, styles} from './ui';
+import {message} from './sdk';
+import {afterRedraw, Button, close, styles} from './ui';
 
 /** What all tools need that find words for the lyrics. */
 export interface LyricsProps {
