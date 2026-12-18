@@ -1,4 +1,4 @@
-import {lineOf, textOfLine} from '../src/song';
+import {chordsOverWords, lineOf, textOfLine} from '../src/song';
 import {
   joinLines,
   nameLine,
@@ -138,7 +138,6 @@ describe('dividing and joining lines', () => {
 });
 
 describe('chordsOverWords', () => {
-  const {chordsOverWords, lineOf} = require('../src/song');
   const box = (left: number) => ({left, right: left + 100});
   test('puts chords over the word they were written over', () => {
     const chords = lineOf('chords', 'A C', [box(300), box(1050)]);
