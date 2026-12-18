@@ -365,8 +365,9 @@ stanza, or make your own form with `ABCB`, if yours are.
 ### Sections
 
 A section is a part of a song, such as a verse or a chorus, divided into bars. Lasso the chords together with the lyrics under them, tap
-**Maestro**, and then **Sections** on the Music tab and **New from the selection**. Maestro shows which lines it read as chords and which as
-lyrics. Correct them if needed, and tap **Make the bars**.
+**Maestro**, and then **Sections** on the Music tab and **New from the selection**. Maestro shows what it read as a lead sheet,
+with each chord over the word it was written over, and chords it does not know in black. Tap a line to correct it, and tap the
+word on its left (**Chords**, **Lyrics** or **Name**) if Maestro took a line for something else. Then tap **Make the bars**.
 
 Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
 instead. Draw them between the chords, between the words or through both, upright or slanted. Maestro shows each one as `|`. If one
@@ -379,12 +380,12 @@ The section starts with the time signature of the note, or with 4/4 if you have 
 
 **From the names of sections:** if you write names such as `Verse 1`, `Chorus` or `Bridge` over the parts of your song, Maestro can make all
 sections at once. When you open **Sections**, it looks for them in the selection, or on the open page if nothing is selected, and
-says which ones it found. Tap **Create sections from my handwriting** to check what it read, and then **Create**. Each part
-becomes a section with that name.
+says which ones it found. Tap **Create sections from my handwriting** to check what it read, and then **Create**, which
+names the sections it makes. Each part becomes a section with that name.
 
 * A name has to be alone on its line, or be a Supernote heading or highlighted with the marker. Then chords or lyrics can be next to it.
 * Short forms work, too, in capitals or small letters: `V2`, `Ch`, `Br`, `In`, `Out`, `Pre-Chorus`, `Solo` and others.
-* If Maestro took a line for something else, tap the button next to it until it says **Chords**, **Lyrics** or **Section**.
+* If Maestro took a line for something else, tap the word on its left until it says **Chords**, **Lyrics** or **Name**.
 * What is above the first name, such as the title, is left out. So is a name with nothing under it, if that part is there already.
 * Only the open page is read. For a song on several pages, do this on each page.
 

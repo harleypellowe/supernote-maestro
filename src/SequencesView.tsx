@@ -629,13 +629,13 @@ export function SequencesView({
       <>
         <Text style={styles.text}>
           {isTyped && !isBySection
-            ? 'Check that the chords are over the right lines. Tap a line to change it for this sequence. Type | for a bar line.'
-            : 'Check what Maestro read. Tap a line to correct it, divide it or join it with the next one. If Maestro took lyrics for chords, or the other way round, tap the button next to it. A | is a bar line. If one is missing, you can type it.'}
-          {isBySection &&
-            ' A new sequence starts at each line that says Section. What is above the first one is left out.'}
-          {!isBySection &&
-            song.length < lines.length &&
-            ' Lines that say Section are left out.'}
+            ? 'Check that the chords are over the right words. Tap a line to change it, or the word on its left to change what it is.'
+            : 'Check what Maestro read. Tap a line to correct it, or the word on its left to change what it is.'}
+          {isBySection
+            ? ' Each Name starts a section. Lines above the first one are left out.'
+            : song.length < lines.length
+            ? ' Names are left out.'
+            : ''}
         </Text>
         <LineSheet
           lines={lines}
@@ -667,11 +667,11 @@ export function SequencesView({
         )}
         {unknown.length > 0 && (
           <Text style={styles.text}>
-            {`Maestro does not know ${unknown
-              .map(name => `“${name}”`)
-              .join(
-                ', ',
-              )}. Tap a chord below, or the line to correct it, or it will be left out. Maestro remembers your choice for your handwriting.`}
+            {`Maestro does not know the ${
+              unknown.length === 1 ? 'chord' : 'chords'
+            } in black, and leaves ${
+              unknown.length === 1 ? 'it' : 'them'
+            } out. Choose a chord below, or tap the line to correct it. Maestro remembers your choice for your handwriting.`}
           </Text>
         )}
         {unread.map(({index, item, text, ideas}) => (

@@ -2638,7 +2638,7 @@ describe('sequences', () => {
       await open('C');
       await openSequences();
       await press('New from the selection');
-      expect(textOf(app.root)).toContain('does not know “n”');
+      expect(textOf(app.root)).toContain('does not know the chord in black');
       await pressNamed('G for “n” in line 1');
       expect(textOf(app.root)).not.toContain('does not know');
       expect(textOf(app.root)).toContain('G one C two');
@@ -2657,7 +2657,7 @@ describe('sequences', () => {
       await open('C');
       await openSequences();
       await press('New from the selection');
-      expect(textOf(app.root)).toContain('Lines that say Section are left out');
+      expect(textOf(app.root)).toContain('Names are left out');
       await press('Make the bars');
       expect(bars()).toEqual(['1 C one', '2 G two']);
     });
@@ -2804,8 +2804,8 @@ describe('sequences', () => {
     await open('C', 'Xyz');
     await openSequences();
     await press('New from the selection');
-    expect(textOf(app.root)).toContain('does not know “Xyz”');
-    await press('C Xyz');
+    expect(textOf(app.root)).toContain('does not know the chord in black');
+    await pressNamed('Correct the chords of line 1');
     await type('C Dm');
     await press('Use this line');
     await press('Make the bars');
