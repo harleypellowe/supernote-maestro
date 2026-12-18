@@ -35,6 +35,8 @@ export function SongEditor(props: {
   /** While the song is written into the note. */
   onWriting: (isWriting: boolean) => void;
   onInserted: () => void;
+  /** Opens the song in Perform. */
+  onPerform: () => void;
 }): React.JSX.Element {
   const {song, sequences} = props;
   const {parts} = song;
@@ -201,6 +203,9 @@ export function SongEditor(props: {
               label="Insert into the note"
               onPress={() => setIsInserting(true)}
             />
+          )}
+          {parts.length > 0 && (
+            <Button label="Perform" onPress={props.onPerform} />
           )}
           {parts.length > 0 && (
             <Button label="Export" onPress={() => setIsExporting(true)} />

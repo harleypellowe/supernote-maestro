@@ -29,6 +29,7 @@ export function SongsView({
   isShown,
   onWriting,
   onOpenSections,
+  onPerform,
 }: {
   notePath: string;
   /** Of the note. */
@@ -39,6 +40,8 @@ export function SongsView({
   onWriting: (isWriting: boolean) => void;
   /** Opens the Sections tool, where songs get their parts. */
   onOpenSections: () => void;
+  /** Opens a song in Perform. */
+  onPerform: (songId: string) => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>(OPENING);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -110,7 +113,7 @@ export function SongsView({
       setSongs(old => old.filter(song => song.id !== id));
       // So that nothing of it is left over.
       forgetSong(notePath, id).catch(e =>
-        console.warn('Forgetting the Performance settings failed', e),
+        console.warn('Forgetting the Perform settings failed', e),
       );
     } catch (e) {
       console.warn('Deleting a song failed', e);
@@ -150,6 +153,7 @@ export function SongsView({
         }}
         onWriting={onWriting}
         onInserted={finishInserting}
+        onPerform={() => onPerform(opened.id)}
       />
     );
   }
@@ -223,6 +227,13 @@ export function SongsView({
                 )}
               </View>
             </Pressable>
+            {song.parts.length > 0 && (
+              <Button
+                label="Perform"
+                name={`Perform ${song.name}`}
+                onPress={() => onPerform(song.id)}
+              />
+            )}
             <Button
               label="Duplicate"
               name={`Duplicate ${song.name}`}

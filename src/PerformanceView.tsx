@@ -20,6 +20,7 @@ import {outline, type Song} from './arrangement';
 import {useBack} from './back';
 import {
   diagramsOf,
+  type DiagramPlace,
   isBeatShown,
   isSoundOn,
   saveBeat,
@@ -41,6 +42,7 @@ import {
   sheetOf,
   type Sheet,
   type SheetLine,
+  SAME_CHORD,
 } from './exportSong';
 import {changeClicks, keepAwake, startClicks, stopClicks} from './metronome';
 import {
@@ -55,6 +57,8 @@ import {
   scheduleOf,
   withPattern,
   type Schedule,
+  chordCount,
+  partShapes,
 } from './performance';
 import {Scroll} from './Scroll';
 import type {Shape} from './shapes';
@@ -85,6 +89,7 @@ export function PerformanceView({
   onSettings,
   isShown,
   onOpen,
+  request,
 }: {
   notePath: string;
   /** Of the note. */
@@ -93,8 +98,17 @@ export function PerformanceView({
   /** The songs may have changed whenever this becomes true. */
   isShown: boolean;
   onOpen: (tool: PerformanceLink) => void;
+  /** A song to open, from Songs. A new object each time, also for the same song. */
+  request?: {songId: string} | null;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({name: 'working'});
+  // The song to open once the songs are read.
+  const wanted = useRef<string | null>(request?.songId ?? null);
+  const lastRequest = useRef(request);
+  if (request !== lastRequest.current) {
+    lastRequest.current = request;
+    wanted.current = request?.songId ?? null;
+  }
   const [songs, setSongs] = useState<Song[]>([]);
   const [sequences, setSequences] = useState<Sequence[]>([]);
   // The settings for all notes, for the sound and the beat on the screen.
@@ -121,9 +135,14 @@ export function PerformanceView({
       setSongs(saved.items);
       setSequences(items);
       setShared(common);
+      const asked = wanted.current;
+      wanted.current = null;
       setScreen(old => {
         if (saved.items.length === 0) {
           return {name: 'none'};
+        }
+        if (asked && saved.items.some(song => song.id === asked)) {
+          return {name: 'song', id: asked};
         }
         if (
           old.name === 'song' &&
@@ -233,12 +252,22 @@ interface StageLine {
   /** The first line of a section has its name. */
   heading: string | null;
   timeSignature: string;
+  /** For each chord that the line names, in order. */
+  shapes: (Shape | null)[];
 }
 
-function linesOf(sheet: Sheet, parts: Sequence[]): StageLine[] {
-  return sheet.sections.flatMap((section, s) =>
-    section.lines.map((line, i) => ({
+function linesOf(
+  sheet: Sheet,
+  parts: Sequence[],
+  settings: Settings,
+): StageLine[] {
+  return sheet.sections.flatMap((section, s) => {
+    // The lines name the chords of their part in the order of its bars.
+    const shapes = parts[s] ? partShapes(parts[s], settings) : [];
+    let next = 0;
+    return section.lines.map((line, i) => ({
       line,
+      shapes: shapes.slice(next, (next += chordCount(line))),
       heading:
         i === 0
           ? `${section.name}${
@@ -246,8 +275,8 @@ function linesOf(sheet: Sheet, parts: Sequence[]): StageLine[] {
             }`
           : null,
       timeSignature: parts[s]?.timeSignature ?? DEFAULT_TIME_SIGNATURE,
-    })),
-  );
+    }));
+  });
 }
 
 function Stage({
@@ -282,7 +311,7 @@ function Stage({
       return {
         parts,
         sheet,
-        lines: linesOf(sheet, parts),
+        lines: linesOf(sheet, parts, settings),
         diagrams: diagramChords(parts, settings),
         hasChords: hasChords(parts),
       };
@@ -323,7 +352,8 @@ function Stage({
   const isDragged = useRef(false);
 
   const lines = made.lines ?? [];
-  const showDiagrams = diagramsOf(settings, song.id) ?? made.hasChords === true;
+  const place: DiagramPlace =
+    diagramsOf(settings, song.id) ?? (made.hasChords ? 'top' : 'off');
 
   const clearTimer = () => {
     if (timer.current) {
@@ -548,9 +578,9 @@ function Stage({
     }
   };
 
-  const toggleDiagrams = (isOn: boolean) => {
-    onSettings(withDiagrams(settings, song.id, isOn));
-    saveDiagrams(notePath, song.id, isOn).catch(e =>
+  const placeDiagrams = (chosen: DiagramPlace) => {
+    onSettings(withDiagrams(settings, song.id, chosen));
+    saveDiagrams(notePath, song.id, chosen).catch(e =>
       console.warn('Saving the diagrams choice failed', e),
     );
   };
@@ -590,60 +620,60 @@ function Stage({
                 {`${tempo} BPM · ${timeSignature}`}
               </Text>
             </View>
-            <Switch
-              label="Speed"
-              options={SPEEDS}
-              selected={level}
-              onSelect={chooseLevel}
-            />
+            {!isRunning && (
+              <Switch
+                label="Speed"
+                options={SPEEDS}
+                selected={level}
+                onSelect={chooseLevel}
+              />
+            )}
           </>
         )}
         {tempo !== null && !canClick && hint}
-        <View style={own.switches}>
-          {canClick && (
-            <>
+        {/* While the song plays, the sheet gets the room of the settings. */}
+        {!isRunning && (
+          <View style={own.switches}>
+            {canClick && (
+              <>
+                <Switch
+                  label="Sound"
+                  options={ON_OFF}
+                  selected={isSound}
+                  onSelect={toggleSound}
+                />
+                <Switch
+                  label="Beat"
+                  options={SHOWN_HIDDEN}
+                  selected={isBeat}
+                  onSelect={toggleBeat}
+                />
+              </>
+            )}
+            {diagrams.length > 0 && (
               <Switch
-                label="Sound"
-                options={ON_OFF}
-                selected={isSound}
-                onSelect={toggleSound}
+                label="Diagrams"
+                options={PLACES}
+                selected={place}
+                onSelect={placeDiagrams}
               />
-              <Switch
-                label="Beat"
-                options={SHOWN_HIDDEN}
-                selected={isBeat}
-                onSelect={toggleBeat}
-              />
-            </>
-          )}
-          {diagrams.length > 0 && (
-            <Switch
-              label="Diagrams"
-              options={SHOWN_HIDDEN}
-              selected={showDiagrams}
-              onSelect={toggleDiagrams}
-            />
-          )}
-        </View>
-        {canClick && isBeat && tempo > FASTEST_VISIBLE_BPM && (
+            )}
+          </View>
+        )}
+        {!isRunning && canClick && isBeat && tempo > FASTEST_VISIBLE_BPM && (
           <Text style={styles.text}>
             Above {FASTEST_VISIBLE_BPM} BPM, the screen may not keep up with the
             sound.
           </Text>
         )}
-        {canClick && isBeat && (
-          // The room stays, so that the sheet does not move when the beat starts.
-          <View style={own.beatRow}>
-            {schedule && (
-              <BeatBoxes
-                schedule={schedule}
-                beats={patternOf(timeSignature).length}
-              />
-            )}
-          </View>
+        {isBeat && schedule && (
+          <BeatBoxes
+            schedule={schedule}
+            beats={patternOf(timeSignature).length}
+          />
         )}
         {problem !== '' && <Text style={styles.text}>{problem}</Text>}
-        {showDiagrams && diagrams.length > 0 && (
+        {place === 'top' && diagrams.length > 0 && (
           <DiagramStrip diagrams={diagrams} />
         )}
       </View>
@@ -676,7 +706,7 @@ function Stage({
             {detail}
           </Text>
         ))}
-        {lines.map(({line, heading}, i) => (
+        {lines.map(({line, heading, shapes}, i) => (
           <View
             key={i}
             style={[own.line, heading ? own.first : undefined]}
@@ -693,7 +723,11 @@ function Stage({
                   accessibilityLabel="The line being played"
                 />
               )}
-              <LineText line={line} />
+              {place === 'chords' && shapes.some(Boolean) ? (
+                <ShapedLine line={line} shapes={shapes} />
+              ) : (
+                <LineText line={line} />
+              )}
             </View>
           </View>
         ))}
@@ -711,13 +745,18 @@ const ON_OFF = [
   {label: 'On', value: true},
   {label: 'Off', value: false},
 ];
+const PLACES: {label: string; value: DiagramPlace; name: string}[] = [
+  {label: 'Off', value: 'off', name: 'Off'},
+  {label: 'At top', value: 'top', name: 'At the top'},
+  {label: 'Under chords', value: 'chords', name: 'Under each chord'},
+];
 const SHOWN_HIDDEN = [
   {label: 'Shown', value: true},
   {label: 'Hidden', value: false},
 ];
 
 /** A row of options with its label right before it, so that it is clear which it belongs to. */
-function Switch<T extends number | boolean>({
+function Switch<T extends number | boolean | string>({
   label,
   options,
   selected,
@@ -801,6 +840,65 @@ function LineText({line}: {line: SheetLine}): React.JSX.Element {
       )}
       <Text style={own.mono}>{lyrics}</Text>
     </>
+  );
+}
+
+/** A line with a diagram under each chord name. */
+function ShapedLine({
+  line,
+  shapes,
+}: {
+  line: SheetLine;
+  shapes: (Shape | null)[];
+}): React.JSX.Element {
+  let next = 0;
+  const diagramOf = () => {
+    const shape = shapes[next++];
+    return shape ? <DiagramView shape={shape} /> : null;
+  };
+  if (line.kind === 'bars') {
+    return (
+      <View style={own.shapedBars}>
+        {line.bars.map((chords, b) => (
+          <View key={b} style={own.shapedBar}>
+            {chords.length === 0 ? (
+              <Text style={[own.mono, own.chords]}>{SAME_CHORD}</Text>
+            ) : (
+              chords.map((name, c) => (
+                <View key={c} style={own.shapedChord}>
+                  <Text style={[own.mono, own.chords]}>{name}</Text>
+                  {diagramOf()}
+                </View>
+              ))
+            )}
+          </View>
+        ))}
+      </View>
+    );
+  }
+  // Each chord starts a column, with the lyrics until the next chord under its diagram.
+  const columns: {chord: string | null; text: string}[] = [];
+  for (const segment of line.segments) {
+    if (segment.chord || columns.length === 0) {
+      columns.push({chord: segment.chord, text: segment.text});
+    } else {
+      columns[columns.length - 1].text += segment.text;
+    }
+  }
+  return (
+    <View style={own.shapedLine}>
+      {columns.map((column, i) => (
+        <View
+          key={i}
+          style={[own.shapedColumn, column.chord ? own.shapedChord : null]}>
+          <View>
+            <Text style={[own.mono, own.chords]}>{column.chord ?? ' '}</Text>
+            {column.chord ? diagramOf() : null}
+          </View>
+          <Text style={own.mono}>{column.text}</Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -919,7 +1017,21 @@ const own = StyleSheet.create({
   },
   chords: {fontWeight: '700'},
   beats: {flexDirection: 'row', gap: 8},
-  beatRow: {height: 56},
+  shapedLine: {flexDirection: 'row', flexWrap: 'wrap', rowGap: 16},
+  // Lyrics at the bottom, so that they stay on one line when a column has no diagram.
+  shapedColumn: {justifyContent: 'space-between'},
+  shapedChord: {paddingRight: 8},
+  shapedBars: {flexDirection: 'row', flexWrap: 'wrap', rowGap: 16},
+  shapedBar: {
+    flexDirection: 'row',
+    borderLeftWidth: 2,
+    borderRightWidth: 2,
+    marginRight: -2,
+    borderColor: '#000000',
+    paddingLeft: 12,
+    paddingRight: 4,
+    minWidth: 60,
+  },
   box: {
     width: 56,
     height: 56,

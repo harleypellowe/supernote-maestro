@@ -184,7 +184,7 @@ export function WordPicker({
     }
     if (lines.length > 1 && lines.some(line => line.text === null)) {
       notes.push(
-        'Bard could not read every line. You can type the missing ones in My lyrics.',
+        'Bard could not read every line. You can type the missing ones in My text.',
       );
     }
     return notes;

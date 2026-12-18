@@ -28,7 +28,7 @@ ukulele, banjo or mandolin, and divides your song into bars.
   * [Forms](#forms)
   * [Sections](#sections)
   * [Songs](#songs)
-  * [Performance](#performance)
+  * [Perform](#perform)
   * [Undo](#undo)
 * [Install](#install)
 * [Support](#support)
@@ -64,7 +64,7 @@ open the same screen. It has two tabs, with a tile for each tool:
 
 | Tab | Tile | What it is for |
 | --- | --- | --- |
-| **Lyrics** | **My lyrics** | All your lyrics in one box |
+| **Text** | **My text** | All your lyrics in one box |
 | | **Forms** | The syllables and rhymes of each line, compared with a form |
 | | **Rhyming Dictionary** | Rhymes for a word of your lyrics, or any other |
 | | **Thesaurus** | Words that mean the same, nearly the same or the opposite |
@@ -73,7 +73,7 @@ open the same screen. It has two tabs, with a tile for each tool:
 | | **Chords** | Diagrams, transposing, ideas and more |
 | | **Sections** | The parts of a song, such as a verse or a chorus, divided into bars |
 | | **Songs** | Your sections in order |
-| | **Performance** | A song to play from, with scrolling and a metronome |
+| | **Perform** | A song to play from, with scrolling and a metronome |
 
 * **To work on what is in the note,** lasso it and tap **Bard** in the toolbar of the lasso. Bard reads the selection once, for
   all tools. The button in the toolbar of the note removes the selection, so it can't be used for this.
@@ -92,7 +92,7 @@ selected chords and words that you have not written into the note yet are lost.
 
 Without a selection, you can type in Bard instead of writing by hand first:
 
-* **My lyrics:** type your lines, with an empty line between verses. Bard saves them as you type. Tap a word to look
+* **My text:** type your lines, with an empty line between verses. Bard saves them as you type. Tap a word to look
   for another one, or **Analyze form** to count the syllables.
 * **Rhyming Dictionary** and **Thesaurus:** type any word, or tap one of your lyrics.
 * **Chords:** type chords such as `C G Am F`, with a new line for each line of the song. **What comes next?** adds more with a tap.
@@ -257,15 +257,15 @@ chord names.
 
 ### Words for your lyrics
 
-Lasso a word, a line or a whole verse, and tap **Bard**, or type your lyrics in **My lyrics**.
+Lasso a word, a line or a whole verse, and tap **Bard**, or type your lyrics in **My text**.
 
-**Tap any word in My lyrics**, and then **Find rhymes** or **Thesaurus** under the box to look it up. Words in Forms have the same
+**Tap any word in My text**, and then **Find rhymes** or **Thesaurus** under the box to look it up. Words in Forms have the same
 buttons. Tap a word that you like there, and then choose what to do with it:
 
 * **Replace “mother”** puts it where your own word is. The button names the word that goes away. This is there if you came from a word
   of your lyrics, or tapped one of them in the tool.
-* **Add to the end of my lyrics** keeps it for later. You can choose several words first. They go into a last line that starts with
-  `Words:`. This line is not counted, and does not go into sections. To take a word out of it, change it in My lyrics.
+* **Add to the end of my text** keeps it for later. You can choose several words first. They go into a last line that starts with
+  `Words:`. This line is not counted, and does not go into sections. To take a word out of it, change it in My text.
 * **Add to the note** writes it on the page.
 
 With a selection, Bard changes your handwriting in the note instead of typed lyrics:
@@ -278,7 +278,7 @@ With a selection, Bard changes your handwriting in the note instead of typed lyr
   the selection, a little further down if the next lines are written on, or else next to it. It never writes over your writing, and
   it leaves the list selected, so that you can move or delete it. **Undo does not remove it.**
 
-A line that you correct in My lyrics or Forms is also corrected in the other tools of the Lyrics tab, but not in those of the Music tab.
+A line that you correct in My text or Forms is also corrected in the other tools of the Text tab, but not in those of the Music tab.
 
 ### Find clichés
 
@@ -431,7 +431,7 @@ In an open section:
   or none. **Use this strumming in all bars** copies it to the others.
 * **Shapes:** under the eighth notes are the diagrams of the bar. Tap one, or the chord above it, to choose another shape for that
   chord in this bar only. The first is the shape of the note, which you choose in the Chords tool. The same chord can come
-  several times in a bar, each with its own shape. Charts, exports with diagrams and Performance use these shapes. If you
+  several times in a bar, each with its own shape. Charts, exports with diagrams and Perform use these shapes. If you
   change the instrument, tuning or capo later, a shape that no longer fits goes back to the one of the note.
 * **Undo** takes back your changes one by one, until you leave the section.
 * **Duplicate** copies a section with its lyrics, or only the music for another verse.
@@ -462,6 +462,8 @@ often as you like.
 A song does not copy the sections. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
 different, duplicate the section and use both. Before you delete a section, Bard says which songs it is taken out of.
 
+**Perform**, in the list or in the song, opens it in [Perform](#perform).
+
 **Insert into the note** writes the whole song as a chart, with the title of the song at the top and the name of each section over its bars. It works as for a single
 section. If a section comes more than once, choose how to write it the next times: **Only the name**, which is shorter and faster, or
 **In full**. The time signature is only written where it changes. A long song needs several pages, and Bard asks before it adds
@@ -482,15 +484,17 @@ the file says which key sounds. Diagrams and strums are not exported.
 
 Songs are saved right away, and are lost if you rename or move the note.
 
-### Performance
+### Perform
 
-**Performance** shows a song as a lead sheet to play from: the title, key, capo, tempo and time signature, the diagrams of its chords,
+**Perform** shows a song as a lead sheet to play from: the title, key, capo, tempo and time signature, the diagrams of its chords,
 and each section with the chords over the lyrics. Repeated sections are shown in full. With several songs in the note, choose one
-first. Make songs in [Songs](#songs), and set the tempo and time signature in [Song settings](#song-settings).
+first, or tap **Perform** next to it in Songs. Make songs in [Songs](#songs), and set the tempo and time signature in
+[Song settings](#song-settings).
 
-The controls and the diagrams stay at the top while the song moves under them. The tempo and time signature are next to **Start**.
+The controls stay at the top while the song moves under them. The tempo and time signature are next to **Start**.
 
-* **Start** starts the scrolling and the metronome together, and **Stop** stops both.
+* **Start** starts the scrolling and the metronome together, and **Stop** stops both. While the song plays, only **Stop**, the beat
+  and the diagrams stay above the sheet, so that you see more of it.
 * **Speed** is how fast the sheet moves on by itself, a line or two at a time. **1** keeps pace with the tempo, **½** and **¾** are
   slower, **1¼** and **1½** faster. With **Off**, you move the sheet with your finger. You can do that while it scrolls, too: it goes
   on from where you left it. A black bar in the margin marks the line you are playing. Scrolling needs the tempo.
@@ -499,11 +503,13 @@ The controls and the diagrams stay at the top while the song moves under them. T
   * **Sound** clicks through Bluetooth headphones or a speaker. The Supernote has no speaker of its own, so connect one first.
   * **Beat** shows the beat in black boxes while it runs. Above 170 BPM, the screen may not keep up with the sound.
   * With both turned off, **Start** only scrolls.
-* **Diagrams** shows or hides the diagrams. They are shown if the song has chords. Swipe them sideways if there are more than fit.
+* **Diagrams** are **At top**, where they stay while the sheet moves (swipe them sideways if there are more than fit), **Under chords**,
+  where each chord name in the sheet has its diagram under it, or **Off**. They are at the top if the song has chords.
+  **Under chords** shows the shape chosen in each bar, and spreads the lyrics out to make room.
 
-Each song remembers its speed and whether its diagrams are shown. **Sound** and **Beat** are the same for all notes.
+Each song remembers its speed and where its diagrams are. **Sound** and **Beat** are the same for all notes.
 Nothing starts by itself when you open a song. While the sheet scrolls or the metronome runs, Bard asks the Supernote to keep the
-screen on. Everything stops when you leave Performance or close Bard.
+screen on. Everything stops when you leave Perform or close Bard.
 
 ### Undo
 
@@ -531,7 +537,7 @@ Bard has no internet permission. It passes the selected writing, and that on the
 the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection and to find the sections of a song on the open page, and to write files for the
 diagrams, charts and words, for replacing names and words, and for saving exported songs in the `EXPORT` folder.
 
-The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, your songs, and the scroll speed and diagrams of each song in Performance stay in Bard's own folder on the Supernote, together with the folder and name of the
+The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, your songs, and the scroll speed and diagrams of each song in Perform stay in Bard's own folder on the Supernote, together with the folder and name of the
 note they belong to. The chords that you corrected, with what the recognition read, and whether the metronome clicks and shows the beat, are kept there
 too, for all notes.
 
@@ -560,7 +566,7 @@ Notes for reviewers, and for anyone who wants to know what Bard does with their 
 * **Native code plays the metronome.** A second Kotlin module
   ([`BardSoundPackage.kt`](android/app/src/main/java/com/bard/BardSoundPackage.kt)) makes the clicks itself and plays them as
   media through Android's audio output, which on a Supernote is Bluetooth. It plays only after the user taps **Start** in
-  Performance, and stops when they tap **Stop**, leave Performance or close Bard. While the sheet scrolls or the metronome runs,
+  Perform, and stops when they tap **Stop**, leave Perform or close Bard. While the sheet scrolls or the metronome runs,
   it sets `FLAG_KEEP_SCREEN_ON` on Bard's own window, and clears it again. It needs no permission, records nothing and reads no
   files.
 * **Saved data is kept as empty folders, which is why there are many.** As the SDK cannot write text files, each setting or saved

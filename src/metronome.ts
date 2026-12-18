@@ -39,7 +39,7 @@ export async function stopClicks(): Promise<void> {
   }
 }
 
-/** Keeps the screen on while Performance runs, if it can. Never throws. */
+/** Keeps the screen on while Perform runs, if it can. Never throws. */
 export async function keepAwake(isOn: boolean): Promise<void> {
   try {
     await native()?.keepAwake(isOn);

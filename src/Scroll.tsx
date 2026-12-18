@@ -24,7 +24,7 @@ export function Scroll({
   ...props
 }: Omit<ScrollViewProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
-  /** For scrolling from the code, as Performance does. */
+  /** For scrolling from the code, as Perform does. */
   ref?: React.Ref<ScrollView>;
 }): React.JSX.Element {
   const [height, setHeight] = useState(0);

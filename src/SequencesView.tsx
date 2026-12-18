@@ -483,7 +483,7 @@ export function SequencesView({
             : 'This note has no sections yet. A section, such as a verse or a chorus, is divided into bars with chords, strumming and lyrics.'}
           {foundLines.length > 0
             ? ''
-            : ' To make one from chords and lyrics, type them in My lyrics and Chords, or lasso them in the note and open Bard again.'}
+            : ' To make one from chords and lyrics, type them in My text and Chords, or lasso them in the note and open Bard again.'}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         {saveProblem && <Text style={styles.text}>{saveProblem}</Text>}

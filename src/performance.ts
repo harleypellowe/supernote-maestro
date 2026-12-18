@@ -1,5 +1,6 @@
 import {barShape} from './defaults';
-import {chordsOf} from './exportSong';
+import {parseChord} from './chord';
+import {chordsOf, type SheetLine} from './exportSong';
 import type {Sequence} from './sequence';
 import type {Settings} from './settings';
 import type {Shape} from './shapes';
@@ -157,3 +158,27 @@ export function diagramChords(
   }
   return diagrams;
 }
+
+/**
+ * The shape of each chord of a part, in the order in which its lines name them: the shape
+ * chosen in the bar, or else the one of the note. Null for a chord without a shape.
+ */
+export function partShapes(
+  part: Sequence,
+  settings: Settings,
+): (Shape | null)[] {
+  return part.bars.flatMap(bar =>
+    [...bar.chords]
+      .sort((a, b) => a.slot - b.slot)
+      .map(chord => {
+        const parsed = parseChord(chord.name);
+        return parsed && barShape(parsed, chord.shape, settings);
+      }),
+  );
+}
+
+/** How many chords a line of the sheet names. */
+export const chordCount = (line: SheetLine): number =>
+  line.kind === 'bars'
+    ? line.bars.flat().length
+    : line.segments.filter(segment => segment.chord).length;

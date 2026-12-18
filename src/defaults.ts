@@ -304,7 +304,7 @@ function withSetting(
   return changed;
 }
 
-// Performance. The scroll speed and the diagrams are for one song of the note; the sound and the
+// Perform. The scroll speed and the diagrams are for one song of the note; the sound and the
 // beat on the screen are for all notes, because they depend on where the user plays.
 const SCROLL = 'scroll';
 const DIAGRAMS = 'diagrams';
@@ -340,27 +340,43 @@ export const saveScrollLevel = (
     level > 0 ? String(level) : null,
   );
 
-/** Whether the user chose to show the diagrams of a song, or null if they did not choose. */
-export function diagramsOf(settings: Settings, songId: string): boolean | null {
+/** Where Perform shows the diagrams: not at all, above the sheet, or under each chord in it. */
+export type DiagramPlace = 'off' | 'top' | 'chords';
+
+// "on" and "off" are from when the diagrams could only be shown above the sheet.
+const PLACE_VALUES: Record<DiagramPlace, string> = {
+  off: 'off',
+  top: 'on',
+  chords: 'chords',
+};
+
+/** Where the user chose to show the diagrams of a song, or null if they did not choose. */
+export function diagramsOf(
+  settings: Settings,
+  songId: string,
+): DiagramPlace | null {
   const value = settings.get(ofSong(DIAGRAMS, songId));
-  return value === 'on' ? true : value === 'off' ? false : null;
+  const place = (Object.keys(PLACE_VALUES) as DiagramPlace[]).find(
+    key => PLACE_VALUES[key] === value,
+  );
+  return place ?? null;
 }
 
 export const withDiagrams = (
   settings: Settings,
   songId: string,
-  isShown: boolean,
+  place: DiagramPlace,
 ): Settings =>
-  withSetting(settings, ofSong(DIAGRAMS, songId), isShown ? 'on' : 'off');
+  withSetting(settings, ofSong(DIAGRAMS, songId), PLACE_VALUES[place]);
 
 export const saveDiagrams = (
   notePath: string,
   songId: string,
-  isShown: boolean,
+  place: DiagramPlace,
 ): Promise<void> =>
-  saveSetting(notePath, ofSong(DIAGRAMS, songId), isShown ? 'on' : 'off');
+  saveSetting(notePath, ofSong(DIAGRAMS, songId), PLACE_VALUES[place]);
 
-/** Forgets what Performance kept for a song that is deleted. */
+/** Forgets what Perform kept for a song that is deleted. */
 export const forgetSong = async (
   notePath: string,
   songId: string,

@@ -146,7 +146,7 @@ function App(): React.JSX.Element {
   );
 }
 
-const TABS = ['Lyrics', 'Music'] as const;
+const TABS = ['Text', 'Music'] as const;
 type Tab = (typeof TABS)[number];
 type Tool =
   | (typeof LYRIC_TOOLS)[number]
@@ -157,10 +157,10 @@ type Tool =
   | 'performance';
 
 const TILES: Record<Tab, Tile<Tool>[]> = {
-  Lyrics: [
+  Text: [
     {
       tool: 'lyrics',
-      title: 'My lyrics',
+      title: 'My text',
       image: require('./assets/tiles/lyrics.png'),
     },
     {
@@ -207,7 +207,7 @@ const TILES: Record<Tab, Tile<Tool>[]> = {
     },
     {
       tool: 'performance',
-      title: 'Performance',
+      title: 'Perform',
       image: require('./assets/tiles/performance.png'),
     },
   ],
@@ -222,7 +222,7 @@ function firstTab(
   const isMusic = selection
     ? selection.lines.some(line => line.isChords)
     : lyrics.length === 0 && (chords.length > 0 || hasSequences);
-  return isMusic ? 'Music' : 'Lyrics';
+  return isMusic ? 'Music' : 'Text';
 }
 
 type Opening =
@@ -249,12 +249,16 @@ function Tools({
   isFromLasso: boolean;
   onTitle: (title: string | null) => void;
 }): React.JSX.Element {
+  // A song that Songs asks Perform to open.
+  const [performRequest, setPerformRequest] = useState<{
+    songId: string;
+  } | null>(null);
   const [opening, setOpening] = useState<Opening>({name: 'working'});
-  const [tab, setTab] = useState<Tab>('Lyrics');
+  const [tab, setTab] = useState<Tab>('Text');
   // The tools that led to the open one of each tab, which is the last. Without any, the tab
   // shows its tiles.
   const [paths, setPaths] = useState<Record<Tab, readonly Tool[]>>({
-    Lyrics: [],
+    Text: [],
     Music: [],
   });
   // Tools do no work until they are opened. After that they stay, so that nothing is lost.
@@ -481,8 +485,8 @@ function Tools({
             typed={draft.lyrics}
             onType={lyrics => type({lyrics})}
             readingTime={readingTime}
-            tool={paths.Lyrics[paths.Lyrics.length - 1] ?? null}
-            isShown={tab === 'Lyrics'}
+            tool={paths.Text[paths.Text.length - 1] ?? null}
+            isShown={tab === 'Text'}
             onShow={show}
             onLeave={leaveTool}
             onWriting={setIsWriting}
@@ -530,6 +534,10 @@ function Tools({
           isShown={tool === 'songs'}
           onWriting={setIsWriting}
           onOpenSections={() => show('sequences')}
+          onPerform={songId => {
+            setPerformRequest({songId});
+            show('performance');
+          }}
         />
       ))}
       {page('performance', () => (
@@ -539,6 +547,7 @@ function Tools({
           onSettings={setSettings}
           isShown={tool === 'performance'}
           onOpen={show}
+          request={performRequest}
         />
       ))}
     </>

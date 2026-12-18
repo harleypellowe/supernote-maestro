@@ -52,7 +52,7 @@ const BARS_PER_LINE = 4;
  */
 const MAX_WIDTH = 72;
 /** For a bar in which the chord before goes on. */
-const SAME_CHORD = '%';
+export const SAME_CHORD = '%';
 
 /**
  * Makes the sheet for a song. With a capo, the chords are the shapes to play, as in most

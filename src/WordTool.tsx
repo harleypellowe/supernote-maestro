@@ -204,7 +204,7 @@ export function WordTool({
         {note && <Text style={styles.text}>{note.text}</Text>}
         {note?.isKept && (
           <View style={styles.keys}>
-            <Button label="Show my lyrics" onPress={() => onShowLyrics()} />
+            <Button label="Show my text" onPress={() => onShowLyrics()} />
           </View>
         )}
         {chosen.length > 0 && (
@@ -255,7 +255,7 @@ export function WordTool({
         )}
         {!selection && (
           <Button
-            label={useLabel ?? 'Add to the end of my lyrics'}
+            label={useLabel ?? 'Add to the end of my text'}
             onPress={keep}
           />
         )}
