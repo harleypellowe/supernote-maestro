@@ -21,8 +21,8 @@ interface BardSound {
 
 type Look = 'boxes' | 'number';
 
-/** Above this, e-ink cannot show each beat in time. Seen at 200 on the Manta. */
-const FASTEST_VISIBLE_BPM = 150;
+/** Above this, e-ink may not show each beat in time. 160 kept up on the Manta, 200 did not. */
+const FASTEST_VISIBLE_BPM = 160;
 
 const sound = NativeModules.BardSound as BardSound | undefined;
 
@@ -54,7 +54,7 @@ export function SoundTestView({
 }): React.JSX.Element {
   const [isSound, setIsSound] = useState(true);
   const [isVisual, setIsVisual] = useState(true);
-  const [leadInMs, setLeadInMs] = useState(500);
+  const [leadInMs, setLeadInMs] = useState(250);
   const [bpm, setBpm] = useState(120);
   const [beatsPerBar, setBeatsPerBar] = useState(4);
   const [look, setLook] = useState<Look>('boxes');
@@ -277,7 +277,7 @@ export function SoundTestView({
       />
       <Toggle<number>
         title="Silence"
-        options={[0, 250, 500, 1000].map(value => ({
+        options={[0, 125, 250, 500].map(value => ({
           label: `${value} ms`,
           value,
         }))}
@@ -286,7 +286,7 @@ export function SoundTestView({
       />
       <Toggle<number>
         title="Tempo"
-        options={[60, 120, 140, 160, 200].map(value => ({
+        options={[60, 120, 160, 170, 180, 190, 200].map(value => ({
           label: `${value}`,
           value,
         }))}

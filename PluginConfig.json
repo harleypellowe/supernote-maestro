@@ -4,8 +4,8 @@
   "pluginID": "d4rs7s19tuw5qcpl",
   "iconPath": "assets/icon.png",
   "desc": "For poetry and songwriting: rhymes, syllable counts, forms, a thesaurus, chord diagrams, chord charts and song export",
-  "versionCode": "43",
-  "versionName": "0.36.0-test.2",
+  "versionCode": "44",
+  "versionName": "0.36.0-test.3",
   "uses-permissions": [
     "plugin.permission.FILE:READ",
     "plugin.permission.FILE:WRITE"
