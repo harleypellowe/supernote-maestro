@@ -34,14 +34,8 @@ import {
   type SongLine,
 } from './song';
 import {Scroll} from './Scroll';
-import {
-  afterRedraw,
-  Button,
-  close,
-  message,
-  styles,
-  useBeforeClose,
-} from './ui';
+import {unreadableText, useSaving} from './saving';
+import {afterRedraw, Button, message, styles} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
@@ -102,11 +96,9 @@ export function SequencesView({
   );
   // Whether the sections became sequences, so that they are not offered again.
   const [isMade, setIsMade] = useState(false);
-  const [saveProblem, setSaveProblem] = useState<string>();
+  const {problem: saveProblem, track, finish} = useSaving('section');
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
-  // The last change that is being saved.
-  const saving = useRef<Promise<void>>(Promise.resolve());
 
   const open = useCallback(async () => {
     const id = ++task.current;
@@ -116,15 +108,9 @@ export function SequencesView({
       const {items: saved, unreadable} = await sequenceStore.load(notePath);
       if (id === task.current) {
         setSequences(saved);
-        setSaveProblem(undefined);
         setScreen({
           name: 'list',
-          problem:
-            unreadable > 0
-              ? `${unreadable} saved ${
-                  unreadable === 1 ? 'section' : 'sections'
-                } could not be read. If you used a later version of Maestro before, install that one again.`
-              : undefined,
+          problem: unreadableText(unreadable, 'section'),
         });
       }
     } catch (e) {
@@ -166,23 +152,12 @@ export function SequencesView({
     };
   }, [isTyped]);
 
-  const save = (...changed: Sequence[]) => {
-    const result = Promise.all(
-      changed.map(sequence => sequenceStore.save(notePath, sequence)),
-    ).then(
-      () => setSaveProblem(undefined),
-      e => {
-        console.warn('Saving a sequence failed', e);
-        setSaveProblem(
-          'The last change could not be saved. Maestro tries again with the next one.',
-        );
-        throw e;
-      },
+  const save = (...changed: Sequence[]) =>
+    track(
+      Promise.all(
+        changed.map(sequence => sequenceStore.save(notePath, sequence)),
+      ),
     );
-    // Only closing waits for it.
-    result.catch(() => {});
-    saving.current = result;
-  };
 
   const change = (sequence: Sequence) => {
     setSequences(old => old.map(s => (s.id === sequence.id ? sequence : s)));
@@ -299,31 +274,6 @@ export function SequencesView({
               : {name: 'list'},
           ),
   );
-  // Closing waits for the last change. After an error, a second tap closes Maestro anyway.
-  useBeforeClose(async () => {
-    if (!saveProblem) {
-      try {
-        await saving.current;
-      } catch {
-        throw new Error(
-          'The last change to a section could not be saved. Tap × again to close Maestro anyway.',
-        );
-      }
-    }
-  });
-
-  /** Closes Maestro once everything is saved. After an error, a second tap closes it anyway. */
-  const finish = async () => {
-    if (!saveProblem) {
-      try {
-        await saving.current;
-      } catch {
-        return;
-      }
-    }
-    await close();
-  };
-
   /** Closes Maestro, or shows the list if the sequence itself could not be saved. */
   const finishInserting = async () => {
     onWriting(false);

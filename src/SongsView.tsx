@@ -9,14 +9,8 @@ import {titleOf} from './defaults';
 import {SongEditor} from './SongEditor';
 import {songStore} from './songStore';
 import {Scroll} from './Scroll';
-import {
-  afterRedraw,
-  Button,
-  close,
-  message,
-  styles,
-  useBeforeClose,
-} from './ui';
+import {unreadableText, useSaving} from './saving';
+import {afterRedraw, Button, message, styles} from './ui';
 
 type Screen =
   | {name: 'working'; text: string}
@@ -45,14 +39,11 @@ export function SongsView({
   const [screen, setScreen] = useState<Screen>(OPENING);
   const [songs, setSongs] = useState<Song[]>([]);
   const [sequences, setSequences] = useState<Sequence[]>([]);
-  const [saveProblem, setSaveProblem] = useState<string>();
+  const {problem: saveProblem, track, isUnsaved, finish} = useSaving('song');
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
   // Goes up with every change here, which is newer than what is being read.
   const changes = useRef(0);
-  const isUnsaved = useRef(false);
-  // The last change that is being saved.
-  const saving = useRef<Promise<void>>(Promise.resolve());
 
   const load = useCallback(async () => {
     const id = ++task.current;
@@ -70,13 +61,7 @@ export function SongsView({
       if (before === changes.current && !isUnsaved.current) {
         setSongs(saved.items);
       }
-      const {unreadable} = saved;
-      const problem =
-        unreadable > 0
-          ? `${unreadable} saved ${
-              unreadable === 1 ? 'song' : 'songs'
-            } could not be read. If you used a later version of Maestro before, install that one again.`
-          : undefined;
+      const problem = unreadableText(saved.unreadable, 'song');
       setScreen(old =>
         old.name === 'working' ? {name: 'list', problem} : old,
       );
@@ -85,7 +70,7 @@ export function SongsView({
         setScreen({name: 'failed', text: message(e)});
       }
     }
-  }, [notePath]);
+  }, [notePath, isUnsaved]);
 
   useEffect(() => {
     if (isShown) {
@@ -95,23 +80,7 @@ export function SongsView({
 
   const save = (song: Song) => {
     changes.current++;
-    const result = songStore.save(notePath, song).then(
-      () => {
-        isUnsaved.current = false;
-        setSaveProblem(undefined);
-      },
-      e => {
-        console.warn('Saving a song failed', e);
-        isUnsaved.current = true;
-        setSaveProblem(
-          'The last change could not be saved. Maestro tries again with the next one.',
-        );
-        throw e;
-      },
-    );
-    // Only closing waits for it.
-    result.catch(() => {});
-    saving.current = result;
+    track(songStore.save(notePath, song));
   };
 
   const create = (parts: string[]) => {
@@ -149,31 +118,6 @@ export function SongsView({
       ? () => setScreen({name: 'list'})
       : null,
   );
-  // Closing waits for the last change. After an error, a second tap closes Maestro anyway.
-  useBeforeClose(async () => {
-    if (!saveProblem) {
-      try {
-        await saving.current;
-      } catch {
-        throw new Error(
-          'The last change to a song could not be saved. Tap × again to close Maestro anyway.',
-        );
-      }
-    }
-  });
-
-  /** Closes Maestro once everything is saved. After an error, a second tap closes it anyway. */
-  const finish = async () => {
-    if (!saveProblem) {
-      try {
-        await saving.current;
-      } catch {
-        return;
-      }
-    }
-    await close();
-  };
-
   /** Closes Maestro, or shows the list if the song itself could not be saved. */
   const finishInserting = async () => {
     onWriting(false);
