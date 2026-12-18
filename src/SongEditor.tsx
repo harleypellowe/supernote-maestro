@@ -14,6 +14,7 @@ import {
   type Song,
 } from './arrangement';
 import {titleOf} from './defaults';
+import {ExportView} from './ExportView';
 import {planChart} from './insertChart';
 import {InsertView} from './InsertView';
 import type {Sequence} from './sequence';
@@ -45,6 +46,7 @@ export function SongEditor(props: {
   // The new name while it is typed.
   const [input, setInput] = useState<string | null>(null);
   const [isInserting, setIsInserting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   // Deleting a sequence can make the song shorter.
   const selected =
     selectedPart !== null && selectedPart < parts.length ? selectedPart : null;
@@ -78,6 +80,8 @@ export function SongEditor(props: {
   useBack(
     isInserting
       ? () => setIsInserting(false)
+      : isExporting
+      ? () => setIsExporting(false)
       : input !== null
       ? () => setInput(null)
       : null,
@@ -105,6 +109,16 @@ export function SongEditor(props: {
         onBack={() => setIsInserting(false)}
         onWriting={props.onWriting}
         onDone={props.onInserted}
+      />
+    );
+  }
+  if (isExporting) {
+    return (
+      <ExportView
+        song={song}
+        sequences={sequences}
+        settings={props.settings}
+        onBack={() => setIsExporting(false)}
       />
     );
   }
@@ -188,6 +202,9 @@ export function SongEditor(props: {
               label="Insert into the note"
               onPress={() => setIsInserting(true)}
             />
+          )}
+          {parts.length > 0 && (
+            <Button label="Export" onPress={() => setIsExporting(true)} />
           )}
           <Button label="Rename" onPress={() => setInput(song.name)} />
           <Button label="Done" onPress={props.onDone} />

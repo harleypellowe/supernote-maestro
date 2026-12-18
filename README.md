@@ -22,6 +22,7 @@ yet.
 * Has a rhyming dictionary, a thesaurus, and words for themes such as lost love.
 * Divides a song into bars, with chords, strumming and lyrics in each, and keeps them with the note.
 * Puts those parts in order as a song, with several versions to compare.
+* Exports a song as a PDF, a ChordPro file or plain text, with the chords over the lyrics.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
@@ -430,6 +431,19 @@ sequence. If a part comes more than once, choose how to write it the next times:
 **In full**. The time signature is only written where it changes. A long song needs several pages, and Maestro asks before it adds
 them.
 
+**Export** saves the song as a file in the `EXPORT` folder of the Supernote, from where you can send it to your computer or a cloud
+drive. If a file with the same name is there, Maestro asks whether to replace it or keep both.
+
+* **PDF**, to print or share: the title, key, capo, time signature and tempo at the top, and the chords over the lyrics on A4 pages.
+* **ChordPro** (`.cho`), for song book apps such as OnSong, SongbookPro and ChordPro. Sections called Verse, Chorus or Bridge are
+  marked as such, so that the apps can show them in their own way.
+* **Text** (`.txt`), with the chords over the lyrics, to paste into an email or a message.
+
+A bar does not say over which word a chord is, so Maestro spreads the chords over the words of a bar as they are over its beats. It
+starts a new line after four bars, or earlier if the line gets long. Parts without lyrics are written as bars, such as `| G | % | C D |`,
+where `%` means that the chord before goes on. With a capo, the chords in the file are the shapes to play, as in most song books, and
+the file says which key sounds. Diagrams and strums are not exported.
+
 Songs are saved right away, and are lost if you rename or move the note.
 
 ### Undo
@@ -450,7 +464,7 @@ To update, install the new version over the old one.
 
 Maestro has no internet permission. It passes the selected writing, and that on the open page when you open Sequences without a selection, to the handwriting recognition of
 the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection and to find the sections of a song on the open page, and to write files for the
-diagrams, charts and words, and for replacing names and words.
+diagrams, charts and words, for replacing names and words, and for saving exported songs in the `EXPORT` folder.
 
 The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sequences with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to. The chords that you corrected, with what the recognition read, are kept there too, for all notes.
