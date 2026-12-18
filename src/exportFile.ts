@@ -33,7 +33,7 @@ const EXTENSIONS: Record<Format, string> = {
   text: 'txt',
 };
 
-interface MaestroFiles {
+interface BardFiles {
   writeFile(path: string, text: string, encoding: 'utf8' | 'latin1'): Promise<number>;
 }
 
@@ -85,7 +85,7 @@ export async function freeName({folder, name}: ExportPlan): Promise<string> {
 
 /** Writes the file, replacing one with the same name. Returns its path. */
 export async function writeExport(plan: ExportPlan): Promise<string> {
-  const files = NativeModules.MaestroFiles as MaestroFiles | undefined;
+  const files = NativeModules.BardFiles as BardFiles | undefined;
   if (!files) {
     throw new Error(
       'This copy of Bard was built without the part that writes files. Please install the latest version of Bard again.',

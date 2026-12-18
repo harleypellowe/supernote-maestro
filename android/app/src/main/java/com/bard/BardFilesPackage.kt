@@ -1,4 +1,4 @@
-package com.maestro
+package com.bard
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule
@@ -12,9 +12,9 @@ import java.io.File
 import java.nio.charset.Charset
 import java.util.concurrent.Executors
 
-class MaestroFilesPackage : ReactPackage {
+class BardFilesPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-      listOf(MaestroFilesModule(context))
+      listOf(BardFilesModule(context))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
       emptyList()
@@ -24,10 +24,10 @@ class MaestroFilesPackage : ReactPackage {
  * Writes files, which sn-plugin-lib cannot do, and only into the EXPORT folder, which is
  * FileUtils.getExportPath() in JavaScript.
  */
-class MaestroFilesModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+class BardFilesModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   private val worker = Executors.newSingleThreadExecutor()
 
-  override fun getName() = "MaestroFiles"
+  override fun getName() = "BardFiles"
 
   /**
    * Writes text to a file, replacing it if it exists. `encoding` is "utf8", or "latin1" for

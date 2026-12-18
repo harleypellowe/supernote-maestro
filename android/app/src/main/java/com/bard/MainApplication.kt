@@ -1,4 +1,4 @@
-package com.maestro
+package com.bard
 
 import android.app.Application
 import com.facebook.react.PackageList
@@ -19,7 +19,7 @@ class MainApplication : Application(), ReactApplication {
         override fun getPackages(): List<ReactPackage> =
             PackageList(this).packages.apply {
               // buildPlugin finds the package to register in the plugin host from this line.
-              add(MaestroFilesPackage())
+              add(BardFilesPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"

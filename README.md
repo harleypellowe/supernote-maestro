@@ -488,7 +488,6 @@ right away. Otherwise, lasso them or use the eraser.
 3. On the Supernote, open **Settings > Apps > Plugins > Add Plugin** and choose it.
 
 To update, install the new version over the old one.
-Bard was called Maestro before version 0.35.0. It updates Maestro in place, and keeps what Maestro saved.
 
 ## Support
 
@@ -523,7 +522,7 @@ Notes for reviewers, and for anyone who wants to know what Bard does with their 
   free space, and leaves the new strokes selected. Chords and words are shown before they are written. To replace handwritten chord names or words, it writes and checks the new strokes first, then
   deletes only the strokes whose points match the old ones exactly. Supernote's undo does not work for this (see [Undo](#undo)).
 * **Native code writes only exported files.** The SDK cannot write files, so a small Kotlin module
-  ([`MaestroFilesPackage.kt`](android/app/src/main/java/com/maestro/MaestroFilesPackage.kt)) writes them. Only **Export** uses it.
+  ([`BardFilesPackage.kt`](android/app/src/main/java/com/bard/BardFilesPackage.kt)) writes them. Only **Export** uses it.
   Bard asks for `FILE:WRITE` first, and the module refuses any path outside `/sdcard/EXPORT`. It replaces a file with the same name
   only after the user taps **Replace it**.
 * **Saved data is kept as empty folders, which is why there are many.** As the SDK cannot write text files, each setting or saved
@@ -535,9 +534,6 @@ Notes for reviewers, and for anyone who wants to know what Bard does with their 
   confirms, and only `notes/`, `shared/` and `template.png`, never the rest of its folder or anything outside it.
 * **No other libraries.** The plugin uses only React, React Native and `sn-plugin-lib`. There is no analytics, telemetry or
   advertising.
-* **Old names inside.** Bard was called Maestro. The `pluginKey`, the native module and the Android package still say Maestro, so
-  that updates install over earlier versions. Bard also removes two lasso toolbar buttons (IDs 301 and 302) that earlier versions
-  added.
 * **Open source.** The code is in this repository under the MIT license, and `npm run build:plugin` builds the plugin from it.
 
 ## Development

@@ -24,8 +24,3 @@ PluginManager.registerButton(1, ['NOTE'], {
   icon,
   showType: 1,
 });
-// Lyrics and Syllables, which earlier versions had in the lasso toolbar. If one is still there
-// after an update, it also opens Bard.
-for (const id of [301, 302]) {
-  PluginManager.unregisterButton(id).catch(() => {});
-}
