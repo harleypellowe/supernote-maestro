@@ -7,6 +7,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.uimanager.ViewManager
+import android.os.Environment
 import java.io.File
 import java.nio.charset.Charset
 import java.util.concurrent.Executors
@@ -20,8 +21,8 @@ class MaestroFilesPackage : ReactPackage {
 }
 
 /**
- * Writes files, which sn-plugin-lib cannot do. JavaScript writes into the plugin's own folder,
- * which needs no permission, and copies the file to a shared folder with the SDK's copyFile.
+ * Writes files, which sn-plugin-lib cannot do, and only into the EXPORT folder, which is
+ * FileUtils.getExportPath() in JavaScript.
  */
 class MaestroFilesModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   private val worker = Executors.newSingleThreadExecutor()
@@ -42,7 +43,13 @@ class MaestroFilesModule(context: ReactApplicationContext) : ReactContextBaseJav
               "latin1" -> Charsets.ISO_8859_1
               else -> throw IllegalArgumentException("Unknown encoding $encoding")
             }
-        val file = File(path)
+        val file = File(path).canonicalFile
+        // Only into the EXPORT folder, so that no mistake in JavaScript can replace a note.
+        // Canonical paths, so that ".." and links cannot lead out of it.
+        val export = File(Environment.getExternalStorageDirectory(), "EXPORT").canonicalFile
+        if (!file.path.startsWith(export.path + File.separator)) {
+          throw SecurityException("Maestro only writes into ${export.path}, not ${file.path}.")
+        }
         file.parentFile?.mkdirs()
         // Written next to it first, so that a failure does not leave half a file.
         val temporary = File(file.parentFile, file.name + ".part")

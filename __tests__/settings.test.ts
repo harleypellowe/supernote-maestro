@@ -48,3 +48,11 @@ test('keeps settings for all notes apart from those of a note', async () => {
   ]);
   expect((await readSettings('/Note/a.note')).size).toBe(0);
 });
+
+test('skips a folder with a name that is not encoded, and reads the rest', async () => {
+  const note = '/Note/damaged.note';
+  await saveSetting(note, 'capo', '2');
+  const dir = await require('sn-plugin-lib').PluginManager.getPluginDirPath();
+  require('fs').mkdirSync(`${dir}/notes/Note/damaged.note/settings/key=%E0`);
+  expect([...(await readSettings(note))]).toEqual([['capo', '2']]);
+});

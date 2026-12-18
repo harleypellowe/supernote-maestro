@@ -88,14 +88,20 @@ export async function listFolder(folder: string): Promise<string[]> {
 async function readEntries(folder: string) {
   return (await listFolder(folder)).flatMap(path => {
     const match = /([^/=]+)=([^/=]*)$/.exec(path);
-    return match
-      ? [
-          {
-            path,
-            name: decodeURIComponent(match[1]),
-            value: decodeURIComponent(match[2]),
-          },
-        ]
-      : [];
+    if (!match) {
+      return [];
+    }
+    try {
+      return [
+        {
+          path,
+          name: decodeURIComponent(match[1]),
+          value: decodeURIComponent(match[2]),
+        },
+      ];
+    } catch {
+      // A folder that Maestro did not make, such as "%E0". The other settings still count.
+      return [];
+    }
   });
 }
