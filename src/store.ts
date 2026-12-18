@@ -40,10 +40,12 @@ export interface Store<T> {
   remove: (notePath: string, id: string) => Promise<void>;
 }
 
-// One thing after the other, so that the last change wins. For all kinds together.
+// One thing after the other, so that the last change wins. For all kinds together, and for
+// settings, so that closing waits for everything.
 let queue: Promise<unknown> = Promise.resolve();
 
-function inTurn<T>(action: () => Promise<T>): Promise<T> {
+/** Saves something once everything before it is saved. */
+export function inTurn<T>(action: () => Promise<T>): Promise<T> {
   const result = queue.then(action);
   queue = result.catch(() => {});
   return result;

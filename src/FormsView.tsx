@@ -21,8 +21,9 @@ import {
   type LyricLine,
   type WrittenWord,
 } from './lines';
-import {inTurn, type SavedForms} from './savedForms';
+import type {SavedForms} from './savedForms';
 import {ALL_NOTES, saveSetting} from './settings';
+import {inTurn} from './store';
 import type {LookUp} from './MyLyricsView';
 import {
   countText,

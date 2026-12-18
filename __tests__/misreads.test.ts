@@ -7,7 +7,6 @@ import {
 } from '../src/misreads';
 import {allSaved} from '../src/store';
 import {lineOf} from '../src/song';
-import {inTurn} from '../src/savedForms';
 
 const mockFolders = new Set<string>();
 jest.mock('sn-plugin-lib', () => ({
@@ -24,10 +23,7 @@ jest.mock('sn-plugin-lib', () => ({
   },
 }));
 
-const saved = async () => {
-  await inTurn(async () => {});
-  await allSaved();
-};
+const saved = allSaved;
 
 beforeEach(() => {
   mockFolders.clear();

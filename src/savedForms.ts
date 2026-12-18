@@ -1,6 +1,7 @@
 import {formIdOf} from './defaults';
 import {formGroups, ownForms, type Form} from './forms';
 import {ALL_NOTES, readSettings} from './settings';
+import {allSaved} from './store';
 
 export interface SavedForms {
   /** The forms that the user made. */
@@ -10,20 +11,10 @@ export interface SavedForms {
   problem?: string;
 }
 
-// Settings are saved one after the other, so that the last choice wins.
-let saving: Promise<unknown> = Promise.resolve();
-
-/** Saves something once everything before it is saved. */
-export function inTurn(action: () => Promise<void>): Promise<void> {
-  const result = saving.then(action);
-  saving = result.catch(() => {});
-  return result;
-}
-
 /** The forms of the user and the one for this note. Says what is wrong instead of failing. */
 export async function readForms(notePath: string): Promise<SavedForms> {
   try {
-    await saving;
+    await allSaved();
     const own = ownForms(await readSettings(ALL_NOTES));
     const id = formIdOf(await readSettings(notePath));
     const all = [...formGroups().flatMap(group => group.forms), ...own];

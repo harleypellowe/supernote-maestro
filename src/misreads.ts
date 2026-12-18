@@ -8,7 +8,7 @@ import {
 } from './chord';
 import {guessKeys} from './key';
 import {nextChords} from './ideas';
-import {inTurn} from './savedForms';
+import {inTurn} from './store';
 import {ALL_NOTES, readSettings, saveSetting} from './settings';
 import type {SongLine} from './song';
 
