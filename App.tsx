@@ -26,6 +26,7 @@ import {SequencesView} from './src/SequencesView';
 import {loadMisreads} from './src/misreads';
 import {readSettings, type Settings} from './src/settings';
 import {SongSettingsView} from './src/SongSettingsView';
+import {SoundTestView} from './src/SoundTestView';
 import {SongsView} from './src/SongsView';
 import {Support} from './src/Support';
 import {Tiles, type Tile} from './src/Tiles';
@@ -152,7 +153,8 @@ type Tool =
   | 'settings'
   | 'chords'
   | 'sequences'
-  | 'songs';
+  | 'songs'
+  | 'soundtest';
 
 const TILES: Record<Tab, Tile<Tool>[]> = {
   Lyrics: [
@@ -202,6 +204,12 @@ const TILES: Record<Tab, Tile<Tool>[]> = {
       tool: 'songs',
       title: 'Songs',
       image: require('./assets/tiles/songs.png'),
+    },
+    // A device test for the Performance tool. Not for a release.
+    {
+      tool: 'soundtest',
+      title: 'Performance test',
+      image: require('./assets/tiles/settings.png'),
     },
   ],
 };
@@ -523,6 +531,9 @@ function Tools({
           isShown={tool === 'songs'}
           onWriting={setIsWriting}
         />
+      ))}
+      {page('soundtest', () => (
+        <SoundTestView isShown={tool === 'soundtest'} />
       ))}
     </>
   );

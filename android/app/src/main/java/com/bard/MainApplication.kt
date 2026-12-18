@@ -20,6 +20,7 @@ class MainApplication : Application(), ReactApplication {
             PackageList(this).packages.apply {
               // buildPlugin finds the package to register in the plugin host from this line.
               add(BardFilesPackage())
+              add(BardSoundPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"
