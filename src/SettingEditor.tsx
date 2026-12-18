@@ -170,7 +170,7 @@ export function SettingEditor({
       await action();
     } catch (e) {
       console.warn(`Saving the ${what} failed`, e);
-      problem = `The ${what} could not be saved for this note. It is used only until you close Maestro.`;
+      problem = `The ${what} could not be saved for this note. It is used only until you close Bard.`;
     }
     if (isOpen.current) {
       onDone(next, problem);
@@ -223,7 +223,7 @@ export function SettingEditor({
           withCapo(settings, fret),
         );
 
-  /** Null goes back to the key that Maestro finds. */
+  /** Null goes back to the key that Bard finds. */
   const chooseKey = (selected: Key | null) => {
     const key = selected && moveKey(selected, -semitones);
     return save('key', () => saveKey(notePath, key), withKey(settings, key));
@@ -268,7 +268,7 @@ export function SettingEditor({
         return (
           <>
             <Text style={styles.text}>
-              What is the song called? Maestro shows the title at the top, uses
+              What is the song called? Bard shows the title at the top, uses
               it for new songs, and writes it over a song that you insert into
               the note.
             </Text>
@@ -362,7 +362,7 @@ export function SettingEditor({
               ))}
             </View>
             <Text style={styles.text}>
-              Maestro remembers it for this note, and new sequences start with
+              Bard remembers it for this note, and new sequences start with
               it. When you write the tempo into the note, the time signature
               goes in front of it.
             </Text>
@@ -423,12 +423,12 @@ export function SettingEditor({
             </View>
             {problem && <Text style={styles.text}>{problem}</Text>}
             <Text style={styles.text}>
-              {'Maestro remembers the tempo for this note. ' +
+              {'Bard remembers the tempo for this note. ' +
                 (onWriteTempo
                   ? `It can also write ${
                       timeSignature ? `${timeSignature} and the tempo` : 'it'
                     } over the first chord you selected. A tempo that is already there stays, so erase that first.`
-                  : 'To write it into the note, lasso a chord there, open Maestro again, and set the tempo here.')}
+                  : 'To write it into the note, lasso a chord there, open Bard again, and set the tempo here.')}
             </Text>
             <View style={styles.buttons}>
               <Button
@@ -511,7 +511,7 @@ export function SettingEditor({
               {instrument.drone
                 ? 'The short string is on the left. Diagrams show it open (o) if its note is in the chord, and otherwise not played (x). '
                 : 'The strings are in the same order as in the diagrams. '}
-              Maestro takes chord names as the notes that sound. If you tune all
+              Bard takes chord names as the notes that sound. If you tune all
               strings down, but still write G for the usual G shape, keep the
               usual tuning.
             </Text>
@@ -560,7 +560,7 @@ export function SettingEditor({
                 ? `The chords suggest ${names[0]}${
                     others && `, but it could also be ${others}`
                   }.`
-                : 'Which key is the song in? Once Maestro knows its chords, it can suggest one.'}
+                : 'Which key is the song in? Once Bard knows its chords, it can suggest one.'}
               {hasChords && isRoughGuess(song)
                 ? ' This is a rough guess, because there are only a few different chords.'
                 : ''}
@@ -603,7 +603,7 @@ export function SettingEditor({
               />
               {chosen && (
                 <Button
-                  label="Let Maestro find the key"
+                  label="Let Bard find the key"
                   onPress={() => chooseKey(null)}
                 />
               )}
@@ -627,7 +627,7 @@ export function SettingEditor({
           <>
             <Text style={styles.text}>
               {song.length === 0
-                ? 'Where is the capo? Once Maestro knows your chords, it can suggest a fret.'
+                ? 'Where is the capo? Once Bard knows your chords, it can suggest a fret.'
                 : suggestions.length > 0
                 ? 'With a capo, the song sounds the same, but these shapes are easier. The best one is first.'
                 : 'No capo makes these chords much easier. You can still choose one below.'}

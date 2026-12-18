@@ -33,7 +33,7 @@ export function SongSettingsView({
   settings: Settings;
   /** Called with the new settings once they are saved. */
   onChange: (settings: Settings) => void;
-  /** The chords that Maestro knows, to suggest a key and a capo. */
+  /** The chords that Bard knows, to suggest a key and a capo. */
   song: Chord[];
   /** How far they are transposed, but not in the note yet. */
   semitones: number;
@@ -47,7 +47,7 @@ export function SongSettingsView({
   // The tempo that could not be written, and why.
   const [failed, setFailed] = useState<{tempo: number; problem: string}>();
   useBack(open ? () => show(null) : null);
-  // So that a write that ends later does not close Maestro after it was opened again.
+  // So that a write that ends later does not close Bard after it was opened again.
   const isMounted = useRef(true);
   useEffect(() => {
     isMounted.current = true;
@@ -139,7 +139,7 @@ export function SongSettingsView({
   return (
     <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
       <Text style={styles.text}>
-        These are for the whole song, and Maestro remembers them for this note.
+        These are for the whole song, and Bard remembers them for this note.
         Tap one to change it.
       </Text>
       {problem && <Text style={styles.text}>{problem}</Text>}

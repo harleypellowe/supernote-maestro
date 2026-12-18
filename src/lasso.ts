@@ -81,7 +81,7 @@ const isChordName = ({chord, raw}: Word) =>
 export async function openNotePath(): Promise<string> {
   await ensurePermission(
     FILE_READ,
-    'Maestro needs this to read your selection and to find the songs of your note.',
+    'Bard needs this to read your selection and to find the songs of your note.',
   );
   return unwrap<string>(
     await PluginCommAPI.getCurrentFilePath(),
@@ -99,7 +99,7 @@ export async function readSelection(
 ): Promise<Selection | null> {
   return readAll(
     await openLasso(
-      'Maestro needs this to read the handwriting you select.',
+      'Bard needs this to read the handwriting you select.',
       isExpected,
     ),
   );
@@ -506,7 +506,7 @@ export async function findWord(
 
   // Select again, because the elements were released after reading.
   const {pageSize, elements} = await openLasso(
-    'Maestro needs this to find the word you want to replace.',
+    'Bard needs this to find the word you want to replace.',
   );
   try {
     const {written, strokes} = await strokesIn(elements);
@@ -565,8 +565,8 @@ export async function findWord(
 
 const unclear = (word: string) =>
   new Error(
-    `Maestro could not tell which strokes are “${word}”. Nothing was changed. ` +
-      'Lasso only that word, open Maestro again and choose the rhyme there.',
+    `Bard could not tell which strokes are “${word}”. Nothing was changed. ` +
+      'Lasso only that word, open Bard again and choose the rhyme there.',
   );
 
 const lettersOf = (text: string) =>
@@ -625,7 +625,7 @@ async function openPlace(reason: string) {
 /** The open page with everything on it. Release the elements when done. */
 async function openWholePage(): Promise<OpenPage> {
   const place = await openPlace(
-    'Maestro needs this to find the sections of your song.',
+    'Bard needs this to find the sections of your song.',
   );
   try {
     // The file functions work on the saved note.

@@ -71,7 +71,7 @@ test('can write every chord name', () => {
       expect(left).toBeGreaterThanOrEqual(0);
       expect(top).toBeGreaterThanOrEqual(-80);
       expect(bottom).toBeLessThanOrEqual(22);
-      // Maestro has to be able to read it as one word later.
+      // Bard has to be able to read it as one word later.
       expect(groupWords(strokes)).toHaveLength(1);
     }
   }

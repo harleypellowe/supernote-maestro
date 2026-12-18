@@ -89,7 +89,7 @@ test('an empty bar is fine', () => {
   expect(rows[0].strokes.length).toBeGreaterThanOrEqual(4);
 });
 
-test('the test chart has only letters that Maestro can write', () => {
+test('the test chart has only letters that Bard can write', () => {
   for (const {chords, strums, words} of testChart().bars) {
     expect(words.every(canDraw)).toBe(true);
     expect(chords.every(chord => chord.shape)).toBe(true);

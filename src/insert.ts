@@ -55,11 +55,11 @@ interface Messages {
   unsure: string;
 }
 
-const LOOK = 'Please close Maestro and look at the note before trying again.';
+const LOOK = 'Please close Bard and look at the note before trying again.';
 const NAMES: Messages = {
   what: 'the chord names',
   notFound:
-    'Maestro could not find the chord names in the note again. Nothing was changed. Please select them again.',
+    'Bard could not find the chord names in the note again. Nothing was changed. Please select them again.',
   incomplete:
     'The new chords may be incomplete, so the old names were not removed. Please look at the note before trying again.',
   notRemoved: `The new names are in the note, but the old ones could not be removed. ${LOOK}`,
@@ -68,7 +68,7 @@ const NAMES: Messages = {
 const WORD: Messages = {
   what: 'the word',
   notFound:
-    'Maestro could not find the word in the note again. Nothing was changed. Please select it again.',
+    'Bard could not find the word in the note again. Nothing was changed. Please select it again.',
   incomplete:
     'The new word may be incomplete, so the old one was not removed. Please look at the note before trying again.',
   notRemoved: `The new word is in the note, but the old one could not be removed. ${LOOK}`,
@@ -108,7 +108,7 @@ export async function replaceWord(
   const text = word.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
   if (!canDraw(text)) {
     throw new Error(
-      `Maestro has no letters to write “${word}”. Nothing was changed.`,
+      `Bard has no letters to write “${word}”. Nothing was changed.`,
     );
   }
   await replace(old.strokes, target, WORD, async others => {

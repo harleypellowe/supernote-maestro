@@ -119,7 +119,7 @@ export function SongsView({
       ? () => setScreen({name: 'list'})
       : null,
   );
-  /** Closes Maestro, or shows the list if the song itself could not be saved. */
+  /** Closes Bard, or shows the list if the song itself could not be saved. */
   const finishInserting = async () => {
     onWriting(false);
     setScreen({name: 'list'});

@@ -174,6 +174,8 @@ const press = (label: string) =>
       .find(
         button =>
           isVisible(button) &&
+          // The “?” in the corner is Support, not a chord that was not read.
+          button.props.accessibilityLabel !== 'Support' &&
           // “A” is not “Add a bar”.
           (button.props.accessibilityRole === 'tab' || label.length === 1
             ? textOf(button).split(' ')[0] === label
@@ -772,7 +774,7 @@ test('finds the key, and shows what each chord does in it', async () => {
   await openSetting('Key signature');
   expect(textOf(app.root)).toContain('The chords suggest G major');
   expect(textOf(app.root)).toContain('D7 V7 Em vi C IV');
-  expect(textOf(app.root)).not.toContain('Let Maestro find');
+  expect(textOf(app.root)).not.toContain('Let Bard find');
   await pickKey('E minor');
   expect(textOf(app.root)).toContain('G III D7 VII7 Em i C VI');
   await press('Cancel');
@@ -798,7 +800,7 @@ test('remembers the key that the user chose, until they remove it', async () => 
   expect(textOf(app.root)).toContain(
     'You chose D major. The chords suggest G major',
   );
-  await press('Let Maestro find the key');
+  await press('Let Bard find the key');
   expect(await key()).toBe('Not set. Your chords suggest G major');
   expect(mockFolders.size).toBe(0);
 });
@@ -1420,6 +1422,30 @@ describe('rhymes', () => {
     await press('← Back');
     expect(textOf(app.root)).toContain('Rhymes for “night”');
   });
+
+  test('shows where to report bugs, and closes again with the same button', async () => {
+    await rhymesFor('night');
+    const support = () =>
+      act(async () => {
+        app.root
+          .findAllByType(Pressable)
+          .find(b => b.props.accessibilityLabel === 'Support')!
+          .props.onPress();
+        await wait();
+      });
+    await support();
+    expect(textOf(app.root)).toContain(
+      'github.com/harleypellowe/supernote-maestro/issues',
+    );
+    expect(textOf(app.root)).not.toContain('Rhymes for “night”');
+    // From Support straight to the credits, and back to the tool.
+    await press('i');
+    expect(textOf(app.root)).toContain('Harley Pellowe');
+    expect(textOf(app.root)).not.toContain('supernote-maestro/issues');
+    await support();
+    await support();
+    expect(textOf(app.root)).toContain('Rhymes for “night”');
+  });
 });
 
 describe('syllables', () => {
@@ -1702,6 +1728,7 @@ describe('lyrics', () => {
     // The open tab goes back to its tiles.
     await press('Lyrics');
     expect(labels()).toEqual([
+      '?',
       'i',
       '×',
       'Lyrics',
@@ -1844,7 +1871,7 @@ describe('one tool for everything', () => {
     await act(async () => {
       app = renderer.create(<App />);
     });
-    expect(textOf(app.root)).toBe('Maestro i ×');
+    expect(textOf(app.root)).toBe('Bard ? i ×');
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1100)));
     await act(wait);
     await go('Chords');
@@ -2067,7 +2094,7 @@ describe('without a selection', () => {
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
 
-  test('saves the lyrics while the user types, and when Maestro closes', async () => {
+  test('saves the lyrics while the user types, and when Bard closes', async () => {
     await openBlank('My lyrics');
     await type('the city');
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 1200)));
@@ -2411,7 +2438,7 @@ describe('without a selection', () => {
     await press('Title');
     await type('Night Train');
     await press('Use this title');
-    expect(textOf(app.root)).toContain('Maestro: Night Train');
+    expect(textOf(app.root)).toContain('Bard: Night Train');
     await press('Time signature');
     await press('6/8');
     await press('Use this time signature');
@@ -2444,7 +2471,7 @@ describe('without a selection', () => {
 
     await reopenBlank('Song settings');
     const text = textOf(app.root);
-    expect(text).toContain('Maestro: Night Train');
+    expect(text).toContain('Bard: Night Train');
     expect(text).toContain('Tempo 90 BPM');
     expect(text).toContain('Capo Fret 1');
     await press('Title');
@@ -2669,9 +2696,7 @@ describe('sequences', () => {
         mockNames = names;
         await open();
         await openSequences();
-        expect(labels()).toEqual(
-          expect.arrayContaining(['New empty section']),
-        );
+        expect(labels()).toEqual(expect.arrayContaining(['New empty section']));
         expect(labels()).not.toContain(CREATE);
         expect(textOf(app.root)).not.toContain('Looking for');
         await act(async () => app.unmount());
@@ -2932,11 +2957,7 @@ describe('sequences', () => {
       await pressNamed('Add Section 1');
       await pressNamed('Add Section 2');
       await pressNamed('Add Section 1');
-      expect(parts()).toEqual([
-        '1: Section 1',
-        '2: Section 2',
-        '3: Section 1',
-      ]);
+      expect(parts()).toEqual(['1: Section 1', '2: Section 2', '3: Section 1']);
       expect(textOf(app.root)).toContain('Song 1, 3 sections, 9 bars');
       await pressNamed('Section 2: Section 2');
       await press('Move up');
@@ -2959,9 +2980,7 @@ describe('sequences', () => {
       mockLyrics = [];
       await open();
       await openSongs();
-      expect(textOf(app.root)).toContain(
-        'Section 2 → Section 1 → Section 1',
-      );
+      expect(textOf(app.root)).toContain('Section 2 → Section 1 → Section 1');
     });
 
     test('keeps versions of a song apart, and deletes one', async () => {

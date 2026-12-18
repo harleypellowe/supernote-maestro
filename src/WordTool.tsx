@@ -60,14 +60,14 @@ export function WordTool({
   useLabel?: string;
   children: React.ReactNode;
 }): React.JSX.Element {
-  // What Maestro is doing now, which hides everything else.
+  // What Bard is doing now, which hides everything else.
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{text: string; isKept: boolean} | null>(
     null,
   );
   // Goes up with every new task, so that results of an earlier one are ignored.
   const task = useRef(0);
-  // So that a write that ends later does not close Maestro after it was opened again.
+  // So that a write that ends later does not close Bard after it was opened again.
   useEffect(
     () => () => {
       task.current++;
@@ -148,7 +148,7 @@ export function WordTool({
         const {strokes, target} = selection;
         await ensurePermission(
           FILE_WRITE,
-          'Maestro needs this to write the words into your note.',
+          'Bard needs this to write the words into your note.',
         );
         if (old) {
           const found = await findWord(

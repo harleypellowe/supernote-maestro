@@ -11,11 +11,11 @@ export const arrow = (from: string, to: string) =>
 export const capoName = (fret: number) =>
   fret > 0 ? `Capo: fret ${fret}` : 'No capo';
 
-// What tools have to do before Maestro closes, with the innermost screen last.
+// What tools have to do before Bard closes, with the innermost screen last.
 const closing: (() => Promise<void>)[] = [];
 
 /**
- * Saves what is only on the screen before Maestro closes. If it throws, Maestro stays open
+ * Saves what is only on the screen before Bard closes. If it throws, Bard stays open
  * the first time, and shows why.
  */
 export function useBeforeClose(save: () => void | Promise<void>) {
@@ -30,7 +30,7 @@ export function useBeforeClose(save: () => void | Promise<void>) {
   }, []);
 }
 
-/** Closes Maestro once everything is saved, or throws if something could not be. */
+/** Closes Bard once everything is saved, or throws if something could not be. */
 export const closeSafely = async () => {
   // A tool saves what a screen inside it has just passed on.
   await Promise.all([...closing].reverse().map(run => run()));
@@ -38,7 +38,7 @@ export const closeSafely = async () => {
   await PluginManager.closePluginView();
 };
 
-/** Closes Maestro in any case, after something was written into the note. */
+/** Closes Bard in any case, after something was written into the note. */
 export const close = async () => {
   for (const result of await Promise.allSettled(
     [...closing].reverse().map(run => run()),
@@ -193,13 +193,13 @@ export function Toggle<T extends string | number>(props: {
   );
 }
 
-/** Who made Maestro, and where its dictionaries come from. */
+/** Who made Bard, and where its dictionaries come from. */
 export function Credits(): React.JSX.Element {
   return (
     <>
       <View style={styles.group}>
         <Text style={styles.chord}>Harley Pellowe</Text>
-        <Text style={styles.text}>Creator of Maestro</Text>
+        <Text style={styles.text}>Creator of Bard</Text>
       </View>
       {CREDITS.map(({title, paragraphs}) => (
         <View key={title ?? ''} style={styles.group}>

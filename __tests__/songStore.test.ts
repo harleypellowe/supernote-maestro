@@ -32,7 +32,7 @@ test('keeps songs of any length, with any name', async () => {
   }
 });
 
-test('counts songs from a later version of Maestro', async () => {
+test('counts songs from a later version of Bard', async () => {
   mockFolders.clear();
   mockFolders.add(`/plugin/notes${NOTE}/songs/a-1-0-1=2~New~x`);
   expect(await songStore.load(NOTE)).toEqual({items: [], unreadable: 1});

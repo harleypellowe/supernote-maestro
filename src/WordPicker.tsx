@@ -159,7 +159,7 @@ export function WordPicker({
       return [
         isTyped
           ? 'Once you have typed lyrics, their words are here as buttons.'
-          : 'Maestro could not read a word in the selection. Type it here.',
+          : 'Bard could not read a word in the selection. Type it here.',
       ];
     }
     const notes: string[] = [];
@@ -184,7 +184,7 @@ export function WordPicker({
     }
     if (lines.length > 1 && lines.some(line => line.text === null)) {
       notes.push(
-        'Maestro could not read every line. You can type the missing ones in My lyrics.',
+        'Bard could not read every line. You can type the missing ones in My lyrics.',
       );
     }
     return notes;

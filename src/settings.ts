@@ -100,7 +100,7 @@ async function readEntries(folder: string) {
         },
       ];
     } catch {
-      // A folder that Maestro did not make, such as "%E0". The other settings still count.
+      // A folder that Bard did not make, such as "%E0". The other settings still count.
       return [];
     }
   });

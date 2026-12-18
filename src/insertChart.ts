@@ -85,15 +85,15 @@ async function planRows(
   where: Where,
   notePath: string,
 ): Promise<ChartPlan> {
-  await ensurePermission(FILE_READ, 'Maestro needs this to find free space.');
+  await ensurePermission(FILE_READ, 'Bard needs this to find free space.');
   await ensurePermission(
     FILE_WRITE,
-    'Maestro needs this to write into your note.',
+    'Bard needs this to write into your note.',
   );
   const {notePath: path, page} = await openPage();
   if (path !== notePath) {
     throw new Error(
-      'Another note is open now. Nothing was added. Please close Maestro and open it again.',
+      'Another note is open now. Nothing was added. Please close Bard and open it again.',
     );
   }
   const pageSize = unwrap<Size>(
@@ -129,7 +129,7 @@ function layOutRows(
   const title = sections.map(s => s.title ?? '').find(name => !canDraw(name));
   if (title) {
     throw new Error(
-      `Maestro does not have all letters to write the name “${title}”. Nothing was added. Please change it.`,
+      `Bard does not have all letters to write the name “${title}”. Nothing was added. Please change it.`,
     );
   }
   const unknown = sections
@@ -138,7 +138,7 @@ function layOutRows(
     .filter(word => !canDraw(word));
   if (unknown.length > 0) {
     throw new Error(
-      `Maestro has no letters to write ${[...new Set(unknown)]
+      `Bard has no letters to write ${[...new Set(unknown)]
         .map(word => `“${word}”`)
         .join(', ')}. Nothing was added. Please change the lyrics in that bar.`,
     );

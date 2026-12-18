@@ -15,7 +15,7 @@ const SIZES: [number, number][] = [
 ];
 const CLEARANCE = 6;
 // Relative to the height of the writing. More than the gaps that split words, or the next
-// use of Maestro would read two names as one.
+// use of Bard would read two names as one.
 const NAME_GAP = 0.6;
 const LINE_GAP = 0.2;
 // Kept free after a word that is longer than the one it replaces.

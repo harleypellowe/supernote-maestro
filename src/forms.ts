@@ -37,7 +37,7 @@ const built = (
   about: string,
 ): Form => ({id, name, about, lines: readPattern(pattern)!, rhyme, rhythm});
 
-/** The forms that come with Maestro. */
+/** The forms that come with Bard. */
 export const formGroups = (): FormGroup[] => [
   {
     title: 'Songs and hymns',

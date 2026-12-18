@@ -111,7 +111,7 @@ test('a deleted sequence stays away, also one that is still being saved', async 
   expect(await load()).toEqual([]);
 });
 
-test('counts sequences from a later version of Maestro', async () => {
+test('counts sequences from a later version of Bard', async () => {
   await FileUtils.makeDir(`${await dirOf()}/x-1-0-1=9~new~format`);
   await sequenceStore.save(NOTE, song('a', 'One'));
   const {items, unreadable} = await sequenceStore.load(NOTE);

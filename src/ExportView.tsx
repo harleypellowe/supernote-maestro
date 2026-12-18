@@ -112,7 +112,7 @@ export function ExportView(props: {
         return (
           <>
             <Text style={styles.text}>
-              Maestro saves the song as a file in the EXPORT folder of your
+              Bard saves the song as a file in the EXPORT folder of your
               Supernote. From there, you can send it to your computer or a cloud
               drive.
             </Text>

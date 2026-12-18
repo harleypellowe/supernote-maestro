@@ -271,7 +271,7 @@ export function LyricsView({
         <Text style={styles.text}>{screen.text}</Text>
         <View style={styles.buttons}>
           {screen.name === 'failed' && (
-            // With the lines that were read when Maestro opened.
+            // With the lines that were read when Bard opened.
             <Button primary label="Try again" onPress={open} />
           )}
         </View>

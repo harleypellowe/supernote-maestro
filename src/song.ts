@@ -124,7 +124,7 @@ export function lineOf(
 export const correctLine = (line: SongLine, text: string): SongLine =>
   lineOf(line.kind, text, withBarLines(line));
 
-/** The chord names in a line that Maestro does not know. */
+/** The chord names in a line that Bard does not know. */
 export const unknownChords = (line: SongLine): string[] =>
   line.kind === 'chords'
     ? line.items
@@ -293,6 +293,6 @@ export function chordsOverWords(chords: SongLine, lyrics: SongLine): Column[] {
   return columns;
 }
 
-/** Whether a chord name is one that Maestro does not know, but not a bar line. */
+/** Whether a chord name is one that Bard does not know, but not a bar line. */
 export const isUnknownChord = (text: string) =>
   text !== BAR_LINE && !readHandwritten(text).chord;

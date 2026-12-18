@@ -486,7 +486,7 @@ export function SequenceEditor(props: {
         setScreen({
           ...open,
           problem:
-            'Maestro does not know this chord. Write it like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.',
+            'Bard does not know this chord. Write it like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.',
         });
       }
     };

@@ -25,7 +25,7 @@ export const encode = ({name, timeSignature, bars}: Sequence): string =>
     ),
   ].join(BAR);
 
-/** Returns null if the text is not a sequence, or one from a later version of Maestro. */
+/** Returns null if the text is not a sequence, or one from a later version of Bard. */
 export function decode(id: string, text: string): Sequence | null {
   try {
     const [format, name, time, ...bars] = text.split(BAR);

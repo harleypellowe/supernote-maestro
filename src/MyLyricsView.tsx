@@ -123,8 +123,8 @@ export function MyLyricsView({
           <>
             <Text style={styles.text}>
               {isTyped
-                ? 'Type your lyrics, with an empty line between verses. Maestro keeps them with this note. For lyrics that are in the note already, lasso them and open Maestro again.'
-                : 'This is how Maestro read your selection. You can correct it here for the other tools. Your note does not change. A line with only “?” could not be read.'}
+                ? 'Type your lyrics, with an empty line between verses. Bard keeps them with this note. For lyrics that are in the note already, lasso them and open Bard again.'
+                : 'This is how Bard read your selection. You can correct it here for the other tools. Your note does not change. A line with only “?” could not be read.'}
               {' To look up a word, tap it here first.'}
             </Text>
             <TextInput
@@ -183,7 +183,7 @@ function Summary({check}: {check: Check}): React.JSX.Element {
   if (!pieces.some(({mark}) => mark !== null)) {
     return (
       <Text style={styles.text}>
-        Maestro found no clichés or overused words. It only knows common English
+        Bard found no clichés or overused words. It only knows common English
         ones, so there may be others.
       </Text>
     );

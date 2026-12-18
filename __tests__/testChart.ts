@@ -5,7 +5,7 @@ import {shapeOf} from '../src/shapes';
 import {STANDARD} from '../src/tuning';
 
 // "Auld Lang Syne" by Robert Burns, which is in the public domain. Only the capitals that
-// Maestro can write are used, so far.
+// Bard can write are used, so far.
 const BARS: [string, string][] = [
   ['C', 'should auld'],
   ['G7', 'acquaintance be'],

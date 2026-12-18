@@ -227,7 +227,7 @@ export function RhymesView({
         <Text style={styles.chord}>{`Rhymes for “${rhymes.word}”`}</Text>
         {like && (
           <Text style={styles.text}>
-            {`Maestro does not know how “${rhymes.word}” is said. These rhyme with “${like}”, which ends the same way.`}
+            {`Bard does not know how “${rhymes.word}” is said. These rhyme with “${like}”, which ends the same way.`}
           </Text>
         )}
         {sounds.length > 0 && (
@@ -249,7 +249,7 @@ export function RhymesView({
         )}
         {groups.length === 0 ? (
           <Text style={styles.text}>
-            {`Maestro found no rhymes for “${rhymes.word}”. Check that it was read right, or type another word.`}
+            {`Bard found no rhymes for “${rhymes.word}”. Check that it was read right, or type another word.`}
           </Text>
         ) : (
           <>

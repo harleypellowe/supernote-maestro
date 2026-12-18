@@ -220,7 +220,7 @@ export function toPdf(sheet: Sheet): string {
       .map((_, i) => `${firstPage + 2 * i} 0 R`)
       .join(' ')}] /Count ${pages.length} >>`,
   );
-  add(`<< /Title ${pdfString(sheet.title)} /Producer (Maestro) >>`);
+  add(`<< /Title ${pdfString(sheet.title)} /Producer (Bard) >>`);
   for (const font of FONT_ORDER) {
     add(
       `<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[font]} /Encoding /WinAnsiEncoding >>`,

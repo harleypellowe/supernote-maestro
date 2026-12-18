@@ -76,7 +76,7 @@ test('deletes the data of a note, and the folders with its name', async () => {
   expect(mockFs.existsSync(`${saved}/songs/Kept.note/songs`)).toBe(true);
 });
 
-test('deletes everything that Maestro saved, but not the plugin', async () => {
+test('deletes everything that Bard saved, but not the plugin', async () => {
   await deleteAll();
   expect(await findSavedData()).toEqual({notes: [], hasShared: false});
   expect(mockFs.readdirSync(plugin)).toEqual(['index.bundle']);

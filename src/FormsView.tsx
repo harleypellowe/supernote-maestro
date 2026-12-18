@@ -71,7 +71,7 @@ export function FormsView({
   saved: SavedForms;
   /** What another tool changed in the lyrics. A new object shows the lyrics again. */
   note: {text?: string} | null;
-  /** Saves typed lines as Maestro closes, when nothing has to be counted any more. */
+  /** Saves typed lines as Bard closes, when nothing has to be counted any more. */
   onKeep: (texts: string[]) => void;
   /** Looks up a word, to find another one in place of one of the lyrics. */
   onLookUp: (tool: LookUp, word: string, replace: WrittenWord | null) => void;
@@ -164,7 +164,7 @@ export function FormsView({
         setScreen({
           name: 'lines',
           problem:
-            'The form could not be saved for this note. It is used only until you close Maestro.',
+            'The form could not be saved for this note. It is used only until you close Bard.',
         });
       }
     }
@@ -312,7 +312,7 @@ export function FormsView({
           <>
             <Text style={styles.chord}>{`Line ${screen.index + 1}`}</Text>
             <Text style={styles.text}>
-              Correct the line as you sing it, and Maestro counts it again.
+              Correct the line as you sing it, and Bard counts it again.
             </Text>
             <TextInput
               style={styles.input}
@@ -396,7 +396,7 @@ export function FormsView({
         <Text style={styles.chord}>Choose a form</Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         <Text style={styles.text}>
-          A form sets how many syllables each line should have. Maestro
+          A form sets how many syllables each line should have. Bard
           remembers it for this note.
         </Text>
         <View style={styles.row}>
@@ -538,7 +538,7 @@ export function FormsView({
           <Text style={styles.text}>
             {`Words without a number have one syllable.${
               guessed
-                ? ' A question mark means the word is not in the dictionary, so Maestro guessed.'
+                ? ' A question mark means the word is not in the dictionary, so Bard guessed.'
                 : ''
             } Tap a word for rhymes or other words, or next to the words to correct the line. Leave out lines that are not sung, such as “Chorus”.`}
           </Text>
@@ -649,7 +649,7 @@ export function FormsView({
 
 function lineText({text, count, leftOut}: LyricLine): string {
   if (count === null) {
-    return 'Maestro could not read this line. Tap it to type it.';
+    return 'Bard could not read this line. Tap it to type it.';
   }
   return leftOut ? `${text} (left out)` : text ?? '';
 }
@@ -712,7 +712,7 @@ function rhymeNote({match}: LineRhyme) {
         ? `same word as before: “${word}”`
         : kind === 'sound'
         ? `sounds the same as “${word}”`
-        : `Maestro can’t tell if this rhymes with “${word}”`}
+        : `Bard can’t tell if this rhymes with “${word}”`}
     </Text>
   );
 }

@@ -3,7 +3,7 @@ import {hasKeptWords, writtenWords, type WrittenWord} from './lines';
 import {lineOf, type SongLine} from './song';
 import {createStore, escape} from './store';
 
-/** What the user typed in Maestro instead of writing it by hand. A note has one. */
+/** What the user typed in Bard instead of writing it by hand. A note has one. */
 export interface Draft {
   id: string;
   /** Lines of chord names, with spaces between them. */
@@ -75,7 +75,7 @@ export function wordAt(text: string, cursor: number): WrittenWord | null {
   );
 }
 
-/** Reads lines of chord names. Also returns the names that Maestro does not know. */
+/** Reads lines of chord names. Also returns the names that Bard does not know. */
 export function parseChords(text: string): {
   lines: Chord[][];
   unknown: string[];

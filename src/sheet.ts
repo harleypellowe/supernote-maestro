@@ -76,7 +76,7 @@ export function drawLyrics(
   const unknown = lines.flatMap(l => l.split(' ')).filter(w => !canDraw(w));
   if (unknown.length > 0) {
     throw new Error(
-      `Maestro has no letters to write ${[...new Set(unknown)]
+      `Bard has no letters to write ${[...new Set(unknown)]
         .map(word => `“${word}”`)
         .join(', ')}. Nothing was added. Please change the lyrics.`,
     );

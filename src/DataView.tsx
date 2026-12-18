@@ -37,7 +37,7 @@ function everything({notes, hasShared}: SavedData): string {
   return hasShared ? `${count}, and ${SHARED}.` : `${count}.`;
 }
 
-/** What Maestro saved, and deleting it. `onDeleted` is told when Maestro has to read again. */
+/** What Bard saved, and deleting it. `onDeleted` is told when Bard has to read again. */
 export function DataView({
   onDeleted,
 }: {
@@ -94,7 +94,7 @@ export function DataView({
       if (isMounted.current) {
         setScreen({
           name: 'failed',
-          text: `${message(e)} Close Maestro and try again.`,
+          text: `${message(e)} Close Bard and try again.`,
         });
       }
       onDeleted();
@@ -154,13 +154,13 @@ export function DataView({
   return (
     <>
       <Text style={styles.text}>
-        Maestro keeps what you set and type for each note in its own folder on
+        Bard keeps what you set and type for each note in its own folder on
         this Supernote: the song settings, typed lyrics and chords, sections and
         songs. When a note is deleted, renamed or moved, they stay there until
         you delete them here. Nothing is sent anywhere.
       </Text>
       {done && <Text style={[styles.text, styles.strong]}>{done}</Text>}
-      {isEmpty && <Text style={styles.text}>Maestro has nothing saved.</Text>}
+      {isEmpty && <Text style={styles.text}>Bard has nothing saved.</Text>}
       {thisNote && (
         <View style={styles.group}>
           <Text style={styles.chord}>This note</Text>
@@ -170,11 +170,11 @@ export function DataView({
               label="Delete for this note"
               onPress={() =>
                 confirm(
-                  `Delete what Maestro saved for ${shortName(
+                  `Delete what Bard saved for ${shortName(
                     thisNote.notePath,
                   )}: its song settings, typed lines, sections and songs?`,
                   () => deleteNotes([thisNote.notePath]),
-                  'Deleted what Maestro saved for this note.',
+                  'Deleted what Bard saved for this note.',
                 )
               }
             />
@@ -199,10 +199,10 @@ export function DataView({
               onPress={() =>
                 confirm(
                   missing.length === 1
-                    ? 'Delete what Maestro saved for this note? If it was renamed or moved, Maestro will not have it there either.'
-                    : `Delete what Maestro saved for these ${missing.length} notes? If they were renamed or moved, Maestro will not have it there either.`,
+                    ? 'Delete what Bard saved for this note? If it was renamed or moved, Bard will not have it there either.'
+                    : `Delete what Bard saved for these ${missing.length} notes? If they were renamed or moved, Bard will not have it there either.`,
                   () => deleteNotes(missing.map(note => note.notePath)),
-                  'Deleted what Maestro saved for notes that are not there any more.',
+                  'Deleted what Bard saved for notes that are not there any more.',
                 )
               }
             />
@@ -218,9 +218,9 @@ export function DataView({
               label="Delete everything"
               onPress={() =>
                 confirm(
-                  'Delete everything that Maestro saved, for all notes, including the chords you corrected and your own forms?',
+                  'Delete everything that Bard saved, for all notes, including the chords you corrected and your own forms?',
                   deleteAll,
-                  'Deleted everything that Maestro saved.',
+                  'Deleted everything that Bard saved.',
                 )
               }
             />

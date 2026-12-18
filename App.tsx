@@ -27,6 +27,7 @@ import {loadMisreads} from './src/misreads';
 import {readSettings, type Settings} from './src/settings';
 import {SongSettingsView} from './src/SongSettingsView';
 import {SongsView} from './src/SongsView';
+import {Support} from './src/Support';
 import {Tiles, type Tile} from './src/Tiles';
 import {Scroll} from './src/Scroll';
 import {message} from './src/sdk';
@@ -42,10 +43,12 @@ import {
 
 // The button in the toolbar of the note. Those in the lasso toolbar have other numbers.
 const TOOLBAR_BUTTON = 303;
-// If the host sends no button press, Maestro opens anyway.
+// If the host sends no button press, Bard opens anyway.
 const PRESS_WAIT_MS = 1000;
 
-/** Maestro looks the same for all buttons. What is selected decides what the tools work on. */
+type Panel = 'about' | 'support';
+
+/** Bard looks the same for all buttons. What is selected decides what the tools work on. */
 function App(): React.JSX.Element {
   const [press, setPress] = useState<{
     /** True if there has to be a selection. */
@@ -54,8 +57,9 @@ function App(): React.JSX.Element {
   } | null>(null);
   // Of the song in the open note.
   const [title, setTitle] = useState<string | null>(null);
-  const [hasCredits, setHasCredits] = useState(false);
-  // Why Maestro did not close.
+  // A screen over the tools, which stay as they are.
+  const [panel, setPanel] = useState<Panel | null>(null);
+  // Why Bard did not close.
   const [problem, setProblem] = useState<string | null>(null);
   // Goes up when saved data is deleted, so that the tools read again and do not save it back.
   const [deletions, setDeletions] = useState(0);
@@ -64,7 +68,7 @@ function App(): React.JSX.Element {
     // The SDK passes on a press that came before the listener, so this also gets the first.
     const subscription = PluginManager.registerButtonListener({
       onButtonPress: event => {
-        setHasCredits(false);
+        setPanel(null);
         setProblem(null);
         setPress({isFromLasso: event?.id !== TOOLBAR_BUTTON, count: ++count});
       },
@@ -79,6 +83,12 @@ function App(): React.JSX.Element {
     };
   }, []);
 
+  /** Opens a panel, or closes it if it is open. */
+  const toggle = (name: Panel) => {
+    Keyboard.dismiss();
+    setPanel(open => (open === name ? null : name));
+  };
+
   const leave = async () => {
     setProblem(null);
     try {
@@ -92,36 +102,38 @@ function App(): React.JSX.Element {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, styles.headerTitle]} numberOfLines={1}>
-          {title ? `Maestro: ${title}` : 'Maestro'}
+          {title ? `Bard: ${title}` : 'Bard'}
         </Text>
-        <Corner
-          label="i"
-          name="About Maestro"
-          onPress={() => {
-            Keyboard.dismiss();
-            setHasCredits(!hasCredits);
-          }}
-        />
-        <Corner label="×" name="Close Maestro" onPress={leave} />
+        <Corner label="?" name="Support" onPress={() => toggle('support')} />
+        <Corner label="i" name="About Bard" onPress={() => toggle('about')} />
+        <Corner label="×" name="Close Bard" onPress={leave} />
       </View>
       {problem && <Text style={styles.text}>{problem}</Text>}
-      {hasCredits && (
+      {panel && (
         <>
           <View style={styles.row}>
-            <Button label="← Back" onPress={() => setHasCredits(false)} />
-            <Text style={styles.chord}>About Maestro</Text>
+            <Button label="← Back" onPress={() => setPanel(null)} />
+            <Text style={styles.chord}>
+              {panel === 'support' ? 'Support' : 'About Bard'}
+            </Text>
           </View>
           <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
-            <Text style={styles.title}>Saved data</Text>
-            <DataView onDeleted={() => setDeletions(n => n + 1)} />
-            <Text style={styles.title}>Credits</Text>
-            <Credits />
+            {panel === 'support' ? (
+              <Support />
+            ) : (
+              <>
+                <Text style={styles.title}>Saved data</Text>
+                <DataView onDeleted={() => setDeletions(n => n + 1)} />
+                <Text style={styles.title}>Credits</Text>
+                <Credits />
+              </>
+            )}
           </Scroll>
         </>
       )}
       {/* The view may stay mounted between uses, so start again on each press. */}
       {press && (
-        <View style={hasCredits ? styles.hidden : styles.page}>
+        <View style={panel ? styles.hidden : styles.page}>
           <Tools
             key={`${press.count}-${deletions}`}
             isFromLasso={press.isFromLasso}
@@ -417,7 +429,7 @@ function Tools({
       );
     await ensurePermission(
       FILE_WRITE,
-      'Maestro needs this to write into your note.',
+      'Bard needs this to write into your note.',
     );
     await writeTempo(tempo, timeSignatureOf(settings), places, target);
     try {
@@ -437,7 +449,7 @@ function Tools({
       )}
       {isUnsaved && (
         <Text style={styles.text}>
-          What you typed could not be saved. Maestro tries again with the next
+          What you typed could not be saved. Bard tries again with the next
           change.
         </Text>
       )}

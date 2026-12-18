@@ -124,7 +124,7 @@ export function ThesaurusView({
         <Text style={styles.title}>{`Other words for “${asWritten}”`}</Text>
         {senses.length === 0 && (
           <Text style={styles.text}>
-            {`Maestro found no other words for “${asWritten}”. Try a word with a similar meaning, or a simpler form of it.`}
+            {`Bard found no other words for “${asWritten}”. Try a word with a similar meaning, or a simpler form of it.`}
           </Text>
         )}
         {senses.length > 0 && others.length > 0 && (

@@ -40,7 +40,7 @@ function blocksOf(lines: SongLine[]): Block[] {
 }
 
 /**
- * What Maestro read, as a lead sheet: the chords over the words they were written over, and the
+ * What Bard read, as a lead sheet: the chords over the words they were written over, and the
  * chords it does not know in black. Tapping a line corrects it, and the label on the left says what
  * it is.
  */
@@ -131,7 +131,7 @@ export function LineSheet(props: {
   );
 }
 
-/** A chord name, in black if Maestro does not know it. */
+/** A chord name, in black if Bard does not know it. */
 function ChordName({text}: {text: string}): React.JSX.Element {
   const isUnknown = isUnknownChord(text);
   return (

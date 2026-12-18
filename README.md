@@ -1,11 +1,39 @@
-# Maestro: songwriting tools for Supernote
+# Bard: poetry and songwriting tools for Supernote
 
-Write lyrics and chord names by hand, lasso them and tap **Maestro**. It finds rhymes and other words, counts syllables and compares your lines
+Write lyrics and chord names by hand, lasso them and tap **Bard**. It finds rhymes and other words, counts syllables and compares your lines
 with a form such as common meter, a haiku or a limerick. It draws chord diagrams into your note as pen strokes, for guitar,
 ukulele, banjo or mandolin, and divides your song into bars.
 
-**This is an early version.** It has had a first successful try on a Supernote, but no thorough testing
-yet.
+## Contents
+
+* [What it does](#what-it-does)
+  * [Open Bard](#open-bard)
+  * [Type lyrics and chords](#type-lyrics-and-chords)
+  * [Song settings](#song-settings)
+  * [Chord diagrams](#chord-diagrams)
+  * [Chords that are misread](#chords-that-are-misread)
+  * [Instruments](#instruments)
+  * [Other tunings](#other-tunings)
+  * [Capo](#capo)
+  * [The key](#the-key)
+  * [Tempo](#tempo)
+  * [Time signature](#time-signature)
+  * [Ideas for chords](#ideas-for-chords)
+  * [Transposing](#transposing)
+  * [Words for your lyrics](#words-for-your-lyrics)
+  * [Find clichés](#find-clichés)
+  * [Rhyming Dictionary](#rhyming-dictionary)
+  * [Thesaurus](#thesaurus)
+  * [Themes](#themes)
+  * [Forms](#forms)
+  * [Sections](#sections)
+  * [Songs](#songs)
+  * [Undo](#undo)
+* [Install](#install)
+* [Support](#support)
+* [Privacy](#privacy)
+* [Security](#security)
+* [Development](#development)
 
 ## What it does
 
@@ -27,9 +55,9 @@ yet.
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
 
-### Open Maestro
+### Open Bard
 
-There is one **Maestro** button in the toolbar of the note, and one in the toolbar that appears when you lasso something. Both
+There is one **Bard** button in the toolbar of the note, and one in the toolbar that appears when you lasso something. Both
 open the same screen. It has two tabs, with a tile for each tool:
 
 | Tab | Tile | What it is for |
@@ -44,24 +72,24 @@ open the same screen. It has two tabs, with a tile for each tool:
 | | **Sections** | The parts of a song, such as a verse or a chorus, divided into bars |
 | | **Songs** | Your sections in order |
 
-* **To work on what is in the note,** lasso it and tap **Maestro** in the toolbar of the lasso. Maestro reads the selection once, for
+* **To work on what is in the note,** lasso it and tap **Bard** in the toolbar of the lasso. Bard reads the selection once, for
   all tools. The button in the toolbar of the note removes the selection, so it can't be used for this.
-* **To start from nothing,** tap **Maestro** in the toolbar of the note, and type.
+* **To start from nothing,** tap **Bard** in the toolbar of the note, and type.
 
 **← Back** goes to the screen you came from, such as from the Thesaurus to your lyrics. Tap the open tab again to go straight to the
 tiles. Each tool stays as you left it. If there is more than fits on the screen, a bar on the right shows where you are.
 
-**×** in the top right corner closes Maestro, and **i** next to it shows the credits. Both **← Back** and **×** keep lyrics and chords that
+**×** in the top right corner closes Bard, and **i** next to it shows the credits. Both **← Back** and **×** keep lyrics and chords that
 you are typing, and what you changed in Forms. Only **Cancel** gives them up.
 
-**Maestro closes when it writes something into the note.** Sections, songs and what you typed are saved, but changes to
+**Bard closes when it writes something into the note.** Sections, songs and what you typed are saved, but changes to
 selected chords and words that you have not written into the note yet are lost.
 
 ### Type lyrics and chords
 
-Without a selection, you can type in Maestro instead of writing by hand first:
+Without a selection, you can type in Bard instead of writing by hand first:
 
-* **My lyrics:** type your lines, with an empty line between verses. Maestro saves them as you type. Tap a word to look
+* **My lyrics:** type your lines, with an empty line between verses. Bard saves them as you type. Tap a word to look
   for another one, or **Analyze form** to count the syllables.
 * **Rhyming Dictionary** and **Thesaurus:** type any word, or tap one of your lyrics.
 * **Chords:** type chords such as `C G Am F`, with a new line for each line of the song. **What comes next?** adds more with a tap.
@@ -70,38 +98,38 @@ Without a selection, you can type in Maestro instead of writing by hand first:
   chords are there as buttons.
 
 **Insert into the note** writes your lyrics, or your chords with diagrams, where the page is free, or on a new page. What is written is
-a copy, so later changes in Maestro do not change it. To have chords over the lyrics, make a section and insert that.
+a copy, so later changes in Bard do not change it. To have chords over the lyrics, make a section and insert that.
 
-Maestro keeps what you typed for this note, until you change it. It is lost if you rename or move the note. When something is
-selected, the lyrics and chords that Maestro shows are those of the selection.
+Bard keeps what you typed for this note, until you change it. It is lost if you rename or move the note. When something is
+selected, the lyrics and chords that Bard shows are those of the selection.
 
 ### Song settings
 
 This tile has everything that is the same for the whole song: **title, tempo, key signature, time signature, instrument, tuning** and
-**capo**. Maestro remembers them for the note, and the other tools use them. The sections below explain each.
+**capo**. Bard remembers them for the note, and the other tools use them. The sections below explain each.
 
-The title is at the top of the screen while Maestro is open. New songs get it as their name, and it goes over a song that you insert
+The title is at the top of the screen while Bard is open. New songs get it as their name, and it goes over a song that you insert
 into the note.
 
 ### Chord diagrams
 
-Lasso chord names and open **Chords** on the Music tab. Maestro starts with one shape for each chord, usually the most common
+Lasso chord names and open **Chords** on the Music tab. Bard starts with one shape for each chord, usually the most common
 one. Tap the chord to pick from up to eight, such as an easier version or one further up the neck.
 Your choice applies to that one diagram, so the same chord can have different shapes in a song.
 
 Tick **Default for G in this note** to start with your shape whenever you use that chord in the same note.
 Other notes are not affected, and you can still choose another shape for a single diagram. To go back to
-the usual shape, remove the tick from your default. Maestro finds the defaults by the folder and name of
+the usual shape, remove the tick from your default. Bard finds the defaults by the folder and name of
 the note, so **renaming or moving a note loses them**, and a new note with the same name in the same folder
 picks up the old ones. Two names for the same chord, such as `Db` and `C#`, share one default.
 
 ### Chords that are misread
 
 The handwriting recognition of the Supernote sometimes reads a chord as something else, such as an `A` as `n`. Tap the chord, or
-the line in Sections, and correct it. For a name that it can't read, Maestro offers chords to tap: first those that came after the
+the line in Sections, and correct it. For a name that it can't read, Bard offers chords to tap: first those that came after the
 chord before it elsewhere in the song, then the other chords of the song, and then chords of its key.
 
-**Maestro learns from your corrections.** The next time it reads `n`, in any note, it takes it for `A` and asks **Is this right?**
+**Bard learns from your corrections.** The next time it reads `n`, in any note, it takes it for `A` and asks **Is this right?**
 Correct it again to change what it learned. It only learns from readings that are not chord names already, and not from
 what looks like a word, so that your lyrics stay as they are.
 
@@ -118,7 +146,7 @@ Diagrams are for a guitar at first. Tap **Instrument** in Song settings to choos
 | Tenor banjo (4 strings) | C G D A | Irish, Chicago |
 | Mandolin | G D A E | Cross A, GDAD, Open G |
 
-Maestro remembers the instrument for the note, in the same way as default shapes. Each instrument keeps its own tuning,
+Bard remembers the instrument for the note, in the same way as default shapes. Each instrument keeps its own tuning,
 capo and default shapes, so you can switch back and forth. Diagrams that are already in the note do not change, and they
 do not say which instrument they are for.
 
@@ -135,21 +163,21 @@ same way as the instrument. Each tuning has its own defaults. Diagrams that are 
 change, and they do not say which tuning they are for.
 
 Chord names are the notes that sound. With all strings a half step down, the usual G shape sounds as Gb, so
-Maestro draws it for `Gb`. If you still call it `G`, keep the usual tuning.
+Bard draws it for `Gb`. If you still call it `G`, keep the usual tuning.
 
 ### Capo
 
-Tap **Capo** in Song settings to see where a capo makes the song easier. For `Bb F Gm Eb`, Maestro suggests fret 3, where you play
+Tap **Capo** in Song settings to see where a capo makes the song easier. For `Bb F Gm Eb`, Bard suggests fret 3, where you play
 `G D Em C` and need no barre. It looks at frets 1 to 7, and counts barres, fingers and stretches for the shapes it would
 draw, including your default shapes. You can also choose any of these frets yourself, or no capo.
 
 Chord names are the notes that sound, so **your names stay as they are**. New diagrams show what to play, counted from
 the capo: under `Bb` goes the shape for G. The diagrams do not say where the capo is, so write that down yourself.
 
-Maestro remembers the capo for the note, in the same way as the tuning. Default shapes belong to the chord that you
+Bard remembers the capo for the note, in the same way as the tuning. Default shapes belong to the chord that you
 play, so your shape for G is also used for `Bb` with a capo on fret 3. Diagrams that are already in the note do not change.
 
-On a 5-string banjo, a capo does not reach the short string. Maestro assumes that you raise it by the same number of frets.
+On a 5-string banjo, a capo does not reach the short string. Bard assumes that you raise it by the same number of frets.
 
 ### The key
 
@@ -159,23 +187,23 @@ chords. In minor keys, the numerals count from the natural minor scale, so G in 
 
 This is a guess from the chords alone. Lasso the whole song for the best result: the first and last chord count more,
 and G major and E minor share most of their chords. If it is wrong, choose the right key and tap **Use this key**.
-Maestro remembers it for the note, in the same way as the tuning. **Let Maestro find the key** goes back to the guess.
+Bard remembers it for the note, in the same way as the tuning. **Let Bard find the key** goes back to the guess.
 
 There is one chosen key for each note. If a note has several songs in different keys, the guess works
-better. The key does not change your chords or diagrams, and Maestro does not write it into the note.
+better. The key does not change your chords or diagrams, and Bard does not write it into the note.
 
 ### Tempo
 
-Tap **Tempo** in Song settings to enter the beats per minute, from 20 to 300. Type a number, or tap **−** and **+**. Maestro remembers it
-for the note. There is one tempo for each note. Maestro has no metronome.
+Tap **Tempo** in Song settings to enter the beats per minute, from 20 to 300. Type a number, or tap **−** and **+**. Bard remembers it
+for the note. There is one tempo for each note. Bard has no metronome.
 
 If you selected chords, **Write it into the note** also writes `96 BPM`, after the time signature if you have set one, over the first chord you selected, with the pen and size of your handwriting.
 If there are lyrics under the chords, it leaves room for the diagrams, which then go over the names. The new tempo is selected,
-so you can move or delete it right away. Maestro does not remove an older tempo from the page, so erase that first.
+so you can move or delete it right away. Bard does not remove an older tempo from the page, so erase that first.
 
 ### Time signature
 
-Tap **Time signature** in Song settings to choose one, such as `3/4` or `6/8`. Maestro remembers it for the note.
+Tap **Time signature** in Song settings to choose one, such as `3/4` or `6/8`. Bard remembers it for the note.
 There is one time signature for each note. It does not change the chords or diagrams.
 
 To have it on the page, set it first, and then use **Write it into the note** on the tempo screen. That writes both, such as
@@ -183,7 +211,7 @@ To have it on the page, set it first, and then use **Write it into the note** on
 
 ### Ideas for chords
 
-Lasso the chords up to where you are stuck, and tap **What comes next?** Maestro suggests chords to follow the last one:
+Lasso the chords up to where you are stuck, and tap **What comes next?** Bard suggests chords to follow the last one:
 
 * those in the key, with the most usual first
 * seventh chords that lead to another chord, such as `B7` to `Em`
@@ -199,7 +227,7 @@ A chord to play instead first goes into the list, as `C → Cadd9`, so you can c
 the new names where the old ones are, and **Replace names and add diagrams** also draws diagrams for all chords in the list.
 **Undo does not bring your handwriting back.** To keep the old chord after all, tap it and then **Go back to C**.
 
-The ideas follow common habits of songs, and are not rules. They depend on the key, so check that first. Maestro adds one
+The ideas follow common habits of songs, and are not rules. They depend on the key, so check that first. Bard adds one
 next chord at a time, and not while some are changed on the screen: replace the names first. While the chords are transposed,
 there are no ideas at all.
 
@@ -211,12 +239,12 @@ Tap **Transpose** to move all chords up or down, one semitone at a time. Check t
   writing. A longer name, such as `Db` instead of `C`, gets narrower or smaller if something is next to it.
 * **Replace names and add diagrams** also draws the diagrams for the new chords.
 
-Maestro removes your handwritten names only once the new ones are in the note, and it removes nothing else.
+Bard removes your handwritten names only once the new ones are in the note, and it removes nothing else.
 Names that it could not read, or that you left out, stay as they are. So check that it read all of them, or
 the song ends up in two keys.
 
 **Your handwriting does not come back.** Undo does not restore it, and transposing back writes the old names in
-Maestro's letters. Copy the page first if you want to keep the original.
+Bard's letters. Copy the page first if you want to keep the original.
 
 If you chose a key, it moves with the names that you replace. If you transpose a song in several parts, check the key
 after the last one.
@@ -226,7 +254,7 @@ chord names.
 
 ### Words for your lyrics
 
-Lasso a word, a line or a whole verse, and tap **Maestro**, or type your lyrics in **My lyrics**.
+Lasso a word, a line or a whole verse, and tap **Bard**, or type your lyrics in **My lyrics**.
 
 **Tap any word in My lyrics**, and then **Find rhymes** or **Thesaurus** under the box to look it up. Words in Forms have the same
 buttons. Tap a word that you like there, and then choose what to do with it:
@@ -237,13 +265,13 @@ buttons. Tap a word that you like there, and then choose what to do with it:
   `Words:`. This line is not counted, and does not go into sections. To take a word out of it, change it in My lyrics.
 * **Add to the note** writes it on the page.
 
-With a selection, Maestro changes your handwriting in the note instead of typed lyrics:
+With a selection, Bard changes your handwriting in the note instead of typed lyrics:
 
 * **Replace “mother”** writes the new word with your pen and at the size of that word. A comma or another mark right after the word is
-  kept. Maestro removes your word only once the new one is in the note, and **undo does not bring it back**. If it can't tell which
+  kept. Bard removes your word only once the new one is in the note, and **undo does not bring it back**. If it can't tell which
   strokes are the word, or there is no room for a longer one, it changes nothing and says so. If it can't find the word, lasso only
   that word.
-* **Add to the note** writes the words as a list, `light, bright, fight`, in Maestro's own letters with your pen. The list goes under
+* **Add to the note** writes the words as a list, `light, bright, fight`, in Bard's own letters with your pen. The list goes under
   the selection, a little further down if the next lines are written on, or else next to it. It never writes over your writing, and
   it leaves the list selected, so that you can move or delete it. **Undo does not remove it.**
 
@@ -257,7 +285,7 @@ Tap **Find clichés** under your lyrics to see worn phrases and overused words i
 * **Underlined** is a word that is in very many songs, such as `baby`, or one that is in at least four different lines of yours. A line
   that comes back, as in a chorus, counts once.
 
-Tap any word there, and then **Thesaurus** or **Find rhymes**, to look for another one. **Edit lyrics** goes back to typing. Maestro
+Tap any word there, and then **Thesaurus** or **Find rhymes**, to look for another one. **Edit lyrics** goes back to typing. Bard
 has its own list of English phrases and words, so it does not find every cliché. A marked word is not wrong, only worth a second look.
 
 ### Rhyming Dictionary
@@ -268,7 +296,7 @@ any other word in the box at the top.
 In a long text, only the last 40 different words and the last word of each line are there at first. Tap **Show all words** for the
 others. Words that are not in the dictionary are there, too. Lines that are left out in Forms are not.
 
-Choose which rhymes to see with the two rows of options. Maestro keeps your choice for the next word, or takes the
+Choose which rhymes to see with the two rows of options. Bard keeps your choice for the next word, or takes the
 closest one that has rhymes.
 
 **Rhyme:**
@@ -282,7 +310,7 @@ closest one that has rhymes.
 
 Common words come first. A long list starts with 60 words, and **Show all** has the rest.
 
-Some words are said in more than one way, such as `live`. Maestro then asks how you say it.
+Some words are said in more than one way, such as `live`. Bard then asks how you say it.
 
 The rhymes are for English, as most
 dictionaries give it for American speech, so some rhymes may not work in your accent. The dictionary has about
@@ -321,14 +349,14 @@ such as **2 syllables fewer than most**, so that you can find the lines that do 
   `flurbing (2?)`.
 * Lines that have only chord names are left out. Tap **Leave out** for others that are not sung, such as
   `Chorus`, or **Put back** to count a line after all.
-* Tap next to the words of a line to correct what Maestro read, or to type it as you sing it, and it counts it again.
+* Tap next to the words of a line to correct what Bard read, or to type it as you sing it, and it counts it again.
 
 The counts come from the same dictionary as the rhymes, so they are for English as it is said in America.
-Maestro does not write anything into the note for this.
+Bard does not write anything into the note for this.
 
 #### Choose a form
 
-Tap **Form** to choose a pattern for your lines. Maestro explains it in a sentence or two, and marks each line
+Tap **Form** to choose a pattern for your lines. Bard explains it in a sentence or two, and marks each line
 that does not fit, such as **2 over (target 8)**. It remembers the form for the note, until you rename or move
 the note.
 
@@ -351,13 +379,13 @@ the note.
   in the dictionary. This is only a guide: many short words can be strong or weak, depending on how you sing them.
 
 Some forms also have a rhyme scheme, such as ABAB: lines with the same letter should rhyme. Each line shows its
-letter, and Maestro compares its last word with the earlier lines of the verse that have the same letter:
+letter, and Bard compares its last word with the earlier lines of the verse that have the same letter:
 
 * A perfect rhyme, such as `night` and `light`, gets no mark.
 * **Near rhyme** is for a looser one, such as `time` and `mine`. Songs use these all the time.
 * **Does not rhyme with** marks a line to look at. Tap **Find rhymes** next to it for words that rhyme with the
   earlier line. You can replace the last word of the marked line with one of them, or add some to the note.
-* If a word is not in the dictionary, Maestro says that it can't tell.
+* If a word is not in the dictionary, Bard says that it can't tell.
 
 Common meter and long meter are often written with only the second and fourth lines rhyming. Choose the ballad
 stanza, or make your own form with `ABCB`, if yours are.
@@ -365,27 +393,27 @@ stanza, or make your own form with `ABCB`, if yours are.
 ### Sections
 
 A section is a part of a song, such as a verse or a chorus, divided into bars. Lasso the chords together with the lyrics under them, tap
-**Maestro**, and then **Sections** on the Music tab and **New from the selection**. Maestro shows what it read as a lead sheet,
+**Bard**, and then **Sections** on the Music tab and **New from the selection**. Bard shows what it read as a lead sheet,
 with each chord over the word it was written over, and chords it does not know in black. Tap a line to correct it, and tap the
-word on its left (**Chords**, **Lyrics** or **Name**) if Maestro took a line for something else. Then tap **Make the bars**.
+word on its left (**Chords**, **Lyrics** or **Name**) if Bard took a line for something else. Then tap **Make the bars**.
 
 Each chord starts a new bar, with the words under it and a strum down on every beat. If you drew bar lines, those divide the line
-instead. Draw them between the chords, between the words or through both, upright or slanted. Maestro shows each one as `|`. If one
+instead. Draw them between the chords, between the words or through both, upright or slanted. Bard shows each one as `|`. If one
 is missing, tap the line and type it.
 
-If Maestro joined two lines, tap it and start a new line where the first should end. Maestro guesses again what each part is: a name,
+If Bard joined two lines, tap it and start a new line where the first should end. Bard guesses again what each part is: a name,
 chords or lyrics. If it divided a line, tap the first part and **Join with the next line**.
 
 The section starts with the time signature of the note, or with 4/4 if you have not set one.
 
-**From the names of sections:** if you write names such as `Verse 1`, `Chorus` or `Bridge` over the parts of your song, Maestro can make all
+**From the names of sections:** if you write names such as `Verse 1`, `Chorus` or `Bridge` over the parts of your song, Bard can make all
 sections at once. When you open **Sections**, it looks for them in the selection, or on the open page if nothing is selected, and
 says which ones it found. Tap **Create sections from my handwriting** to check what it read, and then **Create**, which
 names the sections it makes. Each part becomes a section with that name.
 
 * A name has to be alone on its line, or be a Supernote heading or highlighted with the marker. Then chords or lyrics can be next to it.
 * Short forms work, too, in capitals or small letters: `V2`, `Ch`, `Br`, `In`, `Out`, `Pre-Chorus`, `Solo` and others.
-* If Maestro took a line for something else, tap the word on its left until it says **Chords**, **Lyrics** or **Name**.
+* If Bard took a line for something else, tap the word on its left until it says **Chords**, **Lyrics** or **Name**.
 * What is above the first name, such as the title, is left out. So is a name with nothing under it, if that part is there already.
 * Only the open page is read. For a song on several pages, do this on each page.
 
@@ -401,16 +429,16 @@ In an open section:
 * **Undo** takes back your changes one by one, until you leave the section.
 * **Duplicate** copies a section with its lyrics, or only the music for another verse.
 
-Every change is saved right away. To open the sections of a note again, tap **Maestro** in its toolbar and then **Sections**. No selection is needed.
+Every change is saved right away. To open the sections of a note again, tap **Bard** in its toolbar and then **Sections**. No selection is needed.
 Like the other settings, they are lost if you rename or move the note.
 
 **Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a
 diagram the first time, every time or not at all. The shapes are the usual ones of the note. The chart goes where the page is free,
-and never over your writing. If there is not enough space, Maestro asks before it adds new pages after this one. It also asks if the
+and never over your writing. If there is not enough space, Bard asks before it adds new pages after this one. It also asks if the
 chart needs more than one new page. They get the same
 template where possible, and otherwise a white one. A verse of 16 bars takes about 7 seconds.
 
-The chart is a copy, so later changes to the section do not change it. Maestro can write Latin letters with the usual accents, but
+The chart is a copy, so later changes to the section do not change it. Bard can write Latin letters with the usual accents, but
 no other alphabets. Transposing the chords does not change sections.
 
 ### Songs
@@ -425,22 +453,22 @@ often as you like.
   each song.
 
 A song does not copy the sections. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is
-different, duplicate the section and use both. Before you delete a section, Maestro says which songs it is taken out of.
+different, duplicate the section and use both. Before you delete a section, Bard says which songs it is taken out of.
 
 **Insert into the note** writes the whole song as a chart, with the title of the song at the top and the name of each section over its bars. It works as for a single
 section. If a section comes more than once, choose how to write it the next times: **Only the name**, which is shorter and faster, or
-**In full**. The time signature is only written where it changes. A long song needs several pages, and Maestro asks before it adds
+**In full**. The time signature is only written where it changes. A long song needs several pages, and Bard asks before it adds
 them.
 
 **Export** saves the song as a file in the `EXPORT` folder of the Supernote, from where you can send it to your computer or a cloud
-drive. If a file with the same name is there, Maestro asks whether to replace it or keep both.
+drive. If a file with the same name is there, Bard asks whether to replace it or keep both.
 
 * **PDF**, to print or share: the title, key, capo, time signature and tempo at the top, and the chords over the lyrics on A4 pages.
 * **ChordPro** (`.cho`), for song book apps such as OnSong, SongbookPro and ChordPro. Sections called Verse, Chorus or Bridge are
   marked as such, so that the apps can show them in their own way.
 * **Text** (`.txt`), with the chords over the lyrics, to paste into an email or a message.
 
-A bar does not say over which word a chord is, so Maestro spreads the chords over the words of a bar as they are over its beats. It
+A bar does not say over which word a chord is, so Bard spreads the chords over the words of a bar as they are over its beats. It
 starts a new line after four bars, or earlier if the line gets long. Sections without lyrics are written as bars, such as `| G | % | C D |`,
 where `%` means that the chord before goes on. With a capo, the chords in the file are the shapes to play, as in most song books, and
 the file says which key sounds. Diagrams and strums are not exported.
@@ -454,24 +482,63 @@ right away. Otherwise, lasso them or use the eraser.
 
 ## Install
 
-1. Download `Maestro.snplg` from the
+1. Download `Bard.snplg` from the
    [releases page](https://github.com/harleypellowe/supernote-maestro/releases).
 2. Copy it to the `MyStyle` folder on your Supernote.
 3. On the Supernote, open **Settings > Apps > Plugins > Add Plugin** and choose it.
 
 To update, install the new version over the old one.
+Bard was called Maestro before version 0.35.0. It updates Maestro in place, and keeps what Maestro saved.
+
+## Support
+
+Please report bugs, and ask for features or give feedback, as an
+[issue on GitHub](https://github.com/harleypellowe/supernote-maestro/issues). The **?** in the top right corner of
+Bard shows the link as a QR code to scan with your phone. Issues are public, so leave out anything private from your notes.
 
 ## Privacy
 
-Maestro has no internet permission. It passes the selected writing, and that on the open page when you open Sections without a selection, to the handwriting recognition of
+Bard has no internet permission. It passes the selected writing, and that on the open page when you open Sections without a selection, to the handwriting recognition of
 the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection and to find the sections of a song on the open page, and to write files for the
 diagrams, charts and words, for replacing names and words, and for saving exported songs in the `EXPORT` folder.
 
-The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
+The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, and your songs stay in Bard's own folder on the Supernote, together with the folder and name of the
 note they belong to. The chords that you corrected, with what the recognition read, are kept there too, for all notes.
 
-This data stays when a note is deleted, renamed or moved. To delete it, tap the **i** in the top right corner of Maestro.
+This data stays when a note is deleted, renamed or moved. To delete it, tap the **i** in the top right corner of Bard.
 Under **Saved data**, you can delete it for the open note, for notes that are not there any more, or all of it.
+
+## Security
+
+Notes for reviewers, and for anyone who wants to know what Bard does with their Supernote.
+
+* **No network.** Bard does not ask for `INTERNET` and has no network code. The rhyming dictionary and the thesaurus are inside
+  the plugin. The **?** screen shows a link and a QR code to scan with a phone, and Bard does not open it.
+* **Two permissions, asked for when needed.** `FILE:READ` is for reading the lassoed writing, the open page and the path of the
+  open note. `FILE:WRITE` is for writing into the open note and for saving exported songs in `EXPORT`. Bard does not ask for
+  `FILE:DELETE`.
+* **Only the open note.** Bard never lists or opens other notes or folders. It reads only the selection, the open page, and pages
+  it has just added for a chart.
+* **Changes to notes start with the user.** Bard writes into a note only when the user taps a button for it, writes only into
+  free space, and leaves the new strokes selected. Chords and words are shown before they are written. To replace handwritten chord names or words, it writes and checks the new strokes first, then
+  deletes only the strokes whose points match the old ones exactly. Supernote's undo does not work for this (see [Undo](#undo)).
+* **Native code writes only exported files.** The SDK cannot write files, so a small Kotlin module
+  ([`MaestroFilesPackage.kt`](android/app/src/main/java/com/maestro/MaestroFilesPackage.kt)) writes them. Only **Export** uses it.
+  Bard asks for `FILE:WRITE` first, and the module refuses any path outside `/sdcard/EXPORT`. It replaces a file with the same name
+  only after the user taps **Replace it**.
+* **Saved data is kept as empty folders, which is why there are many.** As the SDK cannot write text files, each setting or saved
+  item is an empty folder whose name holds the text, URL-encoded, in Bard's own folder from `getPluginDirPath()`. Long items take
+  several folders. Data for a note is under `notes/` followed by the note's path, and data for all notes under `shared/`. Nothing
+  is kept anywhere else, apart from `template.png` in the same folder, a picture of a custom page template that Bard makes when it
+  adds pages for a chart.
+* **Deleting is limited to Bard's own data.** Bard deletes saved data only from **Saved data** behind the **i**, after the user
+  confirms, and only `notes/`, `shared/` and `template.png`, never the rest of its folder or anything outside it.
+* **No other libraries.** The plugin uses only React, React Native and `sn-plugin-lib`. There is no analytics, telemetry or
+  advertising.
+* **Old names inside.** Bard was called Maestro. The `pluginKey`, the native module and the Android package still say Maestro, so
+  that updates install over earlier versions. Bard also removes two lasso toolbar buttons (IDs 301 and 302) that earlier versions
+  added.
+* **Open source.** The code is in this repository under the MIT license, and `npm run build:plugin` builds the plugin from it.
 
 ## Development
 
@@ -479,7 +546,7 @@ Under **Saved data**, you can delete it for the open note, for notes that are no
 npm install
 npm test
 npm run typecheck
-npm run build:plugin   # creates build/outputs/Maestro.snplg
+npm run build:plugin   # creates build/outputs/Bard.snplg
 ```
 
 `src/rhymeData.ts` is made by `scripts/rhyme-data.js` from the
@@ -489,4 +556,4 @@ The script says which files to download. `src/thesaurusData.ts` is made by `scri
 
 This is an independent project, not made or endorsed by Supernote. MIT license. The packages inside the
 plugin keep their own licenses, which are in `THIRD_PARTY_LICENSES.txt` on the releases page. The licenses of
-the rhyming dictionary and the thesaurus are also in `src/notices.ts`, and in Maestro behind the **i** in the top right corner.
+the rhyming dictionary and the thesaurus are also in `src/notices.ts`, and in Bard behind the **i** in the top right corner.

@@ -20,7 +20,7 @@ interface QualityInfo {
 const define = <K extends string>(qualities: Record<K, QualityInfo>) =>
   qualities;
 
-// The key is how Maestro writes the quality.
+// The key is how Bard writes the quality.
 export const QUALITIES = define({
   '': {notes: [0, 4, 7], aliases: ['maj']},
   m: {notes: [0, 3, 7]},
@@ -72,7 +72,7 @@ const NATURALS: Record<string, number> = {
   B: 11,
 };
 
-/** Reads a chord name, or returns null if it is not one that Maestro knows. */
+/** Reads a chord name, or returns null if it is not one that Bard knows. */
 export function parseChord(text: string): Chord | null {
   const clean = text
     .replace(/\s/g, '')

@@ -232,7 +232,7 @@ describe('chords and lyrics in one selection', () => {
       'C',
     ]);
     expect(lines.map(textOfLine)).toEqual([text]);
-    // Of the letters, for the size of what Maestro writes.
+    // Of the letters, for the size of what Bard writes.
     expect(target.writingHeight).toBeLessThan(85);
     expect(mockNote.texts).toHaveLength(0);
   });

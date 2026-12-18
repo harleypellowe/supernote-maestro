@@ -28,7 +28,7 @@ interface Storable<T> {
   thing: string;
   /** Only with characters that the name of a folder can have. */
   encode: (item: T) => string;
-  /** Returns null if the text is not such an item, or one from a later version of Maestro. */
+  /** Returns null if the text is not such an item, or one from a later version of Bard. */
   decode: (id: string, text: string) => T | null;
 }
 

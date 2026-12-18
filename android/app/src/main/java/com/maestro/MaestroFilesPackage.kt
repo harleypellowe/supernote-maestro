@@ -48,7 +48,7 @@ class MaestroFilesModule(context: ReactApplicationContext) : ReactContextBaseJav
         // Canonical paths, so that ".." and links cannot lead out of it.
         val export = File(Environment.getExternalStorageDirectory(), "EXPORT").canonicalFile
         if (!file.path.startsWith(export.path + File.separator)) {
-          throw SecurityException("Maestro only writes into ${export.path}, not ${file.path}.")
+          throw SecurityException("Bard only writes into ${export.path}, not ${file.path}.")
         }
         file.parentFile?.mkdirs()
         // Written next to it first, so that a failure does not leave half a file.

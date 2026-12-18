@@ -12,7 +12,7 @@ const icon = Image.resolveAssetSource(require('./assets/icon.png')).uri;
 // In the lasso toolbar (type 2), only if the selection has handwriting.
 PluginManager.registerButton(2, ['NOTE'], {
   id: 300,
-  name: 'Maestro',
+  name: 'Bard',
   icon,
   editDataTypes: [0],
   showType: 1,
@@ -20,12 +20,12 @@ PluginManager.registerButton(2, ['NOTE'], {
 // In the toolbar of the note (type 1). App.tsx knows this one by its id.
 PluginManager.registerButton(1, ['NOTE'], {
   id: 303,
-  name: 'Maestro',
+  name: 'Bard',
   icon,
   showType: 1,
 });
 // Lyrics and Syllables, which earlier versions had in the lasso toolbar. If one is still there
-// after an update, it also opens Maestro.
+// after an update, it also opens Bard.
 for (const id of [301, 302]) {
   PluginManager.unregisterButton(id).catch(() => {});
 }

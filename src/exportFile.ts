@@ -88,12 +88,12 @@ export async function writeExport(plan: ExportPlan): Promise<string> {
   const files = NativeModules.MaestroFiles as MaestroFiles | undefined;
   if (!files) {
     throw new Error(
-      'This copy of Maestro was built without the part that writes files. Please install the latest version of Maestro again.',
+      'This copy of Bard was built without the part that writes files. Please install the latest version of Bard again.',
     );
   }
   await ensurePermission(
     FILE_WRITE,
-    'Maestro needs this to save the file in the EXPORT folder.',
+    'Bard needs this to save the file in the EXPORT folder.',
   );
   if (!(await FileUtils.makeDir(plan.folder))) {
     throw new Error(`The folder ${plan.folder} could not be made.`);

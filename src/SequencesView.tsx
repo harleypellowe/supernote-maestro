@@ -91,7 +91,7 @@ export function SequencesView({
   const [foundLines, setFoundLines] = useState<SongLine[]>(found);
   // All handwriting on the page, once the user wants sequences from it.
   const [pageLines, setPageLines] = useState<SongLine[]>([]);
-  // The names of sections on the page, or null while Maestro looks for them.
+  // The names of sections on the page, or null while Bard looks for them.
   const [pageNames, setPageNames] = useState<string[] | null>(
     isTyped ? null : [],
   );
@@ -205,7 +205,7 @@ export function SequencesView({
       }
       if (namesIn(read).length === 0) {
         problem =
-          'Maestro could not read the names of the sections this time. Please try again, or lasso the song and open Maestro again.';
+          'Bard could not read the names of the sections this time. Please try again, or lasso the song and open Bard again.';
       }
     } catch (e) {
       problem = message(e);
@@ -275,7 +275,7 @@ export function SequencesView({
               : {name: 'list'},
           ),
   );
-  /** Closes Maestro, or shows the list if the sequence itself could not be saved. */
+  /** Closes Bard, or shows the list if the sequence itself could not be saved. */
   const finishInserting = async () => {
     onWriting(false);
     setScreen({name: 'list'});
@@ -452,7 +452,7 @@ export function SequencesView({
     return (
       <View style={[styles.card, own.alert]}>
         <Text style={styles.chord}>
-          Maestro found sections in your handwriting
+          Bard found sections in your handwriting
         </Text>
         <Text style={styles.text}>
           {`${isTyped ? 'On this page' : 'In the selection'}: ${listOf(
@@ -460,7 +460,7 @@ export function SequencesView({
           )}. `}
           {isKnown
             ? 'This note already has sections with these names. Creating them again does not change those.'
-            : 'Maestro can make each one into a section, with the chords and lyrics under its name.'}
+            : 'Bard can make each one into a section, with the chords and lyrics under its name.'}
         </Text>
         <View style={styles.buttons}>
           <Button
@@ -483,7 +483,7 @@ export function SequencesView({
             : 'This note has no sections yet. A section, such as a verse or a chorus, is divided into bars with chords, strumming and lyrics.'}
           {foundLines.length > 0
             ? ''
-            : ' To make one from chords and lyrics, type them in My lyrics and Chords, or lasso them in the note and open Maestro again.'}
+            : ' To make one from chords and lyrics, type them in My lyrics and Chords, or lasso them in the note and open Bard again.'}
         </Text>
         {problem && <Text style={styles.text}>{problem}</Text>}
         {saveProblem && <Text style={styles.text}>{saveProblem}</Text>}
@@ -580,7 +580,7 @@ export function SequencesView({
         <Text style={styles.text}>
           {isTyped && !isBySection
             ? 'Check that the chords are over the right words. Tap a line to change it, or the word on its left to change what it is.'
-            : 'Check what Maestro read. Tap a line to correct it, or the word on its left to change what it is.'}
+            : 'Check what Bard read. Tap a line to correct it, or the word on its left to change what it is.'}
           {isBySection
             ? ' Each Name starts a section. Lines above the first one are left out.'
             : song.length < lines.length
@@ -610,18 +610,18 @@ export function SequencesView({
         </Text>
         {learned.length > 0 && (
           <Text style={styles.text}>
-            {`Maestro read ${listOf(
+            {`Bard read ${listOf(
               learned.map(({raw, text}) => `“${raw}” as ${text}`),
             )}, as you corrected it before. If that is wrong, tap the line and correct it again.`}
           </Text>
         )}
         {unknown.length > 0 && (
           <Text style={styles.text}>
-            {`Maestro does not know the ${
+            {`Bard does not know the ${
               unknown.length === 1 ? 'chord' : 'chords'
             } in black, and leaves ${
               unknown.length === 1 ? 'it' : 'them'
-            } out. Choose a chord below, or tap the line to correct it. Maestro remembers your choice for your handwriting.`}
+            } out. Choose a chord below, or tap the line to correct it. Bard remembers your choice for your handwriting.`}
           </Text>
         )}
         {unread.map(({index, item, text, ideas}) => (
@@ -711,7 +711,7 @@ export function SequencesView({
             ? 'Correct the chords. Put a space between them, and type | for a bar line.'
             : 'Correct the lyrics in this line. Type | for a bar line.'}
           {
-            ' To divide the line, start a new line where it should end. Maestro then guesses again what each part is.'
+            ' To divide the line, start a new line where it should end. Bard then guesses again what each part is.'
           }
         </Text>
         <TextInput

@@ -93,7 +93,7 @@ export function InsertView(props: {
       )} seconds…`,
     });
     await afterRedraw();
-    // Closing Maestro or opening it again stops what has not started yet.
+    // Closing Bard or opening it again stops what has not started yet.
     if (!isOpen.current) {
       return;
     }
@@ -129,7 +129,7 @@ export function InsertView(props: {
         return (
           <>
             <Text style={styles.text}>
-              {`Maestro writes the ${what} into your note, where nothing else is, or on a new page after this one. Supernote cannot undo this, but what is new stays selected so that you can move or delete it.`}
+              {`Bard writes the ${what} into your note, where nothing else is, or on a new page after this one. Supernote cannot undo this, but what is new stays selected so that you can move or delete it.`}
             </Text>
             {props.hasChords && (
               <Toggle

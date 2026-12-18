@@ -221,7 +221,7 @@ export function ChordsView({
     open();
   }, [notePath, selection, settingsProblem]);
 
-  // So that a write that ends later does not close Maestro after it was opened again.
+  // So that a write that ends later does not close Bard after it was opened again.
   useEffect(
     () => () => {
       task.current++;
@@ -264,7 +264,7 @@ export function ChordsView({
       setScreen({
         name: 'type',
         text,
-        problem: `Maestro does not know ${unknown
+        problem: `Bard does not know ${unknown
           .map(name => `“${name}”`)
           .join(', ')}. Write chords like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.`,
       });
@@ -319,7 +319,7 @@ export function ChordsView({
     if (unknown.length > 0) {
       refused.current = screen.text;
       throw new Error(
-        `The chords you typed are not saved, because Maestro does not know ${unknown
+        `The chords you typed are not saved, because Bard does not know ${unknown
           .map(name => `“${name}”`)
           .join(
             ', ',
@@ -329,7 +329,7 @@ export function ChordsView({
     onType(lines.map(line => line.map(chord => chord.name).join(' ')));
   });
 
-  // The words of lines that Maestro took for lyrics.
+  // The words of lines that Bard took for lyrics.
   const allWords = selection?.allWords ?? [];
   const lyrics = allWords.filter(
     word => !cards.some(card => card.word === word),
@@ -392,7 +392,7 @@ export function ChordsView({
   const written = chosenKey(settings.current);
   const chosen = written && moveKey(written, semitones);
 
-  /** Runs something that writes into the note, and then closes Maestro. */
+  /** Runs something that writes into the note, and then closes Bard. */
   const writeWith = async (
     action: (target: Target) => Promise<void>,
     text: string,
@@ -408,7 +408,7 @@ export function ChordsView({
     try {
       await ensurePermission(
         FILE_WRITE,
-        'Maestro needs this to write into your note.',
+        'Bard needs this to write into your note.',
       );
       await action(selection.target);
     } catch (e) {
@@ -587,7 +587,7 @@ export function ChordsView({
     } catch (e) {
       console.warn('Saving the key failed', e);
       problem =
-        'The key could not be saved for this note. It is used only until you close Maestro.';
+        'The key could not be saved for this note. It is used only until you close Bard.';
     }
     if (id === task.current) {
       settings.current = withKey(settings.current, key);
@@ -664,10 +664,10 @@ export function ChordsView({
         name: 'correct',
         index,
         problem: chord
-          ? `Maestro found no way to play ${
+          ? `Bard found no way to play ${
               transposeChords([chord], semitones)[0]!.name
             } in this tuning.`
-          : 'Maestro does not know this chord. Write it like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.',
+          : 'Bard does not know this chord. Write it like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.',
       });
     }
   };
@@ -711,9 +711,9 @@ export function ChordsView({
       <>
         <Text style={styles.text}>
           Type your chords with spaces between them, such as C G Am F. You can
-          start a new line for each line of the song. Maestro keeps them with
+          start a new line for each line of the song. Bard keeps them with
           this note, and can write them into it. For chords that are in the note
-          already, lasso them and open Maestro again.
+          already, lasso them and open Bard again.
         </Text>
         <TextInput
           style={[styles.input, styles.area]}
@@ -759,7 +759,7 @@ export function ChordsView({
                 : ''}
               {shapes.length > 1
                 ? `Tap the shape to use for ${name}. The one with the thick frame is selected.`
-                : `Maestro knows only this shape for ${name}.`}
+                : `Bard knows only this shape for ${name}.`}
             </Text>
             <View style={styles.cards}>
               {shapes.map(shape => {
@@ -985,7 +985,7 @@ export function ChordsView({
                   ? `It goes after ${old} in your chords.`
                   : `It takes the place of ${old} in your chords.`
                 : isNext
-                ? `Maestro writes it after ${old}, or on the next line if there is no room. Undo does not remove it, but it stays selected where possible, so that you can delete it.`
+                ? `Bard writes it after ${old}, or on the next line if there is no room. Undo does not remove it, but it stays selected where possible, so that you can delete it.`
                 : 'This does not change your note yet. You can change other chords, too, and then replace the names together.'}
             </Text>
             {problem && <Text style={styles.text}>{problem}</Text>}
@@ -1041,7 +1041,7 @@ export function ChordsView({
             <Text style={styles.text}>
               {word.raw ? `Read as “${word.raw.trim()}”. ` : ''}
               {word.learned
-                ? 'Maestro took it for this chord because you corrected it before. '
+                ? 'Bard took it for this chord because you corrected it before. '
                 : ''}
               {semitones === 0
                 ? 'Which chord is it?'
@@ -1061,7 +1061,7 @@ export function ChordsView({
             {ideas.length > 0 && (
               <View style={styles.group}>
                 <Text style={styles.text}>
-                  Is it one of these? Maestro remembers your choice for your
+                  Is it one of these? Bard remembers your choice for your
                   handwriting.
                 </Text>
                 <View style={styles.keys}>
@@ -1124,7 +1124,7 @@ export function ChordsView({
             {lyrics.length > 0 && (
               <View style={styles.row}>
                 <Text style={[styles.text, styles.lineText]}>
-                  Maestro took some of the lines for lyrics and left them out.
+                  Bard took some of the lines for lyrics and left them out.
                 </Text>
                 <Button
                   label="Read them as chords"

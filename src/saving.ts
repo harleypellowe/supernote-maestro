@@ -6,12 +6,12 @@ export const unreadableText = (count: number, thing: string) =>
   count > 0
     ? `${count} saved ${
         count === 1 ? thing : `${thing}s`
-      } could not be read. If you used a later version of Maestro before, install that one again.`
+      } could not be read. If you used a later version of Bard before, install that one again.`
     : undefined;
 
 /**
  * Keeps track of changes to a list of saved things, such as songs. Closing waits for the last
- * change. If that fails, Maestro stays open the first time and says why.
+ * change. If that fails, Bard stays open the first time and says why.
  */
 export function useSaving(thing: string) {
   const [problem, setProblem] = useState<string>();
@@ -31,7 +31,7 @@ export function useSaving(thing: string) {
         console.warn(`Saving a ${thing} failed`, e);
         isUnsaved.current = true;
         setProblem(
-          'The last change could not be saved. Maestro tries again with the next one.',
+          'The last change could not be saved. Bard tries again with the next one.',
         );
         throw e;
       },
@@ -47,13 +47,13 @@ export function useSaving(thing: string) {
         await saving.current;
       } catch {
         throw new Error(
-          `The last change to a ${thing} could not be saved. Tap × again to close Maestro anyway.`,
+          `The last change to a ${thing} could not be saved. Tap × again to close Bard anyway.`,
         );
       }
     }
   });
 
-  /** Closes Maestro once everything is saved. After an error, a second tap closes it anyway. */
+  /** Closes Bard once everything is saved. After an error, a second tap closes it anyway. */
   const finish = async () => {
     if (!problem) {
       try {
