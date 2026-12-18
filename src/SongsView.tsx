@@ -196,7 +196,6 @@ export function SongsView({
           setSongs(old => old.map(s => (s.id === song.id ? song : s)));
           save(song);
         }}
-        onDone={() => setScreen({name: 'list'})}
         onWriting={onWriting}
         onInserted={finishInserting}
       />

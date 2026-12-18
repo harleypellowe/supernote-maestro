@@ -71,7 +71,6 @@ export function SequenceEditor(props: {
   /** If saving does not work. */
   problem?: string;
   onChange: (sequence: Sequence) => void;
-  onDone: () => void;
   /** While the bars are written into the note. */
   onWriting: (isWriting: boolean) => void;
   onInserted: () => void;
@@ -365,7 +364,6 @@ export function SequenceEditor(props: {
               />
             </>
           )}
-          <Button label="Done" onPress={props.onDone} />
         </View>
       </>
     );

@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Text, View} from 'react-native';
+import {StyleSheet, Text, View} from 'react-native';
 import {FileUtils} from 'sn-plugin-lib';
 import {useBack} from './back';
 import type {Song} from './arrangement';
@@ -117,11 +117,13 @@ export function ExportView(props: {
             </Text>
             {FORMATS.map(({format, label, about}) => (
               <View key={format} style={styles.row}>
-                <Button
-                  label={label}
-                  name={`Export as ${label}`}
-                  onPress={() => start(format)}
-                />
+                <View style={own.format}>
+                  <Button
+                    label={label}
+                    name={`Export as ${label}`}
+                    onPress={() => start(format)}
+                  />
+                </View>
                 <Text style={[styles.text, styles.lineText]}>{about}</Text>
               </View>
             ))}
@@ -185,7 +187,8 @@ export function ExportView(props: {
             <Text style={styles.text}>{screen.text}</Text>
             <View style={styles.buttons}>
               <Button
-                label="Back"
+                primary
+                label="Choose again"
                 onPress={() => setScreen({name: 'options'})}
               />
             </View>
@@ -194,3 +197,8 @@ export function ExportView(props: {
     }
   }
 }
+
+const own = StyleSheet.create({
+  // As wide as the longest name, so that the descriptions line up.
+  format: {width: 176},
+});

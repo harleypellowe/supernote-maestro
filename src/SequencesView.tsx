@@ -395,7 +395,6 @@ export function SequencesView({
         chords={chords}
         problem={saveProblem}
         onChange={change}
-        onDone={() => setScreen({name: 'list'})}
         onWriting={onWriting}
         onInserted={finishInserting}
       />

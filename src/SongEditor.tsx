@@ -32,7 +32,6 @@ export function SongEditor(props: {
   /** If saving does not work. */
   problem?: string;
   onChange: (song: Song) => void;
-  onDone: () => void;
   /** While the song is written into the note. */
   onWriting: (isWriting: boolean) => void;
   onInserted: () => void;
@@ -210,7 +209,6 @@ export function SongEditor(props: {
         </View>
         <View style={styles.more}>
           <Button label="Rename" onPress={() => setInput(song.name)} />
-          <Button label="Done" onPress={props.onDone} />
         </View>
       </View>
     </>

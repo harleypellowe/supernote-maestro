@@ -421,7 +421,7 @@ often as you like.
 
 * Tap a section to move it up or down, or to remove it. While it is selected, the next section that you tap goes after it.
 * **Undo** takes back your changes one by one, until you leave the song.
-* To try another order, go back to the list with **Done** and tap **Duplicate**. The list shows the order and the number of bars of
+* To try another order, go back to the list with **← Back** and tap **Duplicate**. The list shows the order and the number of bars of
   each song.
 
 A song does not copy the sections. If you change the chorus, it changes everywhere in all songs of the note. For a chorus that is

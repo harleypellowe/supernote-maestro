@@ -2402,7 +2402,7 @@ describe('without a selection', () => {
     await go('Sections');
     await pressNamed('Chord 2: none');
     await press('Dm7');
-    await press('Done');
+    await press('← Back');
     expect(textOf(app.root)).toContain('Am Dm7');
   });
 
@@ -2683,7 +2683,7 @@ describe('sequences', () => {
   test('makes bars from the selection, and finds them again', async () => {
     await makeBars();
     expect(bars()).toEqual(['1 C one', '2 Am two', '3 F three']);
-    await press('Done');
+    await press('← Back');
     expect(textOf(app.root)).toContain('3 bars in 4/4: one two three');
     act(() => app.unmount());
 
@@ -2771,7 +2771,7 @@ describe('sequences', () => {
     await type('g7');
     await press('Use this chord');
     // What was typed before is still there.
-    await press('Done');
+    await press('← Back');
     expect(bars()[0]).toBe('1 C G7 uno uno');
     await press('Undo');
     expect(bars()[0]).toBe('1 C one');
@@ -2788,11 +2788,11 @@ describe('sequences', () => {
 
   test('duplicates only the music, and deletes', async () => {
     await makeBars();
-    await press('Done');
+    await press('← Back');
     await press('Duplicate');
     await press('Only the music');
     expect(bars()).toEqual(['1 C', '2 Am', '3 F']);
-    await press('Done');
+    await press('← Back');
     await pressNamed('Delete Section 1');
     await press('Delete it');
     expect(textOf(app.root)).not.toContain('Section 1');
@@ -2822,7 +2822,7 @@ describe('sequences', () => {
     await pressNamed('Bar 1');
     await press('Delete');
     expect(textOf(app.root)).not.toContain('could not be saved');
-    await press('Done');
+    await press('← Back');
     await press('×');
     expect(mockClose).toHaveBeenCalled();
   });
@@ -2919,7 +2919,7 @@ describe('sequences', () => {
     /** Section 1 with three bars, and Section 2 without lyrics. */
     const makeTwo = async () => {
       await makeBars();
-      await press('Done');
+      await press('← Back');
       await press('Duplicate');
       await press('Only the music');
       await openSongs();
@@ -2951,7 +2951,7 @@ describe('sequences', () => {
       await press('Undo');
       await press('Undo');
       expect(parts()).toEqual(moved);
-      await press('Done');
+      await press('← Back');
       act(() => app.unmount());
 
       // From the toolbar, without a selection.
@@ -2971,10 +2971,10 @@ describe('sequences', () => {
       await press('Rename');
       await type('Ballad');
       await press('Use this name');
-      await press('Done');
+      await press('← Back');
       await pressNamed('Duplicate Ballad');
       await pressNamed('Add Section 2');
-      await press('Done');
+      await press('← Back');
       expect(textOf(app.root)).toContain('1 section, 3 bars');
       expect(textOf(app.root)).toContain('Section 1 → Section 2');
       await pressNamed('Delete Ballad');
@@ -2989,14 +2989,14 @@ describe('sequences', () => {
       await pressNamed('Add Section 1');
       await pressNamed('Add Section 2');
       await go('Sections');
-      await press('Done');
+      await press('← Back');
       await press('Section 1');
       await pressNamed('Bar 1');
       await press('Delete');
       await openSongs();
       expect(textOf(app.root)).toContain('Song 1, 2 sections, 5 bars');
       await go('Sections');
-      await press('Done');
+      await press('← Back');
       await pressNamed('Delete Section 2');
       expect(textOf(app.root)).toContain('also taken out of Song 1');
       await press('Delete it');
@@ -3065,7 +3065,7 @@ describe('sequences', () => {
     expect(textOf(app.root)).toContain('Not a chord: “one”');
     await go('Sections');
     expect(bars()).toHaveLength(3);
-    await press('Done');
+    await press('← Back');
     expect(textOf(app.root)).toContain('3 bars in 4/4');
   });
 });
