@@ -7,11 +7,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTimestamp
 import android.media.AudioTrack
-import android.media.ToneGenerator
 import android.os.Build
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 import com.facebook.react.ReactPackage
@@ -40,7 +36,7 @@ class BardSoundPackage : ReactPackage {
 
 /** A metronome that clicks through whatever audio output Android has, such as Bluetooth. */
 private interface Clicker {
-  /** When beat 0 sounds, in System.currentTimeMillis() time, without the output's delay. */
+  /** When beat 0 is played, in System.currentTimeMillis() time, without the output's delay. */
   val startEpochMs: Double
 
   fun stop()
@@ -51,8 +47,11 @@ private interface Clicker {
 /**
  * Writes the clicks as samples into a stream, so that the time between them is exact, whatever
  * the threads do. A beat that is late to be written only delays the whole stream.
+ *
+ * The stream starts with `leadInMs` of silence. Bluetooth loses what is played while it wakes up,
+ * which was the whole first beat without it.
  */
-private class TrackClicker(bpm: Double, private val beatsPerBar: Int, usage: Int) : Clicker {
+private class TrackClicker(bpm: Double, private val beatsPerBar: Int, leadInMs: Int) : Clicker {
   private val rate = 44100
   private val track: AudioTrack
   private val thread: Thread
@@ -68,8 +67,9 @@ private class TrackClicker(bpm: Double, private val beatsPerBar: Int, usage: Int
     track =
         AudioTrack.Builder()
             .setAudioAttributes(
+                // As media: as a sound of the system, nothing was heard through Bluetooth.
                 AudioAttributes.Builder()
-                    .setUsage(usage)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build())
             .setAudioFormat(
@@ -87,10 +87,17 @@ private class TrackClicker(bpm: Double, private val beatsPerBar: Int, usage: Int
     val framesPerBeat = rate * 60.0 / bpm
     track.play()
     playNanos = System.nanoTime()
-    startEpochMs = System.currentTimeMillis().toDouble()
+    startEpochMs = System.currentTimeMillis().toDouble() + leadInMs
+    val leadIn = ShortArray(rate * leadInMs / 1000)
     thread =
         Thread({
               try {
+                var done = 0
+                while (isRunning && done < leadIn.size) {
+                  val written = track.write(leadIn, done, leadIn.size - done)
+                  if (written < 0) throw IllegalStateException("AudioTrack.write gave $written")
+                  done += written
+                }
                 var beat = 0L
                 while (isRunning) {
                   // From the start, so that rounding does not add up.
@@ -150,62 +157,6 @@ private class TrackClicker(bpm: Double, private val beatsPerBar: Int, usage: Int
   }
 }
 
-/** ToneGenerator beeps, started by a timer. Simpler, but at the mercy of the thread. */
-private class ToneClicker(bpm: Double, private val beatsPerBar: Int) : Clicker {
-  private val thread = HandlerThread("BardTones").apply { start() }
-  private val handler = Handler(thread.looper)
-  private val tones = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
-  private val periodMs = 60_000.0 / bpm
-  // A moment from now, so that beat 0 is not late already.
-  private val startUptime = SystemClock.uptimeMillis() + 200
-  override val startEpochMs =
-      System.currentTimeMillis() + (startUptime - SystemClock.uptimeMillis()).toDouble()
-  @Volatile private var isRunning = true
-  private var beats = 0L
-  private var lateTotal = 0L
-  private var lateMost = 0L
-
-  init {
-    schedule(0)
-  }
-
-  private fun schedule(beat: Long) {
-    val planned = startUptime + (beat * periodMs).roundToLong()
-    handler.postAtTime(
-        {
-          if (!isRunning) return@postAtTime
-          val late = SystemClock.uptimeMillis() - planned
-          tones.startTone(
-              if (beat % beatsPerBar == 0L) ToneGenerator.TONE_DTMF_D
-              else ToneGenerator.TONE_DTMF_1,
-              40)
-          synchronized(this) {
-            beats++
-            lateTotal += late
-            lateMost = max(lateMost, late)
-          }
-          schedule(beat + 1)
-        },
-        planned)
-  }
-
-  override fun stop() {
-    isRunning = false
-    handler.removeCallbacksAndMessages(null)
-    thread.quitSafely()
-    tones.release()
-  }
-
-  override fun status(map: WritableMap) {
-    map.putString("engine", "ToneGenerator")
-    synchronized(this) {
-      map.putDouble("beats", beats.toDouble())
-      map.putDouble("lateAverageMs", if (beats > 0) lateTotal.toDouble() / beats else 0.0)
-      map.putDouble("lateMostMs", lateMost.toDouble())
-    }
-  }
-}
-
 private fun nameOf(device: AudioDeviceInfo): String {
   val type =
       when (device.type) {
@@ -253,10 +204,7 @@ class BardSoundModule(context: ReactApplicationContext) : ReactContextBaseJavaMo
     }
   }
 
-  /**
-   * Starts clicking. `engine` is "track" or "tone", `usage` is "media" or "sonification".
-   * Resolves with the time of beat 0, in Date.now() time.
-   */
+  /** Starts clicking. Resolves with the time of beat 0, in Date.now() time. */
   @ReactMethod
   fun start(options: ReadableMap, promise: Promise) {
     try {
@@ -264,13 +212,7 @@ class BardSoundModule(context: ReactApplicationContext) : ReactContextBaseJavaMo
         clicker?.stop()
         val bpm = options.getDouble("bpm")
         val beatsPerBar = options.getInt("beatsPerBar")
-        val usage =
-            if (options.getString("usage") == "sonification")
-                AudioAttributes.USAGE_ASSISTANCE_SONIFICATION
-            else AudioAttributes.USAGE_MEDIA
-        clicker =
-            if (options.getString("engine") == "tone") ToneClicker(bpm, beatsPerBar)
-            else TrackClicker(bpm, beatsPerBar, usage)
+        clicker = TrackClicker(bpm, beatsPerBar, options.getInt("leadInMs"))
         promise.resolve(clicker!!.startEpochMs)
       }
     } catch (e: Throwable) {

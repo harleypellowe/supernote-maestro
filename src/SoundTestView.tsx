@@ -1,7 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {NativeModules, StyleSheet, Text, View} from 'react-native';
+import {PluginManager} from 'sn-plugin-lib';
 import {Scroll} from './Scroll';
-import {Button, styles, Toggle} from './ui';
+import {Button, styles, Toggle, useBeforeClose} from './ui';
 
 // A test for the device, before the Performance tool is built: can a plugin play sound through
 // Bluetooth, how steady is it, can e-ink show the beat, and can the screen be kept on.
@@ -11,17 +12,17 @@ interface BardSound {
   start(options: {
     bpm: number;
     beatsPerBar: number;
-    engine: Engine;
-    usage: Usage;
+    leadInMs: number;
   }): Promise<number>;
   stop(): Promise<void>;
   status(): Promise<Record<string, unknown> | null>;
   keepAwake(isOn: boolean): Promise<Record<string, unknown>>;
 }
 
-type Engine = 'track' | 'tone' | 'none';
-type Usage = 'media' | 'sonification';
 type Look = 'boxes' | 'number';
+
+/** Above this, e-ink cannot show each beat in time. Seen at 200 on the Manta. */
+const FASTEST_VISIBLE_BPM = 150;
 
 const sound = NativeModules.BardSound as BardSound | undefined;
 
@@ -51,8 +52,9 @@ export function SoundTestView({
 }: {
   isShown: boolean;
 }): React.JSX.Element {
-  const [engine, setEngine] = useState<Engine>('track');
-  const [usage, setUsage] = useState<Usage>('media');
+  const [isSound, setIsSound] = useState(true);
+  const [isVisual, setIsVisual] = useState(true);
+  const [leadInMs, setLeadInMs] = useState(500);
   const [bpm, setBpm] = useState(120);
   const [beatsPerBar, setBeatsPerBar] = useState(4);
   const [look, setLook] = useState<Look>('boxes');
@@ -87,6 +89,31 @@ export function SoundTestView({
       setProblem(errorText(e));
     }
   };
+
+  // Bard's × button: the screen can stay mounted after it, so unmounting does not stop the sound.
+  useBeforeClose(async () => {
+    await stop();
+    await sound?.keepAwake(false).catch(() => {});
+  });
+  // What PluginHost says about the plugin, such as the screen going away (3, Stop), however it
+  // was closed. The docs give 0 to 5, but not when each comes.
+  const [lifeStates, setLifeStates] = useState<string[]>([]);
+  const latestStop = useRef(stop);
+  latestStop.current = stop;
+  useEffect(() => {
+    const subscription = PluginManager.registerPluginLifeListener({
+      onMsg: (msg: {state?: number} | null) => {
+        const state = msg?.state;
+        const time = new Date().toTimeString().slice(0, 8);
+        setLifeStates(states => [...states, `${state} at ${time}`]);
+        if (typeof state === 'number' && state >= 3) {
+          latestStop.current();
+          sound?.keepAwake(false).catch(() => {});
+        }
+      },
+    });
+    return () => subscription.remove();
+  }, []);
 
   // Stops when the tool is left or closed, as Performance will.
   useEffect(() => {
@@ -133,9 +160,9 @@ export function SoundTestView({
     let startMs = Date.now() + 200;
     let delayMs = 0;
     try {
-      if (engine !== 'none') {
-        startMs = await sound!.start({bpm, beatsPerBar, engine, usage});
-        if (isDelayed && engine === 'track') {
+      if (isSound) {
+        startMs = await sound!.start({bpm, beatsPerBar, leadInMs});
+        if (isDelayed) {
           // The stream needs a moment before Android can say how late it is.
           await new Promise(resolve => setTimeout(resolve, 600));
           const now = await sound!.status();
@@ -152,6 +179,9 @@ export function SoundTestView({
     }
     timing.current = {beats: 0, lateTotal: 0, lateMost: 0};
     setIsRunning(true);
+    if (!isVisual) {
+      return;
+    }
     const period = 60000 / bpm;
     const first = startMs + delayMs;
     const tick = () => {
@@ -189,8 +219,16 @@ export function SoundTestView({
 
   return (
     <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
+      {isVisual && bpm > FASTEST_VISIBLE_BPM && (
+        <Text style={styles.text}>
+          Above {FASTEST_VISIBLE_BPM} BPM, the screen may not keep up with the
+          sound.
+        </Text>
+      )}
       <View style={local.beats}>
-        {look === 'boxes' ? (
+        {!isVisual ? (
+          <Text style={styles.text}>Beat not shown</Text>
+        ) : look === 'boxes' ? (
           Array.from({length: beatsPerBar}, (_, i) => (
             <View
               key={i}
@@ -219,28 +257,39 @@ export function SoundTestView({
         )}
         <Button label="Update numbers" onPress={readStatus} />
       </View>
-      <Toggle<Engine>
+      <Toggle<string>
         title="Sound"
         options={[
-          {label: 'A: Stream', value: 'track'},
-          {label: 'B: Tones', value: 'tone'},
-          {label: 'Off', value: 'none'},
+          {label: 'On', value: 'on'},
+          {label: 'Off', value: 'off'},
         ]}
-        selected={engine}
-        onSelect={setEngine}
+        selected={isSound ? 'on' : 'off'}
+        onSelect={value => setIsSound(value === 'on')}
       />
-      <Toggle<Usage>
-        title="As"
+      <Toggle<string>
+        title="Beat"
         options={[
-          {label: 'Media', value: 'media'},
-          {label: 'Sounds', value: 'sonification'},
+          {label: 'Shown', value: 'on'},
+          {label: 'Hidden', value: 'off'},
         ]}
-        selected={usage}
-        onSelect={setUsage}
+        selected={isVisual ? 'on' : 'off'}
+        onSelect={value => setIsVisual(value === 'on')}
+      />
+      <Toggle<number>
+        title="Silence"
+        options={[0, 250, 500, 1000].map(value => ({
+          label: `${value} ms`,
+          value,
+        }))}
+        selected={leadInMs}
+        onSelect={setLeadInMs}
       />
       <Toggle<number>
         title="Tempo"
-        options={[60, 120, 200].map(value => ({label: `${value}`, value}))}
+        options={[60, 120, 140, 160, 200].map(value => ({
+          label: `${value}`,
+          value,
+        }))}
         selected={bpm}
         onSelect={setBpm}
       />
@@ -289,6 +338,10 @@ export function SoundTestView({
         <Button label="Off" onPress={() => keepAwake(false)} />
       </View>
       <Text style={styles.text}>{awake}</Text>
+      <Text style={[styles.text, styles.strong]}>Plugin states seen</Text>
+      <Text style={styles.text}>
+        {lifeStates.length > 0 ? lifeStates.join(', ') : 'none'}
+      </Text>
     </Scroll>
   );
 }
