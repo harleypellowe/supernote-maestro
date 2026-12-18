@@ -1,6 +1,6 @@
 import {FileUtils} from 'sn-plugin-lib';
 import {beatStrums, emptyBar, type Sequence} from '../src/sequence';
-import {sequenceStore} from '../src/sequenceStore';
+import {decode, encode, sequenceStore} from '../src/sequenceStore';
 import {readSettings, saveSetting} from '../src/settings';
 import {allSaved} from '../src/store';
 
@@ -122,3 +122,34 @@ const dirOf = async () => {
   const {PluginManager} = require('sn-plugin-lib');
   return `${await PluginManager.getPluginDirPath()}/notes${NOTE}/sequences`;
 };
+
+test('keeps the shape of a chord in a bar, and reads it as before without one', async () => {
+  const withShapes: Sequence = {
+    id: 'shapes',
+    name: 'Shapes',
+    timeSignature: '4/4',
+    bars: [
+      {
+        chords: [
+          {slot: 0, name: 'C', shape: [8, 10, 10, 9, 8, 8]},
+          {slot: 4, name: 'C'},
+        ],
+        strums: beatStrums('4/4'),
+        words: [],
+      },
+    ],
+  };
+  const text = encode(withShapes);
+  expect(decode('shapes', text)).toEqual(withShapes);
+  // As earlier versions of Bard wrote it, and a shape that is not one.
+  const old = text.replace(/\(8,10,10,9,8,8/, '');
+  expect(decode('shapes', old)!.bars[0].chords[0]).toEqual({
+    slot: 0,
+    name: 'C',
+  });
+  const wrong = text.replace('8,10,10,9,8,8', 'x,y');
+  expect(decode('shapes', wrong)!.bars[0].chords[0]).toEqual({
+    slot: 0,
+    name: 'C',
+  });
+});

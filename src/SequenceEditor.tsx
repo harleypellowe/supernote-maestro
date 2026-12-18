@@ -10,7 +10,14 @@ import {
 import {useBack} from './back';
 import {BarView, StrumMark} from './BarView';
 import {parseChord} from './chord';
-import {startShape, TIME_SIGNATURES} from './defaults';
+import {
+  barShape,
+  capoOf,
+  playedChords,
+  shapeChoices,
+  startShape,
+  TIME_SIGNATURES,
+} from './defaults';
 import {chartOf} from './chart';
 import {DiagramView} from './DiagramView';
 import {planChart} from './insertChart';
@@ -36,6 +43,7 @@ import {
 } from './sequence';
 import type {Settings} from './settings';
 import {Scroll} from './Scroll';
+import {isSame, type Shape} from './shapes';
 import {Button, Choice, styles, useBeforeClose} from './ui';
 
 interface OpenBar {
@@ -47,7 +55,17 @@ interface OpenBar {
 type Screen =
   | {name: 'bars'}
   | ({name: 'bar'; note?: string} & OpenBar)
-  | ({name: 'chord'; slot: number; input: string; problem?: string} & OpenBar)
+  | ({
+      name: 'chord';
+      slot: number;
+      input: string;
+      problem?: string;
+      /** The chord name that is selected, before it is saved. */
+      picked: string | null;
+      /** The shape that is selected, for the chord `shapeFor`. */
+      shape?: Shape;
+      shapeFor?: string | null;
+    } & OpenBar)
   | {name: 'time'; selected: string}
   | {name: 'rename'; input: string}
   | {name: 'insert'};
@@ -284,11 +302,7 @@ export function SequenceEditor(props: {
         <View style={own.buttons}>
           {isOpen && (
             <>
-              <Button
-                primary
-                label="Edit"
-                onPress={() => openBar(selected)}
-              />
+              <Button primary label="Edit" onPress={() => openBar(selected)} />
               <Button
                 label="Copy"
                 onPress={() => {
@@ -385,7 +399,8 @@ export function SequenceEditor(props: {
         <Text style={styles.chord}>{`Bar ${index + 1}`}</Text>
         <Text style={styles.text}>
           Each column is an eighth note. Tap the top to set a chord, and the
-          bottom to change the strum: down, up or none.
+          bottom to change the strum: down, up or none. Tap a diagram to choose
+          another shape.
         </Text>
         <View style={own.columns}>
           {bar.strums.map((current, slot) => {
@@ -401,15 +416,7 @@ export function SequenceEditor(props: {
                     chord?.name ?? 'none'
                   }`}
                   style={own.cell}
-                  onPress={() =>
-                    setScreen({
-                      name: 'chord',
-                      index,
-                      words: open.words,
-                      slot,
-                      input: '',
-                    })
-                  }>
+                  onPress={() => openChord(open, slot)}>
                   <Text style={styles.chord}>{chord?.name ?? '+'}</Text>
                 </Pressable>
                 <Pressable
@@ -435,18 +442,23 @@ export function SequenceEditor(props: {
         {open.note && <Text style={styles.text}>{open.note}</Text>}
         {bar.chords.length > 0 && (
           <View style={styles.cards}>
-            {bar.chords.map(({slot, name}) => {
+            {bar.chords.map(({slot, name, shape: own}) => {
               const chord = parseChord(name);
-              const shape = chord && startShape(chord, settings);
+              const shape = chord && barShape(chord, own, settings);
               return (
-                <View key={slot} style={styles.card}>
+                <Pressable
+                  key={slot}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name} at eighth note ${slot + 1}`}
+                  style={styles.card}
+                  onPress={() => openChord(open, slot)}>
                   <Text style={styles.chord}>{name}</Text>
                   {shape ? (
                     <DiagramView shape={shape} />
                   ) : (
                     <Text style={styles.text}>No shape found</Text>
                   )}
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -468,27 +480,80 @@ export function SequenceEditor(props: {
     );
   }
 
+  function openChord(open: OpenBar, slot: number) {
+    const current = bars[open.index].chords.find(chord => chord.slot === slot);
+    setScreen({
+      name: 'chord',
+      index: open.index,
+      words: open.words,
+      slot,
+      input: '',
+      picked: current?.name ?? null,
+      shape: current?.shape,
+      shapeFor: current?.name ?? null,
+    });
+  }
+
   function renderChord(open: Extract<Screen, {name: 'chord'}>) {
     const {index, slot, input} = open;
     const bar = bars[index];
     const current = bar.chords.find(chord => chord.slot === slot);
     const back = () => setScreen({name: 'bar', index, words: open.words});
-    const choose = (name: string | null) => {
-      changeOpenBar(changeBar(bars, index, setChord(bar, slot, name)));
+    const typed = input.trim();
+    const typedChord = typed
+      ? parseChord(typed.charAt(0).toUpperCase() + typed.slice(1))
+      : null;
+    // What is typed counts over a button.
+    const shown = typed ? typedChord?.name ?? null : open.picked;
+    const chord = shown ? parseChord(shown) : null;
+    const preferred = chord && startShape(chord, settings);
+    const choices = chord ? shapeChoices(chord, settings) : [];
+    // The shape of the note first.
+    const shapes = preferred
+      ? [preferred, ...choices.filter(c => !isSame(c, preferred))]
+      : choices;
+    const chosenShape =
+      (open.shapeFor === shown &&
+        open.shape &&
+        shapes.find(
+          c => c.length === open.shape!.length && isSame(c, open.shape!),
+        )) ||
+      preferred;
+    const played = chord && playedChords([chord], settings)[0];
+    const capo = capoOf(settings);
+
+    const remove = () => {
+      changeOpenBar(changeBar(bars, index, setChord(bar, slot, null)));
       back();
     };
-    const enter = () => {
-      const text = input.trim();
-      const chord = parseChord(text.charAt(0).toUpperCase() + text.slice(1));
-      if (chord) {
-        choose(chord.name);
-      } else {
+    // Saves the chord and its shape, and goes back to the bar in any case.
+    const save = () => {
+      if (typed && !typedChord) {
         setScreen({
           ...open,
           problem:
             'Bard does not know this chord. Write it like Am7, F#m, Bb, Dsus4, Cadd9 or G/B.',
         });
+        return;
       }
+      if (!shown) {
+        back();
+        return;
+      }
+      // Only a shape that is not the one of the note is kept with the bar.
+      const own =
+        chosenShape && preferred && !isSame(chosenShape, preferred)
+          ? chosenShape
+          : undefined;
+      const isSameChord =
+        current?.name === shown &&
+        (current.shape && own
+          ? isSame(current.shape, own)
+          : !current.shape === !own);
+      if (!isSameChord) {
+        changeOpenBar(changeBar(bars, index, setChord(bar, slot, shown, own)));
+      }
+      back();
     };
     const names = [...new Set([...props.chords, ...chordNames(bars)])];
     return (
@@ -509,8 +574,15 @@ export function SequenceEditor(props: {
             <Choice
               key={name}
               label={name}
-              selected={name === current?.name}
-              onPress={() => choose(name)}
+              selected={!typed && name === open.picked}
+              onPress={() =>
+                setScreen({
+                  ...open,
+                  picked: name,
+                  input: '',
+                  problem: undefined,
+                })
+              }
             />
           ))}
         </View>
@@ -520,20 +592,51 @@ export function SequenceEditor(props: {
           placeholder="Type another chord"
           placeholderTextColor="#000000"
           value={input}
-          onChangeText={text => setScreen({...open, input: text})}
-          onSubmitEditing={enter}
+          onChangeText={text =>
+            setScreen({...open, input: text, problem: undefined})
+          }
+          onSubmitEditing={save}
           autoCapitalize="none"
           autoCorrect={false}
           cursorColor="#000000"
         />
         {open.problem && <Text style={styles.text}>{open.problem}</Text>}
+        {chord && (
+          <>
+            <Text style={styles.text}>
+              {capo > 0 && played
+                ? `With the capo on fret ${capo}, play ${played.name} for ${chord.name}. `
+                : ''}
+              {shapes.length > 1
+                ? `Tap the shape for ${chord.name} in this bar. The first is the one of this note, from the Chords tool. The one with the thick frame is selected.`
+                : shapes.length === 1
+                ? `Bard knows only this shape for ${chord.name}.`
+                : `Bard found no shape for ${chord.name}.`}
+            </Text>
+            <View style={styles.cards}>
+              {shapes.map(shape => {
+                const isSelected = !!chosenShape && isSame(shape, chosenShape);
+                return (
+                  <Pressable
+                    key={shape.join()}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Shape ${shape.join(' ')}`}
+                    accessibilityState={{selected: isSelected}}
+                    style={[styles.card, isSelected && styles.selected]}
+                    onPress={() =>
+                      setScreen({...open, shape, shapeFor: shown})
+                    }>
+                    <DiagramView shape={shape} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
         <View style={styles.buttons}>
-          <Button primary label="Use this chord" onPress={enter} />
+          <Button primary label="Save" onPress={save} />
           {current && (
-            <Button
-              label={`Remove ${current.name}`}
-              onPress={() => choose(null)}
-            />
+            <Button label={`Remove ${current.name}`} onPress={remove} />
           )}
           <Button label="Cancel" onPress={back} />
         </View>

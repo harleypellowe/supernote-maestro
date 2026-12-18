@@ -152,6 +152,12 @@ function byLine(cards: Card[]): {card: Card; index: number}[][] {
   return [...lines.values()];
 }
 
+/** The cards of each line without those that are ignored, which are not chords. */
+const keptByLine = (cards: Card[]) =>
+  byLine(cards)
+    .map(line => line.filter(({card}) => !card.leftOut))
+    .filter(line => line.length > 0);
+
 const textsOf = (cards: Card[]) =>
   byLine(cards).map(line => line.map(({card}) => card.chord!.name).join(' '));
 
@@ -377,7 +383,10 @@ export function ChordsView({
       song,
       semitones,
       // Over names that are about to change, nothing can be written yet.
-      inNote: isTyped || hasNewNames ? [] : chordsInNote(cards),
+      inNote:
+        isTyped || hasNewNames
+          ? []
+          : chordsInNote(cards.filter(card => !card.leftOut)),
     });
   useEffect(() => {
     if (isReady) {
@@ -451,7 +460,8 @@ export function ChordsView({
     setScreen({name: 'chords'});
   };
 
-  const leaveOut = (index: number) => {
+  /** Removes a typed chord, or ignores a word in the selection that is not a chord. */
+  const ignore = (index: number) => {
     if (isTyped) {
       changeCards(cards.filter((_, i) => i !== index));
       setScreen({name: 'chords'});
@@ -673,7 +683,7 @@ export function ChordsView({
   };
 
   if (screen.name === 'insert') {
-    const lines = byLine(cards).map(line =>
+    const lines = keptByLine(cards).map(line =>
       line.map(({card, index}) => ({
         name: chords[index]!.name,
         shape: card.shape,
@@ -711,8 +721,8 @@ export function ChordsView({
       <>
         <Text style={styles.text}>
           Type your chords with spaces between them, such as C G Am F. You can
-          start a new line for each line of the song. Bard keeps them with
-          this note, and can write them into it. For chords that are in the note
+          start a new line for each line of the song. Bard keeps them with this
+          note, and can write them into it. For chords that are in the note
           already, lasso them and open Bard again.
         </Text>
         <TextInput
@@ -812,8 +822,8 @@ export function ChordsView({
                 onPress={() => openCorrect(index)}
               />
               <Button
-                label={isTyped ? 'Remove it' : 'Leave it out'}
-                onPress={() => leaveOut(index)}
+                label={isTyped ? 'Remove it' : 'Ignore'}
+                onPress={() => ignore(index)}
               />
               {semitones === 0 && (
                 <Button
@@ -1030,7 +1040,9 @@ export function ChordsView({
           word.chord && !word.learned
             ? []
             : suggestChords(
-                cards.map(card => card.chord?.name ?? null),
+                cards.map(card =>
+                  card.leftOut ? null : card.chord?.name ?? null,
+                ),
                 cards
                   .slice(0, index)
                   .reverse()
@@ -1083,8 +1095,8 @@ export function ChordsView({
                 onPress={() => correct(index)}
               />
               <Button
-                label={isTyped ? 'Remove it' : 'Leave it out'}
-                onPress={() => leaveOut(index)}
+                label={isTyped ? 'Remove it' : 'Ignore'}
+                onPress={() => ignore(index)}
               />
               <Button label="Cancel" onPress={showChords} />
             </View>
@@ -1100,11 +1112,13 @@ export function ChordsView({
             <Text style={styles.text}>
               {isTyped
                 ? 'These are the chords you typed. Tap one to change its shape or its name, or to remove it.'
+                : cards.some(card => !card.leftOut)
+                ? 'Check the chords. Tap one to change its shape or correct it. Ignore words that are not chords.'
                 : cards.length > 0
-                ? 'Check the chords. Tap one to change its shape, correct it or leave it out.'
+                ? 'All the chord names in the selection are ignored. Select them again to start over.'
                 : 'There are no chord names in the selection.'}
             </Text>
-            {byLine(cards).map((line, i) => (
+            {keptByLine(cards).map((line, i) => (
               <View key={i} style={styles.cards}>
                 {line.map(({card, index}) => (
                   <Pressable
@@ -1137,7 +1151,7 @@ export function ChordsView({
                 The new names replace your handwriting, and undo does not bring
                 it back. Diagrams that are already in the note do not change.
                 {newChords.length < cards.length
-                  ? ' Names that are left out or not read stay as they are.'
+                  ? ' Names that are ignored or not read stay as they are.'
                   : ''}
               </Text>
             )}
@@ -1231,20 +1245,12 @@ export function ChordsView({
 }
 
 function renderCard(
-  {word, chord, shape, unsure, leftOut}: Card,
+  {word, chord, shape, unsure}: Card,
   transposed: Chord | null,
   /** The chord to play behind the capo, if there is one. */
   played: Chord | null,
 ) {
   const name = chord?.name ?? word.raw?.trim() ?? '';
-  if (leftOut) {
-    return (
-      <>
-        <Text style={styles.chord}>{name || '?'}</Text>
-        <Text style={styles.text}>Left out</Text>
-      </>
-    );
-  }
   return (
     <>
       <Text style={styles.chord}>

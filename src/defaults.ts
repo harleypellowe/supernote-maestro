@@ -2,7 +2,7 @@ import type {Chord} from './chord';
 import type {Key} from './key';
 import {ALL_NOTES, canSave, saveSetting, type Settings} from './settings';
 import {shapeOnFour, shapesOnFour} from './fourStrings';
-import {chordKey, shapeOf, shapesOf, type Shape} from './shapes';
+import {chordKey, isSame, shapeOf, shapesOf, type Shape} from './shapes';
 import {transposeChords} from './transpose';
 import {
   GUITAR,
@@ -245,6 +245,26 @@ function usualShape(chord: Chord, settings: Settings): Shape | null {
   return instrument === GUITAR
     ? shapeOf(played, tuning)
     : shapeOnFour(played, tuning, !!instrument.drone);
+}
+
+/**
+ * The shape for a chord in a bar: the one chosen for it there, if it still fits the instrument,
+ * tuning and capo, or else the one of the note.
+ */
+export function barShape(
+  chord: Chord,
+  shape: Shape | undefined,
+  settings: Settings,
+): Shape | null {
+  if (
+    shape &&
+    shapeChoices(chord, settings).some(
+      choice => choice.length === shape.length && isSame(choice, shape),
+    )
+  ) {
+    return shape;
+  }
+  return startShape(chord, settings);
 }
 
 /** All shapes to choose from. */

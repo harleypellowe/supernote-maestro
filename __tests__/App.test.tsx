@@ -441,6 +441,41 @@ test('remembers the tuning of the note', async () => {
 
 const labels = () =>
   app.root.findAllByType(Pressable).filter(isVisible).map(textOf);
+const labelsFrom = (prefix: string) =>
+  app.root
+    .findAllByType(Pressable)
+    .filter(isVisible)
+    .map(b => b.props.accessibilityLabel as string | undefined)
+    .filter((name): name is string => !!name?.startsWith(prefix));
+/** The shapes to choose from for a chord in a bar, as their names. */
+const shapeButtons = () => labelsFrom('Shape ');
+const selectedShape = () =>
+  app.root
+    .findAllByType(Pressable)
+    .filter(isVisible)
+    .find(
+      b =>
+        b.props.accessibilityLabel?.startsWith('Shape ') &&
+        b.props.accessibilityState?.selected,
+    )?.props.accessibilityLabel;
+/** Whether the screen of a bar is open. */
+const isOpenBar = () => labelsFrom('Strum 1:').length > 0;
+/** The shapes of the chords of the open bar, named as on the chord screen. */
+const barDiagrams = () =>
+  app.root
+    .findAllByType(Pressable)
+    .filter(
+      b =>
+        isVisible(b) &&
+        / at eighth note \d+$/.test(b.props.accessibilityLabel ?? ''),
+    )
+    .map(b => {
+      const view = b.findAll(
+        n =>
+          typeof n.props.shape !== 'undefined' && Array.isArray(n.props.shape),
+      )[0];
+      return `Shape ${(view.props.shape as number[]).join(' ')}`;
+    });
 
 test('remembers the instrument of the note, with its own shapes', async () => {
   await open('C');
@@ -710,7 +745,7 @@ test('adds diagrams for the transposed chords', async () => {
   await transpose('One semitone down', 2);
   await press('Use these chords');
   await press('G → F');
-  await press('Leave it out');
+  await press('Ignore');
   await press('Replace names and add diagrams');
   expect(written()).toEqual([
     {
@@ -882,7 +917,7 @@ test('finds the key only from the chords that are used', async () => {
   expect(await key()).toBe('Not set. Your chords suggest C major');
   await go('Chords');
   await press('C');
-  await press('Leave it out');
+  await press('Ignore');
   expect(await key()).toBe('Not set');
 });
 
@@ -916,7 +951,7 @@ test('uses the chosen key and the default shape for ideas', async () => {
   expect(textOf(app.root)).toContain('These ideas are for F major.');
   await press('← Back');
   await press('G');
-  await press('Leave it out');
+  await press('Ignore');
   await press('What comes next?');
   expect(textOf(app.root)).toContain('after C?');
   await press('G7');
@@ -1152,10 +1187,15 @@ test('suggests chords for a misread name, and remembers the correction', async (
   expect(textOf(app.root)).toContain('F');
 });
 
-test('leaves chords out', async () => {
+test('ignores words that are not chords, and hides them', async () => {
   await open('C', 'G');
+  const isCard = (name: string) =>
+    labels().some(label => label === name || label.startsWith(`${name} `));
+  expect(isCard('C')).toBe(true);
   await press('C');
-  await press('Leave it out');
+  await press('Ignore');
+  expect(isCard('C')).toBe(false);
+  expect(isCard('G')).toBe(true);
   await press('Insert');
   expect(inserted()).toEqual(['G']);
 });
@@ -2434,6 +2474,7 @@ describe('without a selection', () => {
     await pressNamed('Chord 1: none');
     expect(labels()).toEqual(expect.arrayContaining(['C', 'G', 'Am', 'F']));
     await press('Am');
+    await press('Save');
     expect(textOf(app.root)).toContain('1 Am');
     // Also those that come later.
     await go('Chords');
@@ -2443,6 +2484,7 @@ describe('without a selection', () => {
     await go('Sections');
     await pressNamed('Chord 2: none');
     await press('Dm7');
+    await press('Save');
     await press('← Back');
     expect(textOf(app.root)).toContain('Am Dm7');
   });
@@ -2805,15 +2847,50 @@ describe('sequences', () => {
     await type('uno uno');
     await pressNamed('Chord 5: none');
     await type('nonsense');
-    await press('Use this chord');
+    await press('Save');
     expect(textOf(app.root)).toContain('does not know this chord');
     await type('g7');
-    await press('Use this chord');
+    await press('Save');
     // What was typed before is still there.
     await press('← Back');
     expect(bars()[0]).toBe('1 C G7 uno uno');
     await press('Undo');
     expect(bars()[0]).toBe('1 C one');
+  });
+
+  test('saves a chord without a change, and gives each chord in a bar its own shape', async () => {
+    await makeBars();
+    await pressNamed('Bar 1');
+    await press('Edit');
+    // Save without a change goes back, as Cancel does.
+    await pressNamed('Chord 1: C');
+    await press('Save');
+    expect(isOpenBar()).toBe(true);
+    expect(textOf(app.root)).toContain('Bar 1');
+    // Another shape for C in this bar.
+    await pressNamed('Chord 1: C');
+    const choices = shapeButtons();
+    expect(choices.length).toBeGreaterThan(1);
+    expect(selectedShape()).toBe(choices[0]);
+    await pressNamed(choices[1]!);
+    expect(selectedShape()).toBe(choices[1]);
+    await press('Save');
+    // C again later in the bar, with the shape of the note.
+    await pressNamed('Chord 5: none');
+    await press('C');
+    expect(selectedShape()).toBe(choices[0]);
+    await press('Save');
+    expect(barDiagrams()).toEqual([choices[1], choices[0]]);
+    await press('Done');
+    act(() => app.unmount());
+
+    // Kept with the section.
+    await open();
+    await openSequences();
+    await press('Section 1');
+    await pressNamed('Bar 1');
+    await press('Edit');
+    expect(barDiagrams()).toEqual([choices[1], choices[0]]);
   });
 
   test('asks before another time signature removes something', async () => {
@@ -2963,6 +3040,14 @@ describe('sequences', () => {
       await press('Only the music');
       await openSongs();
     };
+
+    test('offers the Sections tool while there are no songs', async () => {
+      await open('C');
+      await openSongs();
+      expect(textOf(app.root)).toContain('no songs yet');
+      await press('Sections');
+      expect(isOpen('Sections')).toBe(true);
+    });
 
     test('puts sequences in order, and finds the song again', async () => {
       await makeTwo();
@@ -3122,6 +3207,23 @@ describe('sequences', () => {
       await press('4/4');
       await press('Use this time signature');
     };
+    /** The option chosen in a row of the controls. */
+    const checked = (row: string) =>
+      app.root
+        .findAllByType(Pressable)
+        .find(
+          b =>
+            b.props.accessibilityLabel?.startsWith(`${row}: `) &&
+            b.props.accessibilityState?.checked,
+        )?.props.accessibilityLabel;
+    const hasBeat = () =>
+      app.root.findAll(n =>
+        /^Beat( \d+)?$/.test(n.props.accessibilityLabel ?? ''),
+      ).length > 0;
+    const isMarked = () =>
+      app.root.findAll(
+        n => n.props.accessibilityLabel === 'The line being played',
+      ).length > 0;
     const openPerformance = async () => {
       await go('Performance');
       await act(wait);
@@ -3169,13 +3271,15 @@ describe('sequences', () => {
       expect(labels()).toContain('Start');
     });
 
-    test('remembers the scroll speed, and waits for a tap', async () => {
+    test('remembers the scroll speed, and starts only with Start', async () => {
       await makeSong();
       await setTempo();
       await openPerformance();
-      expect(textOf(app.root)).not.toContain('Tap a speed');
-      await press('3');
-      expect(sound.keepAwake).toHaveBeenCalledWith(true);
+      await pressNamed('Speed: 1 times the tempo');
+      // Choosing a speed starts nothing.
+      expect(sound.keepAwake).not.toHaveBeenCalled();
+      expect(labels()).toContain('Start');
+      expect(isMarked()).toBe(false);
       await press('← Back');
       act(() => app.unmount());
 
@@ -3183,15 +3287,41 @@ describe('sequences', () => {
       mockLyrics = [];
       await open();
       await openPerformance();
-      expect(textOf(app.root)).toContain('Tap a speed to start scrolling.');
+      expect(checked('Speed')).toBe('Speed: 1 times the tempo');
       expect(sound.start).not.toHaveBeenCalled();
+      // One Start for both.
+      await press('Start');
+      expect(sound.start).toHaveBeenCalledWith(120, [2, 0, 0, 0]);
+      expect(sound.keepAwake).toHaveBeenCalledWith(true);
+      expect(isMarked()).toBe(true);
+      await press('Stop');
+      expect(sound.stop).toHaveBeenCalled();
+      expect(isMarked()).toBe(false);
+      expect(sound.keepAwake).toHaveBeenLastCalledWith(false);
+    });
+
+    test('shows the tempo once, the beat only while it runs, and the diagrams above the sheet', async () => {
+      await makeSong();
+      await setTempo();
+      await openPerformance();
+      const text = textOf(app.root);
+      expect(text.split('120 BPM')).toHaveLength(2);
+      expect(hasBeat()).toBe(false);
+      await press('Start');
+      expect(hasBeat()).toBe(true);
+      await press('Stop');
+      expect(hasBeat()).toBe(false);
+      // The diagrams are part of the controls, so they stay when the sheet scrolls.
+      expect(checked('Diagrams')).toBe('Diagrams: Shown');
+      await pressNamed('Diagrams: Hidden');
+      expect(checked('Diagrams')).toBe('Diagrams: Hidden');
     });
 
     test('remembers the sound for all notes, and plays only the beat without it', async () => {
       await makeSong();
       await setTempo();
       await openPerformance();
-      await press('Off');
+      await pressNamed('Sound: Off');
       await press('Start');
       expect(sound.start).not.toHaveBeenCalled();
       expect(labels()).toContain('Stop');

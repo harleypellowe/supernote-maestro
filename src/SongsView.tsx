@@ -28,6 +28,7 @@ export function SongsView({
   settings,
   isShown,
   onWriting,
+  onOpenSections,
 }: {
   notePath: string;
   /** Of the note. */
@@ -36,6 +37,8 @@ export function SongsView({
   isShown: boolean;
   /** Says when a song is being written into the note. */
   onWriting: (isWriting: boolean) => void;
+  /** Opens the Sections tool, where songs get their parts. */
+  onOpenSections: () => void;
 }): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>(OPENING);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -235,6 +238,13 @@ export function SongsView({
         <View style={styles.buttons}>
           {sequences.length > 0 && (
             <Button primary label="New song" onPress={() => create([])} />
+          )}
+          {songs.length === 0 && (
+            <Button
+              primary={sequences.length === 0}
+              label="Sections"
+              onPress={onOpenSections}
+            />
           )}
         </View>
       </>

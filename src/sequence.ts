@@ -1,3 +1,5 @@
+import type {Shape} from './shapes';
+
 /** What to play in a slot, or null for nothing. */
 export type Strum = 'down' | 'up' | null;
 
@@ -5,6 +7,11 @@ export interface BarChord {
   /** Where it starts, counted from 0. */
   slot: number;
   name: string;
+  /**
+   * The shape the user chose for this chord in this bar, if it is not the one of the note.
+   * It is for the instrument, tuning and capo it was chosen with.
+   */
+  shape?: Shape;
 }
 
 export interface Bar {
@@ -86,12 +93,20 @@ export const changeBar = (
   changes: Partial<Bar>,
 ): Bar[] => bars.map((bar, i) => (i === index ? {...bar, ...changes} : bar));
 
-/** Sets the chord in a slot, or removes it if the name is null. */
-export const setChord = (bar: Bar, slot: number, name: string | null): Bar => ({
+/**
+ * Sets the chord in a slot, with a shape of its own if it has one, or removes it if the name
+ * is null.
+ */
+export const setChord = (
+  bar: Bar,
+  slot: number,
+  name: string | null,
+  shape?: Shape,
+): Bar => ({
   ...bar,
   chords: [
     ...bar.chords.filter(chord => chord.slot !== slot),
-    ...(name === null ? [] : [{slot, name}]),
+    ...(name === null ? [] : [shape ? {slot, name, shape} : {slot, name}]),
   ].sort((a, b) => a.slot - b.slot),
 });
 

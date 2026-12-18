@@ -41,7 +41,7 @@ ukulele, banjo or mandolin, and divides your song into bars.
 * Reads major, minor, 5, 6, 7, 9, 11, 13, maj7, sus, add9, dim, aug and altered chords, and slash
   chords such as `G/B`. Chord names with `b` or `#` work, too.
 * Shows you every chord before it draws anything. Tap one to choose another shape,
-  correct it or leave it out.
+  correct it or ignore it.
 * Draws the diagrams for the instrument you choose.
 * Transposes the chords, and replaces the handwritten names with the new ones.
 * Finds the key of the song and the role of each chord in it. You can choose another key.
@@ -243,7 +243,7 @@ Tap **Transpose** to move all chords up or down, one semitone at a time. Check t
 * **Replace names and add diagrams** also draws the diagrams for the new chords.
 
 Bard removes your handwritten names only once the new ones are in the note, and it removes nothing else.
-Names that it could not read, or that you left out, stay as they are. So check that it read all of them, or
+Names that it could not read, or that you ignored, stay as they are. So check that it read all of them, or
 the song ends up in two keys.
 
 **Your handwriting does not come back.** Undo does not restore it, and transposing back writes the old names in
@@ -429,6 +429,10 @@ In an open section:
 * **Chords and strumming:** **Edit** shows the bar as eighth notes. Tap one to set a chord there, with a button for each chord
   from the Chords tool or by typing another one, or to change the strum: down, up
   or none. **Use this strumming in all bars** copies it to the others.
+* **Shapes:** under the eighth notes are the diagrams of the bar. Tap one, or the chord above it, to choose another shape for that
+  chord in this bar only. The first is the shape of the note, which you choose in the Chords tool. The same chord can come
+  several times in a bar, each with its own shape. Charts, exports with diagrams and Performance use these shapes. If you
+  change the instrument, tuning or capo later, a shape that no longer fits goes back to the one of the note.
 * **Undo** takes back your changes one by one, until you leave the section.
 * **Duplicate** copies a section with its lyrics, or only the music for another verse.
 
@@ -436,7 +440,7 @@ Every change is saved right away. To open the sections of a note again, tap **Ba
 Like the other settings, they are lost if you rename or move the note.
 
 **Insert into the note** writes the bars as a chart, with chord names, diagrams, strums and lyrics. Choose whether a chord gets a
-diagram the first time, every time or not at all. The shapes are the usual ones of the note. The chart goes where the page is free,
+diagram the first time, every time or not at all. The shapes are those of the bars, or else the usual ones of the note. The chart goes where the page is free,
 and never over your writing. If there is not enough space, Bard asks before it adds new pages after this one. It also asks if the
 chart needs more than one new page. They get the same
 template where possible, and otherwise a white one. A verse of 16 bars takes about 7 seconds.
@@ -447,7 +451,7 @@ no other alphabets. Transposing the chords does not change sections.
 ### Songs
 
 **Songs** puts your sections in order, such as Intro, Verse, Chorus, Verse. Make the sections
-first, and give them names with **Rename**. Then tap **New song**, and tap the sections in the order of the song. You can use one as
+first, and give them names with **Rename**. While there are no songs, **Sections** takes you there. Then tap **New song**, and tap the sections in the order of the song. You can use one as
 often as you like.
 
 * Tap a section to move it up or down, or to remove it. While it is selected, the next section that you tap goes after it.
@@ -484,21 +488,22 @@ Songs are saved right away, and are lost if you rename or move the note.
 and each section with the chords over the lyrics. Repeated sections are shown in full. With several songs in the note, choose one
 first. Make songs in [Songs](#songs), and set the tempo and time signature in [Song settings](#song-settings).
 
-The controls stay at the top while the song moves under them.
+The controls and the diagrams stay at the top while the song moves under them. The tempo and time signature are next to **Start**.
 
-* **Scroll** moves the sheet on by itself, a line or two at a time, as fast as the song is played. **3** keeps pace with the tempo,
-  **1** and **2** are slower (half and three quarters), **4** and **5** faster (a quarter and a half more). **0** does not scroll,
-  and you move the sheet with your finger. You can do that while it scrolls, too: it goes on from where you left it. Scrolling needs
-  the tempo.
-* **Start** starts the metronome, at the tempo of the song and in the time signature of the section you are playing. The tempo counts
-  the lower note of the time signature, so 6/8 clicks six eighth notes in a bar, with beat 1 stronger and beat 4 a little stronger.
+* **Start** starts the scrolling and the metronome together, and **Stop** stops both.
+* **Speed** is how fast the sheet moves on by itself, a line or two at a time. **1** keeps pace with the tempo, **½** and **¾** are
+  slower, **1¼** and **1½** faster. With **Off**, you move the sheet with your finger. You can do that while it scrolls, too: it goes
+  on from where you left it. A black bar in the margin marks the line you are playing. Scrolling needs the tempo.
+* The metronome clicks at the tempo of the song and in the time signature of the section you are playing. The tempo counts the lower
+  note of the time signature, so 6/8 clicks six eighth notes in a bar, with beat 1 stronger and beat 4 a little stronger.
   * **Sound** clicks through Bluetooth headphones or a speaker. The Supernote has no speaker of its own, so connect one first.
-  * **Beat** shows the beat in black boxes. Above 170 BPM, the screen may not keep up with the sound.
-* **Show diagrams** and **Hide diagrams** are for the diagrams at the top. They are shown if the song has chords.
+  * **Beat** shows the beat in black boxes while it runs. Above 170 BPM, the screen may not keep up with the sound.
+  * With both turned off, **Start** only scrolls.
+* **Diagrams** shows or hides the diagrams. They are shown if the song has chords. Swipe them sideways if there are more than fit.
 
-Each song remembers its scroll speed and whether its diagrams are shown. **Sound** and **Beat** are the same for all notes.
-Nothing starts by itself when you open a song. Tap a speed or **Start**. While the sheet scrolls or the metronome runs, Bard asks
-the Supernote to keep the screen on. Everything stops when you leave Performance or close Bard.
+Each song remembers its speed and whether its diagrams are shown. **Sound** and **Beat** are the same for all notes.
+Nothing starts by itself when you open a song. While the sheet scrolls or the metronome runs, Bard asks the Supernote to keep the
+screen on. Everything stops when you leave Performance or close Bard.
 
 ### Undo
 
@@ -531,7 +536,8 @@ note they belong to. The chords that you corrected, with what the recognition re
 too, for all notes.
 
 This data stays when a note is deleted, renamed or moved. To delete it, tap the **i** in the top right corner of Bard.
-Under **Saved data**, you can delete it for the open note, for notes that are not there any more, or all of it.
+Under **Saved data**, you can delete it for the open note, for notes that are not there any more, or all of it. This deletes only
+what Bard saved. Your notes and your handwriting stay as they are.
 
 ## Security
 

@@ -3,14 +3,14 @@ import {boundsOf} from './bounds';
 import {densify, diagramBox, drawDiagram} from './diagram';
 import {drawName} from './lettering';
 import {parseChord} from './chord';
-import {startShape} from './defaults';
+import {barShape} from './defaults';
 import {slotsOf, type Bar, type BarChord, type Sequence} from './sequence';
 import type {Settings} from './settings';
 import type {Shape} from './shapes';
 
 /** A bar with the shapes to draw. A chord can have a strum in the same slot, under it. */
-export interface ChartBar extends Bar {
-  chords: (BarChord & {shape: Shape | null})[];
+export interface ChartBar extends Omit<Bar, 'chords'> {
+  chords: (Omit<BarChord, 'shape'> & {shape: Shape | null})[];
 }
 
 export interface Chart {
@@ -34,7 +34,10 @@ export const chartOf = (
     ...bar,
     chords: bar.chords.map(chord => {
       const parsed = parseChord(chord.name);
-      return {...chord, shape: parsed && startShape(parsed, settings)};
+      return {
+        ...chord,
+        shape: parsed && barShape(parsed, chord.shape, settings),
+      };
     }),
   })),
 });

@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -56,12 +57,13 @@ import {
   type Schedule,
 } from './performance';
 import {Scroll} from './Scroll';
+import type {Shape} from './shapes';
 import {sequenceStore} from './sequenceStore';
 import {DEFAULT_TIME_SIGNATURE, type Sequence} from './sequence';
 import {message} from './sdk';
 import {ALL_NOTES, readSettings, type Settings} from './settings';
 import {songStore} from './songStore';
-import {afterRedraw, Button, styles, Toggle, useBeforeClose} from './ui';
+import {afterRedraw, Button, styles, useBeforeClose} from './ui';
 
 /** The tools that Performance can send the user to. */
 export type PerformanceLink = 'songs' | 'settings';
@@ -295,6 +297,10 @@ function Stage({
   const [isScrolling, setIsScrolling] = useState(false);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [problem, setProblem] = useState('');
+  // The line being played while the sheet scrolls, which has a mark beside it.
+  const [playing, setPlaying] = useState<number | null>(null);
+  // Of the sheet, so that the last line can scroll up to the top.
+  const [sheetHeight, setSheetHeight] = useState(0);
   const [timeSignature, setTimeSignature] = useState(
     () => made.lines?.[0]?.timeSignature || DEFAULT_TIME_SIGNATURE,
   );
@@ -328,7 +334,11 @@ function Stage({
 
   const firstInView = () => {
     const index = ys.current.findIndex(y => y >= offset.current - 1);
-    return index < 0 ? Math.max(0, lines.length - 1) : index;
+    if (index >= 0) {
+      return index;
+    }
+    // Past the last line, or before the lines were measured.
+    return ys.current.length > 0 ? Math.max(0, lines.length - 1) : 0;
   };
 
   /** The metronome follows the section of the line being played. */
@@ -364,8 +374,10 @@ function Stage({
     current.current = index;
     if (index >= lines.length || tempo === null || at === 0) {
       setIsScrolling(false);
+      setPlaying(null);
       return;
     }
+    setPlaying(index);
     const seconds = lines.map(({line, timeSignature: ts}) =>
       lineSeconds(line.barCount, ts, tempo, at),
     );
@@ -383,6 +395,7 @@ function Stage({
     }, step.seconds * 1000);
   };
 
+  // The speed only changes the speed. Start starts the scrolling.
   const chooseLevel = (chosen: number) => {
     setLevel(chosen);
     if (chosen !== level) {
@@ -391,13 +404,10 @@ function Stage({
         console.warn('Saving the scroll speed failed', e),
       );
     }
-    if (chosen === 0) {
-      clearTimer();
-      setIsScrolling(false);
-      return;
+    if (isScrolling) {
+      // From the line being played, at the new speed, or not at all.
+      scrollFrom(current.current, chosen);
     }
-    setIsScrolling(true);
-    scrollFrom(isScrolling ? current.current : firstInView(), chosen);
   };
 
   // After the user moved the sheet, it goes on from there.
@@ -442,6 +452,7 @@ function Stage({
   const stopAll = () => {
     clearTimer();
     setIsScrolling(false);
+    setPlaying(null);
     stopMetronome();
   };
   const latestStop = useRef(stopAll);
@@ -489,15 +500,55 @@ function Stage({
     [],
   );
 
-  const toggleSound = (isOn: boolean) => {
-    onSound(isOn);
-    if (schedule) {
-      startMetronome(isOn);
+  const willScroll = tempo !== null && level > 0;
+  const canMetronome = canClick && (isSound || isBeat);
+
+  /** Starts what is on: the scrolling, the metronome, or both. */
+  const start = () => {
+    if (!willScroll && !canMetronome) {
+      setProblem(
+        canClick
+          ? 'Choose a speed, or turn on the sound or the beat.'
+          : 'Choose a speed.',
+      );
+      return;
+    }
+    setProblem('');
+    if (willScroll) {
+      setIsScrolling(true);
+      scrollFrom(firstInView(), level);
+    }
+    if (canMetronome) {
+      startMetronome(isSound);
     }
   };
 
-  const toggleDiagrams = () => {
-    const isOn = !showDiagrams;
+  // While something runs, the switches take effect at once.
+  const toggleSound = (isOn: boolean) => {
+    onSound(isOn);
+    if (!isRunning || !canClick) {
+      return;
+    }
+    if (isOn || isBeat) {
+      startMetronome(isOn);
+    } else {
+      stopMetronome();
+    }
+  };
+
+  const toggleBeat = (isOn: boolean) => {
+    onBeat(isOn);
+    if (!isRunning || !canClick) {
+      return;
+    }
+    if (!isOn && !isSound) {
+      stopMetronome();
+    } else if (isOn && !schedule) {
+      startMetronome(isSound);
+    }
+  };
+
+  const toggleDiagrams = (isOn: boolean) => {
     onSettings(withDiagrams(settings, song.id, isOn));
     saveDiagrams(notePath, song.id, isOn).catch(e =>
       console.warn('Saving the diagrams choice failed', e),
@@ -511,7 +562,7 @@ function Stage({
   const diagrams = made.diagrams ?? [];
 
   const hint = (
-    <View style={styles.row}>
+    <View style={own.hint}>
       <Text style={[styles.text, own.fill]}>
         Set the tempo and time signature
       </Text>
@@ -525,85 +576,86 @@ function Stage({
         {tempo === null ? (
           hint
         ) : (
-          <Toggle<number>
-            title="Scroll"
-            options={[0, 1, 2, 3, 4, 5].map(value => ({
-              label: String(value),
-              value,
-            }))}
-            selected={level}
-            onSelect={chooseLevel}
-          />
-        )}
-        {tempo !== null && level > 0 && !isScrolling && (
-          <Text style={styles.text}>Tap a speed to start scrolling.</Text>
-        )}
-        {!canClick ? (
-          tempo !== null && hint
-        ) : (
           <>
-            <View style={own.wrap}>
-              {schedule ? (
-                <Button label="Stop" primary onPress={stopMetronome} />
-              ) : (
-                <Button
-                  label="Start"
-                  primary
-                  onPress={() => startMetronome(isSound)}
-                />
-              )}
-              <Toggle<string>
-                title="Sound"
-                options={[
-                  {label: 'On', value: 'on'},
-                  {label: 'Off', value: 'off'},
-                ]}
-                selected={isSound ? 'on' : 'off'}
-                onSelect={value => toggleSound(value === 'on')}
-              />
-              <Toggle<string>
-                title="Beat"
-                options={[
-                  {label: 'Shown', value: 'on'},
-                  {label: 'Hidden', value: 'off'},
-                ]}
-                selected={isBeat ? 'on' : 'off'}
-                onSelect={value => onBeat(value === 'on')}
-              />
-            </View>
-            {isBeat && tempo > FASTEST_VISIBLE_BPM && (
-              <Text style={styles.text}>
-                Above {FASTEST_VISIBLE_BPM} BPM, the screen may not keep up with
-                the sound.
+            <View style={own.top}>
+              <Pressable
+                accessibilityRole="button"
+                style={own.start}
+                onPress={isRunning ? stopAll : start}>
+                <Text style={own.startText}>
+                  {isRunning ? 'Stop' : 'Start'}
+                </Text>
+              </Pressable>
+              <Text style={[styles.title, own.fill]}>
+                {`${tempo} BPM · ${timeSignature}`}
               </Text>
-            )}
-            {isBeat && (
+            </View>
+            <Switch
+              label="Speed"
+              options={SPEEDS}
+              selected={level}
+              onSelect={chooseLevel}
+            />
+          </>
+        )}
+        {tempo !== null && !canClick && hint}
+        <View style={own.switches}>
+          {canClick && (
+            <>
+              <Switch
+                label="Sound"
+                options={ON_OFF}
+                selected={isSound}
+                onSelect={toggleSound}
+              />
+              <Switch
+                label="Beat"
+                options={SHOWN_HIDDEN}
+                selected={isBeat}
+                onSelect={toggleBeat}
+              />
+            </>
+          )}
+          {diagrams.length > 0 && (
+            <Switch
+              label="Diagrams"
+              options={SHOWN_HIDDEN}
+              selected={showDiagrams}
+              onSelect={toggleDiagrams}
+            />
+          )}
+        </View>
+        {canClick && isBeat && tempo > FASTEST_VISIBLE_BPM && (
+          <Text style={styles.text}>
+            Above {FASTEST_VISIBLE_BPM} BPM, the screen may not keep up with the
+            sound.
+          </Text>
+        )}
+        {canClick && isBeat && (
+          // The room stays, so that the sheet does not move when the beat starts.
+          <View style={own.beatRow}>
+            {schedule && (
               <BeatBoxes
                 schedule={schedule}
                 beats={patternOf(timeSignature).length}
               />
             )}
-          </>
+          </View>
         )}
-        <View style={own.wrap}>
-          <Text style={[styles.text, own.fill]}>
-            {[tempo !== null && `${tempo} BPM`, timeSignature]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-          {diagrams.length > 0 && (
-            <Button
-              label={showDiagrams ? 'Hide diagrams' : 'Show diagrams'}
-              onPress={toggleDiagrams}
-            />
-          )}
-        </View>
         {problem !== '' && <Text style={styles.text}>{problem}</Text>}
+        {showDiagrams && diagrams.length > 0 && (
+          <DiagramStrip diagrams={diagrams} />
+        )}
       </View>
       <Scroll
         ref={scroll}
         style={styles.scroll}
-        contentContainerStyle={own.sheet}
+        contentContainerStyle={[
+          own.sheet,
+          // The last line can come up to the top.
+          {paddingBottom: Math.max(0, sheetHeight - 120)},
+        ]}
+        onLayout={event => setSheetHeight(event.nativeEvent.layout.height)}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           offset.current = event.nativeEvent.contentOffset.y;
         }}
@@ -618,35 +670,119 @@ function Stage({
         }}>
         <Text style={styles.title}>{sheet.title}</Text>
         {sheet.subtitle && <Text style={styles.text}>{sheet.subtitle}</Text>}
-        {detailsOf(sheet).map(detail => (
+        {/* The tempo and time signature are in the controls. */}
+        {detailsOf({...sheet, tempo: null, timeSignature: null}).map(detail => (
           <Text key={detail} style={styles.text}>
             {detail}
           </Text>
         ))}
-        {showDiagrams && (
-          <View style={own.diagrams}>
-            {diagrams.map(({name, shape}) => (
-              <View key={name} style={own.diagram}>
-                <Text style={[styles.text, styles.strong]}>{name}</Text>
-                <DiagramView shape={shape} />
-              </View>
-            ))}
-          </View>
-        )}
         {lines.map(({line, heading}, i) => (
           <View
             key={i}
-            style={heading ? own.first : undefined}
+            style={[own.line, heading ? own.first : undefined]}
             onLayout={event => {
               ys.current[i] = event.nativeEvent.layout.y;
             }}>
             {heading && (
               <Text style={[styles.text, styles.strong]}>{heading}</Text>
             )}
-            <LineText line={line} />
+            <View>
+              {i === playing && (
+                <View
+                  style={own.mark}
+                  accessibilityLabel="The line being played"
+                />
+              )}
+              <LineText line={line} />
+            </View>
           </View>
         ))}
       </Scroll>
+    </View>
+  );
+}
+
+const SPEEDS = ['Off', '½', '¾', '1', '1¼', '1½'].map((label, value) => ({
+  label,
+  value,
+  name: value === 0 ? 'Off' : `${label} times the tempo`,
+}));
+const ON_OFF = [
+  {label: 'On', value: true},
+  {label: 'Off', value: false},
+];
+const SHOWN_HIDDEN = [
+  {label: 'Shown', value: true},
+  {label: 'Hidden', value: false},
+];
+
+/** A row of options with its label right before it, so that it is clear which it belongs to. */
+function Switch<T extends number | boolean>({
+  label,
+  options,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  options: {label: string; value: T; name?: string}[];
+  selected: T;
+  onSelect: (value: T) => void;
+}): React.JSX.Element {
+  return (
+    <View style={own.switch}>
+      <Text style={[styles.text, styles.strong]}>{label}</Text>
+      <View accessibilityRole="radiogroup" style={own.segments}>
+        {options.map((option, i) => {
+          const isSelected = option.value === selected;
+          return (
+            <Pressable
+              key={String(option.value)}
+              accessibilityRole="radio"
+              accessibilityLabel={`${label}: ${option.name ?? option.label}`}
+              accessibilityState={{checked: isSelected}}
+              style={[
+                own.segment,
+                i > 0 && own.nextSegment,
+                isSelected && styles.picked,
+              ]}
+              onPress={() => onSelect(option.value)}>
+              <Text style={[styles.text, isSelected && styles.picked]}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** The diagrams in one row, which can be moved sideways if they do not all fit. */
+function DiagramStrip({
+  diagrams,
+}: {
+  diagrams: {name: string; shape: Shape}[];
+}): React.JSX.Element {
+  const [width, setWidth] = useState(0);
+  const [content, setContent] = useState(0);
+  return (
+    <View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={own.diagrams}
+        onLayout={event => setWidth(event.nativeEvent.layout.width)}
+        onContentSizeChange={size => setContent(size)}>
+        {diagrams.map(({name, shape}) => (
+          <View key={`${name} ${shape.join()}`} style={own.diagram}>
+            <Text style={[styles.text, styles.strong]}>{name}</Text>
+            <DiagramView shape={shape} />
+          </View>
+        ))}
+      </ScrollView>
+      {width > 0 && content > width + 1 && (
+        <Text style={[styles.text, own.more]}>Swipe for more chords</Text>
+      )}
     </View>
   );
 }
@@ -720,17 +856,60 @@ const BeatBoxes = memo(function BeatBoxes({
 const own = StyleSheet.create({
   stage: {flex: 1, gap: 16},
   controls: {
-    gap: 12,
+    gap: 16,
     borderBottomWidth: 2,
     borderColor: '#000000',
     paddingBottom: 12,
   },
-  wrap: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16},
+  top: {flexDirection: 'row', alignItems: 'center', gap: 24},
+  start: {
+    minWidth: 200,
+    minHeight: 80,
+    paddingHorizontal: 32,
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  startText: {
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  hint: {flexDirection: 'row', alignItems: 'center', gap: 16},
+  switches: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 40,
+    rowGap: 12,
+  },
+  switch: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  segments: {flexDirection: 'row', borderWidth: 2, borderColor: '#000000'},
+  segment: {
+    minHeight: 52,
+    minWidth: 56,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  nextSegment: {borderLeftWidth: 2, borderColor: '#000000'},
+  more: {textAlign: 'right'},
+  line: {paddingLeft: 24},
+  mark: {
+    position: 'absolute',
+    left: -24,
+    top: 2,
+    bottom: 2,
+    width: 8,
+    backgroundColor: '#000000',
+  },
   fill: {flex: 1},
   choice: {gap: 4},
-  sheet: {gap: 4, paddingBottom: 400},
+  sheet: {gap: 4},
   first: {marginTop: 20},
-  diagrams: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
+  // Each diagram has room for a fret number at its side, so a small gap is enough.
+  diagrams: {flexDirection: 'row', gap: 8},
   diagram: {alignItems: 'center'},
   mono: {
     fontFamily: 'monospace',
@@ -740,6 +919,7 @@ const own = StyleSheet.create({
   },
   chords: {fontWeight: '700'},
   beats: {flexDirection: 'row', gap: 8},
+  beatRow: {height: 56},
   box: {
     width: 56,
     height: 56,

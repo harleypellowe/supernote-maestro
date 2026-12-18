@@ -123,7 +123,7 @@ export function DataView({
           <View style={styles.row}>
             <Button
               primary
-              label="Delete"
+              label="Delete Bard's data"
               onPress={() => run(screen.action, screen.done)}
             />
             <Button
@@ -154,10 +154,12 @@ export function DataView({
   return (
     <>
       <Text style={styles.text}>
-        Bard keeps what you set and type for each note in its own folder on
-        this Supernote: the song settings, typed lyrics and chords, sections and
+        Bard keeps what you set and type for each note in its own folder on this
+        Supernote: the song settings, typed lyrics and chords, sections and
         songs. When a note is deleted, renamed or moved, they stay there until
-        you delete them here. Nothing is sent anywhere.
+        you delete them here. Nothing is sent anywhere. Deleting here removes
+        only this data of Bard. Your notes and your handwriting stay as they
+        are.
       </Text>
       {done && <Text style={[styles.text, styles.strong]}>{done}</Text>}
       {isEmpty && <Text style={styles.text}>Bard has nothing saved.</Text>}
@@ -167,7 +169,7 @@ export function DataView({
           <Text style={styles.text}>{shortName(thisNote.notePath)}</Text>
           <View style={styles.row}>
             <Button
-              label="Delete for this note"
+              label="Delete Bard's data for this note"
               onPress={() =>
                 confirm(
                   `Delete what Bard saved for ${shortName(
@@ -193,8 +195,8 @@ export function DataView({
             <Button
               label={
                 missing.length === 1
-                  ? 'Delete for this note'
-                  : `Delete for these ${missing.length} notes`
+                  ? "Delete Bard's data for this note"
+                  : `Delete Bard's data for these ${missing.length} notes`
               }
               onPress={() =>
                 confirm(
@@ -211,11 +213,11 @@ export function DataView({
       )}
       {!isEmpty && (
         <View style={styles.group}>
-          <Text style={styles.chord}>Everything</Text>
+          <Text style={styles.chord}>All of Bard's data</Text>
           <Text style={styles.text}>{everything(data)}</Text>
           <View style={styles.row}>
             <Button
-              label="Delete everything"
+              label="Delete all of Bard's data"
               onPress={() =>
                 confirm(
                   'Delete everything that Bard saved, for all notes, including the chords you corrected and your own forms?',

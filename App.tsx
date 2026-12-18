@@ -529,6 +529,7 @@ function Tools({
           settings={settings}
           isShown={tool === 'songs'}
           onWriting={setIsWriting}
+          onOpenSections={() => show('sequences')}
         />
       ))}
       {page('performance', () => (

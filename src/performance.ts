@@ -1,4 +1,4 @@
-import {startShape} from './defaults';
+import {barShape} from './defaults';
 import {chordsOf} from './exportSong';
 import type {Sequence} from './sequence';
 import type {Settings} from './settings';
@@ -131,17 +131,29 @@ export const hasChords = (parts: Sequence[]): boolean =>
   parts.some(({bars}) => bars.some(bar => bar.chords.length > 0));
 
 /**
- * The diagrams for the song, one for each chord in the order in which they come, named as the
- * sheet names them, behind the capo. Chords without a shape are left out.
+ * The diagrams for the song, one for each chord and shape in the order in which they come,
+ * named as the sheet names them, behind the capo. A chord with a shape of its own in some bars
+ * has a diagram for each. Chords without a shape are left out.
  */
 export function diagramChords(
   parts: Sequence[],
   settings: Settings,
 ): {name: string; shape: Shape}[] {
   const {written, parsed, played} = chordsOf(parts, settings);
-  return written.flatMap((name, i) => {
-    const chord = parsed[i];
-    const shape = chord && startShape(chord, settings);
-    return shape ? [{name: played[i]?.name ?? name, shape}] : [];
-  });
+  const seen = new Set<string>();
+  const diagrams: {name: string; shape: Shape}[] = [];
+  for (const chord of parts.flatMap(({bars}) =>
+    bars.flatMap(bar => bar.chords),
+  )) {
+    const i = written.indexOf(chord.name);
+    const read = parsed[i];
+    const shape = read && barShape(read, chord.shape, settings);
+    const name = played[i]?.name ?? chord.name;
+    const key = `${name} ${shape?.join()}`;
+    if (shape && !seen.has(key)) {
+      seen.add(key);
+      diagrams.push({name, shape});
+    }
+  }
+  return diagrams;
 }
