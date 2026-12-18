@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Keyboard, Text, View} from 'react-native';
 import {PluginManager} from 'sn-plugin-lib';
 import {goBackIn, ToolPage} from './src/back';
+import {DataView} from './src/DataView';
 import {
   ChordsView,
   chordsInNote,
@@ -56,6 +57,8 @@ function App(): React.JSX.Element {
   const [hasCredits, setHasCredits] = useState(false);
   // Why Maestro did not close.
   const [problem, setProblem] = useState<string | null>(null);
+  // Goes up when saved data is deleted, so that the tools read again and do not save it back.
+  const [deletions, setDeletions] = useState(0);
   useEffect(() => {
     let count = 0;
     // The SDK passes on a press that came before the listener, so this also gets the first.
@@ -93,7 +96,7 @@ function App(): React.JSX.Element {
         </Text>
         <Corner
           label="i"
-          name="Credits"
+          name="About Maestro"
           onPress={() => {
             Keyboard.dismiss();
             setHasCredits(!hasCredits);
@@ -106,9 +109,12 @@ function App(): React.JSX.Element {
         <>
           <View style={styles.row}>
             <Button label="← Back" onPress={() => setHasCredits(false)} />
-            <Text style={styles.chord}>Credits</Text>
+            <Text style={styles.chord}>About Maestro</Text>
           </View>
           <Scroll style={styles.scroll} contentContainerStyle={styles.content}>
+            <Text style={styles.title}>Saved data</Text>
+            <DataView onDeleted={() => setDeletions(n => n + 1)} />
+            <Text style={styles.title}>Credits</Text>
             <Credits />
           </Scroll>
         </>
@@ -117,7 +123,7 @@ function App(): React.JSX.Element {
       {press && (
         <View style={hasCredits ? styles.hidden : styles.page}>
           <Tools
-            key={press.count}
+            key={`${press.count}-${deletions}`}
             isFromLasso={press.isFromLasso}
             onTitle={setTitle}
           />

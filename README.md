@@ -470,6 +470,9 @@ diagrams, charts and words, for replacing names and words, and for saving export
 The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, and your songs stay in Maestro's own folder on the Supernote, together with the folder and name of the
 note they belong to. The chords that you corrected, with what the recognition read, are kept there too, for all notes.
 
+This data stays when a note is deleted, renamed or moved. To delete it, tap the **i** in the top right corner of Maestro.
+Under **Saved data**, you can delete it for the open note, for notes that are not there any more, or all of it.
+
 ## Development
 
 ```bash
