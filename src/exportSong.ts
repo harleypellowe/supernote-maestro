@@ -13,9 +13,13 @@ export interface Segment {
 }
 
 /** A line with lyrics, or a line of bars that are only played. */
-export type SheetLine =
+export type SheetLine = (
   | {kind: 'sung'; segments: Segment[]}
-  | {kind: 'bars'; bars: string[][]};
+  | {kind: 'bars'; bars: string[][]}
+) & {
+  /** How many bars the line has, which is how long it takes to play. */
+  barCount: number;
+};
 
 export interface SheetSection {
   name: string;
@@ -59,28 +63,9 @@ export function sheetOf(
   sequences: Sequence[],
   settings: Settings,
 ): Sheet {
-  const parts = song.parts.map((id, i) => {
-    const sequence = findPart(sequences, id);
-    if (!sequence) {
-      throw new Error(
-        `Section ${
-          i + 1
-        } of the song is missing. Please go back and remove it from the song first.`,
-      );
-    }
-    return sequence;
-  });
+  const parts = partsOf(song, sequences);
   const capo = capoOf(settings);
-  const written = [
-    ...new Set(
-      parts.flatMap(({bars}) =>
-        bars.flatMap(bar => bar.chords.map(chord => chord.name)),
-      ),
-    ),
-  ];
-  const parsed = written.map(parseChord);
-  // All at once, so that the song does not mix sharps and flats.
-  const played = transposeChords(parsed, -capo);
+  const {written, parsed, played} = chordsOf(parts, settings);
   const names = new Map(
     written.map((name, i) => [name, played[i]?.name ?? name]),
   );
@@ -111,6 +96,39 @@ export function sheetOf(
   };
 }
 
+/** The sections of a song in order. Throws an error for the user if one is missing. */
+export function partsOf(song: Song, sequences: Sequence[]): Sequence[] {
+  return song.parts.map((id, i) => {
+    const sequence = findPart(sequences, id);
+    if (!sequence) {
+      throw new Error(
+        `Section ${
+          i + 1
+        } of the song is missing. Please go back and remove it from the song first.`,
+      );
+    }
+    return sequence;
+  });
+}
+
+/**
+ * The chords of the parts in order, each once: as written, as read, and as played behind the
+ * capo, which is how the sheet names them.
+ */
+export function chordsOf(parts: Sequence[], settings: Settings) {
+  const written = [
+    ...new Set(
+      parts.flatMap(({bars}) =>
+        bars.flatMap(bar => bar.chords.map(chord => chord.name)),
+      ),
+    ),
+  ];
+  const parsed = written.map(parseChord);
+  // All at once, so that the song does not mix sharps and flats.
+  const played = transposeChords(parsed, -capoOf(settings));
+  return {written, parsed, played};
+}
+
 /** Divides the bars of a part into lines. */
 function linesOf(
   {bars, timeSignature}: Sequence,
@@ -125,6 +143,7 @@ function linesOf(
     for (let i = 0; i < renamed.length; i += BARS_PER_LINE) {
       lines.push({
         kind: 'bars',
+        barCount: Math.min(BARS_PER_LINE, renamed.length - i),
         bars: renamed
           .slice(i, i + BARS_PER_LINE)
           .map(bar => bar.chords.map(chord => chord.name)),
@@ -143,7 +162,11 @@ function linesOf(
       add(group.slice(0, half));
       add(group.slice(half));
     } else {
-      lines.push({kind: 'sung', segments: trimmed(segments)});
+      lines.push({
+        kind: 'sung',
+        barCount: group.length,
+        segments: trimmed(segments),
+      });
     }
   };
   const segments = renamed.map(bar => segmentsOf(bar, timeSignature));

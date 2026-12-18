@@ -3,9 +3,9 @@
   "pluginKey": "Bard",
   "pluginID": "d4rs7s19tuw5qcpl",
   "iconPath": "assets/icon.png",
-  "desc": "For poetry and songwriting: rhymes, syllable counts, forms, a thesaurus, chord diagrams, chord charts and song export",
-  "versionCode": "44",
-  "versionName": "0.36.0-test.3",
+  "desc": "For poetry and songwriting: rhymes, syllable counts, forms, a thesaurus, chord diagrams, chord charts, song export, and songs to play from with scrolling and a metronome",
+  "versionCode": "45",
+  "versionName": "0.36.0",
   "uses-permissions": [
     "plugin.permission.FILE:READ",
     "plugin.permission.FILE:WRITE"

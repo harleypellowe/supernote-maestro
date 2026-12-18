@@ -28,6 +28,7 @@ ukulele, banjo or mandolin, and divides your song into bars.
   * [Forms](#forms)
   * [Sections](#sections)
   * [Songs](#songs)
+  * [Performance](#performance)
   * [Undo](#undo)
 * [Install](#install)
 * [Support](#support)
@@ -51,6 +52,7 @@ ukulele, banjo or mandolin, and divides your song into bars.
 * Divides a song into bars, with chords, strumming and lyrics in each, and keeps them with the note.
 * Puts those sections in order as a song, with several versions to compare.
 * Exports a song as a PDF, a ChordPro file or plain text, with the chords over the lyrics.
+* Shows a song as a lead sheet to play from, which can scroll by itself, with a metronome that clicks through Bluetooth.
 * Puts each diagram **under** its chord name, as songbooks do. If something is written there, such as
   the lyrics, it goes **over** the name. It never draws over your writing. If there is no room, it says
   so and adds nothing.
@@ -71,6 +73,7 @@ open the same screen. It has two tabs, with a tile for each tool:
 | | **Chords** | Diagrams, transposing, ideas and more |
 | | **Sections** | The parts of a song, such as a verse or a chorus, divided into bars |
 | | **Songs** | Your sections in order |
+| | **Performance** | A song to play from, with scrolling and a metronome |
 
 * **To work on what is in the note,** lasso it and tap **Bard** in the toolbar of the lasso. Bard reads the selection once, for
   all tools. The button in the toolbar of the note removes the selection, so it can't be used for this.
@@ -475,6 +478,28 @@ the file says which key sounds. Diagrams and strums are not exported.
 
 Songs are saved right away, and are lost if you rename or move the note.
 
+### Performance
+
+**Performance** shows a song as a lead sheet to play from: the title, key, capo, tempo and time signature, the diagrams of its chords,
+and each section with the chords over the lyrics. Repeated sections are shown in full. With several songs in the note, choose one
+first. Make songs in [Songs](#songs), and set the tempo and time signature in [Song settings](#song-settings).
+
+The controls stay at the top while the song moves under them.
+
+* **Scroll** moves the sheet on by itself, a line or two at a time, as fast as the song is played. **3** keeps pace with the tempo,
+  **1** and **2** are slower (half and three quarters), **4** and **5** faster (a quarter and a half more). **0** does not scroll,
+  and you move the sheet with your finger. You can do that while it scrolls, too: it goes on from where you left it. Scrolling needs
+  the tempo.
+* **Start** starts the metronome, at the tempo of the song and in the time signature of the section you are playing. The tempo counts
+  the lower note of the time signature, so 6/8 clicks six eighth notes in a bar, with beat 1 stronger and beat 4 a little stronger.
+  * **Sound** clicks through Bluetooth headphones or a speaker. The Supernote has no speaker of its own, so connect one first.
+  * **Beat** shows the beat in black boxes. Above 170 BPM, the screen may not keep up with the sound.
+* **Show diagrams** and **Hide diagrams** are for the diagrams at the top. They are shown if the song has chords.
+
+Each song remembers its scroll speed and whether its diagrams are shown. **Sound** and **Beat** are the same for all notes.
+Nothing starts by itself when you open a song. Tap a speed or **Start**. While the sheet scrolls or the metronome runs, Bard asks
+the Supernote to keep the screen on. Everything stops when you leave Performance or close Bard.
+
 ### Undo
 
 **Undo does not remove the diagrams, charts or new names.** They stay selected where possible, so that you can delete them
@@ -501,8 +526,9 @@ Bard has no internet permission. It passes the selected writing, and that on the
 the Supernote, and looks up rhymes and other words in dictionaries inside the plugin. It needs permission to read files for your selection and to find the sections of a song on the open page, and to write files for the
 diagrams, charts and words, for replacing names and words, and for saving exported songs in the `EXPORT` folder.
 
-The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, and your songs stay in Bard's own folder on the Supernote, together with the folder and name of the
-note they belong to. The chords that you corrected, with what the recognition read, are kept there too, for all notes.
+The title, the instrument, the tuning, the capo, the key, tempo and time signature you choose, your default shapes, the lyrics and chords you type, your sections with their lyrics, your songs, and the scroll speed and diagrams of each song in Performance stay in Bard's own folder on the Supernote, together with the folder and name of the
+note they belong to. The chords that you corrected, with what the recognition read, and whether the metronome clicks and shows the beat, are kept there
+too, for all notes.
 
 This data stays when a note is deleted, renamed or moved. To delete it, tap the **i** in the top right corner of Bard.
 Under **Saved data**, you can delete it for the open note, for notes that are not there any more, or all of it.
@@ -525,6 +551,12 @@ Notes for reviewers, and for anyone who wants to know what Bard does with their 
   ([`BardFilesPackage.kt`](android/app/src/main/java/com/bard/BardFilesPackage.kt)) writes them. Only **Export** uses it.
   Bard asks for `FILE:WRITE` first, and the module refuses any path outside `/sdcard/EXPORT`. It replaces a file with the same name
   only after the user taps **Replace it**.
+* **Native code plays the metronome.** A second Kotlin module
+  ([`BardSoundPackage.kt`](android/app/src/main/java/com/bard/BardSoundPackage.kt)) makes the clicks itself and plays them as
+  media through Android's audio output, which on a Supernote is Bluetooth. It plays only after the user taps **Start** in
+  Performance, and stops when they tap **Stop**, leave Performance or close Bard. While the sheet scrolls or the metronome runs,
+  it sets `FLAG_KEEP_SCREEN_ON` on Bard's own window, and clears it again. It needs no permission, records nothing and reads no
+  files.
 * **Saved data is kept as empty folders, which is why there are many.** As the SDK cannot write text files, each setting or saved
   item is an empty folder whose name holds the text, URL-encoded, in Bard's own folder from `getPluginDirPath()`. Long items take
   several folders. Data for a note is under `notes/` followed by the note's path, and data for all notes under `shared/`. Nothing

@@ -5,7 +5,7 @@ import {lengthOf, outline, type Song} from './arrangement';
 import {newId, newName, type Sequence} from './sequence';
 import {sequenceStore} from './sequenceStore';
 import type {Settings} from './settings';
-import {titleOf} from './defaults';
+import {forgetSong, titleOf} from './defaults';
 import {SongEditor} from './SongEditor';
 import {songStore} from './songStore';
 import {Scroll} from './Scroll';
@@ -105,6 +105,10 @@ export function SongsView({
     try {
       await songStore.remove(notePath, id);
       setSongs(old => old.filter(song => song.id !== id));
+      // So that nothing of it is left over.
+      forgetSong(notePath, id).catch(e =>
+        console.warn('Forgetting the Performance settings failed', e),
+      );
     } catch (e) {
       console.warn('Deleting a song failed', e);
       problem = `${name} could not be deleted. Please try again.`;

@@ -18,9 +18,14 @@ const MIN_THUMB = 48;
 export function Scroll({
   style,
   children,
+  ref,
+  onScroll,
+  onLayout,
   ...props
 }: Omit<ScrollViewProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
+  /** For scrolling from the code, as Performance does. */
+  ref?: React.Ref<ScrollView>;
 }): React.JSX.Element {
   const [height, setHeight] = useState(0);
   const [content, setContent] = useState(0);
@@ -38,11 +43,18 @@ export function Scroll({
     <View style={style}>
       <ScrollView
         {...props}
+        ref={ref}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={100}
-        onLayout={event => setHeight(event.nativeEvent.layout.height)}
+        onLayout={event => {
+          setHeight(event.nativeEvent.layout.height);
+          onLayout?.(event);
+        }}
         onContentSizeChange={(_, size) => setContent(size)}
-        onScroll={event => setOffset(event.nativeEvent.contentOffset.y)}>
+        onScroll={event => {
+          setOffset(event.nativeEvent.contentOffset.y);
+          onScroll?.(event);
+        }}>
         {children}
       </ScrollView>
       {isLong && (

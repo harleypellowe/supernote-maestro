@@ -282,6 +282,26 @@ def songs():
     )
 
 
+def performance():
+    """A music stand with a lead sheet, and an arrow for the scrolling."""
+    sheet = '<rect x="150" y="50" width="440" height="380" fill="#fff" stroke="#000" stroke-width="10"/>'
+    rows = ""
+    for i, y in enumerate([130, 230, 330]):
+        rows += text(190 + (i % 2) * 120, y - 22, "GCD"[i], 40)
+        rows += line(190, y + 14, 550, y + 14, 12)
+    stand = (
+        '<rect x="130" y="430" width="480" height="28" fill="#000"/>'
+        + line(370, 458, 370, 600, 14)
+        + line(370, 600, 270, 636, 12)
+        + line(370, 600, 470, 636, 12)
+        + line(370, 600, 370, 636, 12)
+    )
+    arrow = line(690, 110, 690, 360, 14) + (
+        '<path d="M650 340 L690 400 L730 340 Z" fill="#000"/>'
+    )
+    return sheet + rows + stand + arrow
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory() as folder:
     for draw in [
@@ -294,6 +314,7 @@ with tempfile.TemporaryDirectory() as folder:
         chords,
         sequences,
         songs,
+        performance,
     ]:
         name = draw.__name__
         page = pathlib.Path(folder) / f"{name}.html"

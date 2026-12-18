@@ -1,5 +1,11 @@
 import React from 'react';
-import {Pressable, ScrollView, Text, TextInput} from 'react-native';
+import {
+  NativeModules,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+} from 'react-native';
 import renderer, {act, type ReactTestRenderer} from 'react-test-renderer';
 import App from '../App';
 import {readHandwritten} from '../src/chord';
@@ -30,8 +36,16 @@ let mockPage: SongLine[] = [];
 let mockSongLines: SongLine[] | null = null;
 // The folders that exist on the device.
 const mockFolders = new Set<string>();
+// What Performance listens to, to stop when the plugin goes away.
+let mockLife: ((msg: {state: number}) => void) | null = null;
 jest.mock('sn-plugin-lib', () => ({
   PluginManager: {
+    registerPluginLifeListener: (listener: {
+      onMsg: (msg: {state: number}) => void;
+    }) => {
+      mockLife = msg => listener.onMsg(msg);
+      return {remove: () => (mockLife = null)};
+    },
     // Like the SDK, which passes on a press that came before the listener.
     registerButtonListener: (listener: {
       onButtonPress: (event: {id: number}) => void;
@@ -3073,6 +3087,123 @@ describe('sequences', () => {
       mockFails = false;
       await pressNamed('Add Section 2');
       expect(textOf(app.root)).not.toContain('could not be saved');
+    });
+  });
+
+  describe('performance', () => {
+    const sound = {
+      start: jest.fn(async () => Date.now() + 175),
+      setPattern: jest.fn(async () => null),
+      stop: jest.fn(async () => {}),
+      keepAwake: jest.fn(async () => true),
+    };
+    beforeEach(() => {
+      NativeModules.BardSound = sound;
+      Object.values(sound).forEach(fn => fn.mockClear());
+    });
+    afterEach(() => {
+      delete NativeModules.BardSound;
+    });
+
+    /** A note with one song of Section 1. */
+    const makeSong = async () => {
+      await makeBars();
+      await go('Songs');
+      await act(wait);
+      await press('New song');
+      await pressNamed('Add Section 1');
+      await press('← Back');
+    };
+    const setTempo = async () => {
+      await openSetting('Tempo');
+      await type('120');
+      await press('Use this tempo');
+      await openSetting('Time signature');
+      await press('4/4');
+      await press('Use this time signature');
+    };
+    const openPerformance = async () => {
+      await go('Performance');
+      await act(wait);
+      await act(wait);
+    };
+
+    test('asks for a song first, and opens Songs', async () => {
+      await open('C');
+      await openPerformance();
+      expect(textOf(app.root)).toContain('Make a song');
+      await press('Songs');
+      expect(isOpen('Songs')).toBe(true);
+    });
+
+    test('asks for the tempo and time signature, and opens Song settings', async () => {
+      await makeSong();
+      await openPerformance();
+      // The only song opens at once.
+      expect(textOf(app.root)).toContain('Section 1 C   Am  F one two three');
+      expect(textOf(app.root)).toContain('Set the tempo and time signature');
+      expect(labels()).not.toContain('Start');
+      await press('Song settings');
+      expect(isOpen('Song settings')).toBe(true);
+    });
+
+    test('clicks in time, and stops when the tool is left or Bard goes away', async () => {
+      await makeSong();
+      await setTempo();
+      await openPerformance();
+      expect(textOf(app.root)).toContain('120 BPM · 4/4');
+      await press('Start');
+      expect(sound.start).toHaveBeenCalledWith(120, [2, 0, 0, 0]);
+      expect(sound.keepAwake).toHaveBeenCalledWith(true);
+      expect(labels()).toContain('Stop');
+      await press('← Back');
+      expect(sound.stop).toHaveBeenCalled();
+      expect(sound.keepAwake).toHaveBeenLastCalledWith(false);
+
+      await openPerformance();
+      sound.stop.mockClear();
+      await press('Start');
+      await act(async () => mockLife!({state: 3}));
+      await act(wait);
+      expect(sound.stop).toHaveBeenCalled();
+      expect(labels()).toContain('Start');
+    });
+
+    test('remembers the scroll speed, and waits for a tap', async () => {
+      await makeSong();
+      await setTempo();
+      await openPerformance();
+      expect(textOf(app.root)).not.toContain('Tap a speed');
+      await press('3');
+      expect(sound.keepAwake).toHaveBeenCalledWith(true);
+      await press('← Back');
+      act(() => app.unmount());
+
+      mockButton = 303;
+      mockLyrics = [];
+      await open();
+      await openPerformance();
+      expect(textOf(app.root)).toContain('Tap a speed to start scrolling.');
+      expect(sound.start).not.toHaveBeenCalled();
+    });
+
+    test('remembers the sound for all notes, and plays only the beat without it', async () => {
+      await makeSong();
+      await setTempo();
+      await openPerformance();
+      await press('Off');
+      await press('Start');
+      expect(sound.start).not.toHaveBeenCalled();
+      expect(labels()).toContain('Stop');
+      await press('Stop');
+      act(() => app.unmount());
+
+      mockPath = '/Note/Other.note';
+      await makeSong();
+      await setTempo();
+      await openPerformance();
+      await press('Start');
+      expect(sound.start).not.toHaveBeenCalled();
     });
   });
 

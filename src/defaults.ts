@@ -1,6 +1,6 @@
 import type {Chord} from './chord';
 import type {Key} from './key';
-import {canSave, saveSetting, type Settings} from './settings';
+import {ALL_NOTES, canSave, saveSetting, type Settings} from './settings';
 import {shapeOnFour, shapesOnFour} from './fourStrings';
 import {chordKey, shapeOf, shapesOf, type Shape} from './shapes';
 import {transposeChords} from './transpose';
@@ -283,3 +283,82 @@ function withSetting(
   }
   return changed;
 }
+
+// Performance. The scroll speed and the diagrams are for one song of the note; the sound and the
+// beat on the screen are for all notes, because they depend on where the user plays.
+const SCROLL = 'scroll';
+const DIAGRAMS = 'diagrams';
+const SOUND = 'sound';
+const BEAT = 'beat';
+const ofSong = (name: string, songId: string) => `${name}:${songId}`;
+
+/** The scroll level of a song, from 0 (none) to 5. */
+export function scrollLevelOf(settings: Settings, songId: string): number {
+  const level = Number(settings.get(ofSong(SCROLL, songId)));
+  return Number.isInteger(level) && level >= 1 && level <= 5 ? level : 0;
+}
+
+export const withScrollLevel = (
+  settings: Settings,
+  songId: string,
+  level: number,
+): Settings =>
+  withSetting(
+    settings,
+    ofSong(SCROLL, songId),
+    level > 0 ? String(level) : null,
+  );
+
+export const saveScrollLevel = (
+  notePath: string,
+  songId: string,
+  level: number,
+): Promise<void> =>
+  saveSetting(
+    notePath,
+    ofSong(SCROLL, songId),
+    level > 0 ? String(level) : null,
+  );
+
+/** Whether the user chose to show the diagrams of a song, or null if they did not choose. */
+export function diagramsOf(settings: Settings, songId: string): boolean | null {
+  const value = settings.get(ofSong(DIAGRAMS, songId));
+  return value === 'on' ? true : value === 'off' ? false : null;
+}
+
+export const withDiagrams = (
+  settings: Settings,
+  songId: string,
+  isShown: boolean,
+): Settings =>
+  withSetting(settings, ofSong(DIAGRAMS, songId), isShown ? 'on' : 'off');
+
+export const saveDiagrams = (
+  notePath: string,
+  songId: string,
+  isShown: boolean,
+): Promise<void> =>
+  saveSetting(notePath, ofSong(DIAGRAMS, songId), isShown ? 'on' : 'off');
+
+/** Forgets what Performance kept for a song that is deleted. */
+export const forgetSong = async (
+  notePath: string,
+  songId: string,
+): Promise<void> => {
+  await saveSetting(notePath, ofSong(SCROLL, songId), null);
+  await saveSetting(notePath, ofSong(DIAGRAMS, songId), null);
+};
+
+/** Whether the metronome clicks. Of the settings for all notes. */
+export const isSoundOn = (shared: Settings): boolean =>
+  shared.get(SOUND) !== 'off';
+
+export const saveSound = (isOn: boolean): Promise<void> =>
+  saveSetting(ALL_NOTES, SOUND, isOn ? null : 'off');
+
+/** Whether the metronome shows the beat on the screen. Of the settings for all notes. */
+export const isBeatShown = (shared: Settings): boolean =>
+  shared.get(BEAT) !== 'hidden';
+
+export const saveBeat = (isShown: boolean): Promise<void> =>
+  saveSetting(ALL_NOTES, BEAT, isShown ? null : 'hidden');
