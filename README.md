@@ -483,7 +483,7 @@ right away. Otherwise, lasso them or use the eraser.
 ## Install
 
 1. Download `Bard.snplg` from the
-   [releases page](https://github.com/harleypellowe/supernote-maestro/releases).
+   [releases page](https://github.com/harleypellowe/supernote-bard/releases).
 2. Copy it to the `MyStyle` folder on your Supernote.
 3. On the Supernote, open **Settings > Apps > Plugins > Add Plugin** and choose it.
 
@@ -493,7 +493,7 @@ Bard was called Maestro before version 0.35.0. It updates Maestro in place, and 
 ## Support
 
 Please report bugs, and ask for features or give feedback, as an
-[issue on GitHub](https://github.com/harleypellowe/supernote-maestro/issues). The **?** in the top right corner of
+[issue on GitHub](https://github.com/harleypellowe/supernote-bard/issues). The **?** in the top right corner of
 Bard shows the link as a QR code to scan with your phone. Issues are public, so leave out anything private from your notes.
 
 ## Privacy

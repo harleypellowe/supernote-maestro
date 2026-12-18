@@ -3,8 +3,7 @@ import {Image, StyleSheet, Text, View} from 'react-native';
 import {styles} from './ui';
 
 /** Where to report bugs and ideas. assets/support-qr.png is made from it by scripts/support-qr.py. */
-export const ISSUES =
-  'https://github.com/harleypellowe/supernote-maestro/issues';
+export const ISSUES = 'https://github.com/harleypellowe/supernote-bard/issues';
 
 /** How to report a bug, ask for a feature or give feedback. */
 export function Support(): React.JSX.Element {

@@ -7,7 +7,7 @@ import pathlib
 
 import qrcode
 
-URL = "https://github.com/harleypellowe/supernote-maestro/issues"
+URL = "https://github.com/harleypellowe/supernote-bard/issues"
 OUT = pathlib.Path(__file__).parent.parent / "assets" / "support-qr.png"
 
 code = qrcode.QRCode(border=2, box_size=8, error_correction=qrcode.constants.ERROR_CORRECT_M)

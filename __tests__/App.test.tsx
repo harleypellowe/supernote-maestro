@@ -1435,13 +1435,13 @@ describe('rhymes', () => {
       });
     await support();
     expect(textOf(app.root)).toContain(
-      'github.com/harleypellowe/supernote-maestro/issues',
+      'github.com/harleypellowe/supernote-bard/issues',
     );
     expect(textOf(app.root)).not.toContain('Rhymes for “night”');
     // From Support straight to the credits, and back to the tool.
     await press('i');
     expect(textOf(app.root)).toContain('Harley Pellowe');
-    expect(textOf(app.root)).not.toContain('supernote-maestro/issues');
+    expect(textOf(app.root)).not.toContain('supernote-bard/issues');
     await support();
     await support();
     expect(textOf(app.root)).toContain('Rhymes for “night”');
